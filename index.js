@@ -1,0 +1,623 @@
+#!/usr/bin/env node
+// qoder-knowledge MCP Server —— Quest 知识引擎的开源替代
+// 提供：变更检测、Qoder 格式文档写入与校验、知识卡片、记忆读写
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { createHash } from "crypto";
+import fs from "fs/promises";
+import path from "path";
+import http from "http";
+import fg from "fast-glob";
+import * as yaml from "js-yaml";
+import { search as vectorSearch, ensureFresh as vectorEnsureFresh } from "./vector.js";
+import { buildGraph, queryGraph } from "./graph.js";
+import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeline.js";
+
+process.on("warning", (w) => {
+  if (w.name === "ExperimentalWarning" && String(w.message).includes("SQLite")) return;
+  console.warn(w);
+});
+
+const server = new Server(
+  { name: "qoder-knowledge-mcp", version: "1.0.0" },
+  { capabilities: { tools: {} } }
+);
+
+// ---------- 路径解析 ----------
+
+// 知识库根：targetPath 下优先 wiki/repowiki，否则新建
+function getRepowikiRoot(targetPath) {
+  return path.join(targetPath, "wiki");
+}
+function getLangDir(targetPath, lang = "zh") {
+  return path.join(getRepowikiRoot(targetPath), lang);
+}
+function getContentDir(targetPath, lang = "zh") {
+  return path.join(getLangDir(targetPath, lang), "content");
+}
+function getKnowledgeDir(targetPath, lang = "zh") {
+  return path.join(getRepowikiRoot(targetPath), "knowledge", lang);
+}
+function getMetaDir(targetPath) {
+  return path.join(getRepowikiRoot(targetPath), "zh", "meta");
+}
+function getMemoryDir(targetPath) {
+  return path.join(targetPath, "wiki", "memory");
+}
+function getSnapshotPath(targetPath) {
+  return path.join(getRepowikiRoot(targetPath), ".meta", "file-snapshot.json");
+}
+
+// ---------- 快照/变更检测（Quest mtree 机制） ----------
+
+const IGNORE_DIRS = [
+  "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
+  ".opencode", ".mimocode", ".reasonix", ".claude", "wiki", "storage", "cache",
+  "uploads", "tmp", "temp", "logs", "coverage", ".next", ".nuxt", "bower_components"
+];
+
+async function hashFile(filePath) {
+  const buf = await fs.readFile(filePath);
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+async function buildSnapshot(targetPath, scope = null) {
+  const include = scope && scope.length ? scope : ["**/*"];
+  const files = await fg(include, {
+    cwd: targetPath,
+    ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]),
+    onlyFiles: true,
+    dot: true,
+    unique: true,
+  });
+  const snapshot = {};
+  for (const f of files) {
+    const abs = path.join(targetPath, f);
+    try {
+      const st = await fs.stat(abs);
+      snapshot[f] = { size: st.size, mtime: st.mtimeMs };
+    } catch (e) { /* 忽略消失文件 */ }
+  }
+  return snapshot;
+}
+
+function compareSnapshots(oldSnap, newSnap) {
+  const changed = [], added = [], removed = [];
+  for (const [f, meta] of Object.entries(newSnap)) {
+    const old = oldSnap[f];
+    if (!old) added.push(f);
+    else if (old.size !== meta.size || Math.abs(old.mtime - meta.mtime) > 1) changed.push(f);
+  }
+  for (const f of Object.keys(oldSnap)) {
+    if (!newSnap[f]) removed.push(f);
+  }
+  return { changed, added, removed };
+}
+
+// ---------- 通用写入 ----------
+
+async function ensureDir(p) { await fs.mkdir(p, { recursive: true }); }
+
+// 保护人工修改的区块：<!-- human-edited: start id="x" --> ... <!-- human-edited: end -->
+function preserveHumanBlocks(oldContent, newContent) {
+  if (!oldContent) return newContent;
+  const blockRegex = /<!--\s*human-edited:\s*start\s+id="([^"]+)"\s*-->([\s\S]*?)<!--\s*human-edited:\s*end\s*-->/g;
+  const oldBlocks = new Map();
+  let m;
+  while ((m = blockRegex.exec(oldContent)) !== null) oldBlocks.set(m[1], m[0]);
+  if (oldBlocks.size === 0) return newContent;
+  let final = newContent;
+  const unreplaced = new Map(oldBlocks);
+  final = final.replace(/<!--\s*human-edited:\s*start\s+id="([^"]+)"\s*-->[\s\S]*?<!--\s*human-edited:\s*end\s*-->/g, (match, id) => {
+    if (oldBlocks.has(id)) { unreplaced.delete(id); return oldBlocks.get(id); }
+    return match;
+  });
+  if (unreplaced.size > 0) {
+    final += "\n\n<!-- 以下为保护的人工修改区块 -->\n";
+    for (const b of unreplaced.values()) final += "\n" + b + "\n";
+  }
+  return final;
+}
+
+async function writeProtected(filePath, content) {
+  await ensureDir(path.dirname(filePath));
+  let old = "";
+  try { old = await fs.readFile(filePath, "utf8"); } catch (e) { }
+  const final = preserveHumanBlocks(old, content);
+  await fs.writeFile(filePath, final, "utf8");
+  return { wrote: true, preserved: !!old, filePath };
+}
+
+// ---------- 校验器 ----------
+
+function validateWikiDoc(content) {
+  const errors = [];
+  if (content.length < 800) errors.push(`字数过少（${content.length}，要求≥800），请补充深度分析`);
+  if (!content.includes("<cite>")) errors.push("开头必须包含 <cite> 溯源区块");
+  const cite = (content.match(/<cite>([\s\S]*?)<\/cite>/) || [])[1] || "";
+  const cited = (cite.match(/\[[^\]]+\]\(file:\/\/[^)]+\)/g) || []).length + (cite.match(/- file:\/\/[^\s]+/g) || []).length;
+  if (cited < 3) errors.push(`<cite> 仅引用 ${cited} 个文件（要求≥3）`);
+  const mermaid = (content.match(/```mermaid/g) || []).length;
+  if (mermaid < 1) errors.push("至少需要 1 个 Mermaid 图表");
+  const sections = ["## 简介", "## 核心", "## 依赖", "## 结论"].filter((s) => content.includes(s)).length;
+  if (sections < 2) errors.push("必要章节不足（简介/核心/依赖/结论 至少 2 个）");
+  // 链接指向真实文件
+  const links = content.match(/\(file:\/\/[^)]+\)/g) || [];
+  return { errors, stats: { chars: content.length, cited, mermaid, sections, links: links.length } };
+}
+
+function validateCard(content) {
+  const errors = [];
+  if (!content.trim().startsWith("---")) errors.push("知识卡片必须以 YAML front matter (---) 开头");
+  if (content.length < 200) errors.push(`卡片内容过短（${content.length}，要求≥200），需要足够密度`);
+  return { errors, stats: { chars: content.length } };
+}
+
+// ---------- 工具注册 ----------
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: TOOLS,
+}));
+
+const TOOLS = [
+    {
+      name: "kb_scan_project",
+      description: "扫描项目源码结构树（过滤 node_modules/dist 等）。返回文件相对路径列表，供规划 wiki 分类与模块划分。targetPath 为仓库根目录绝对路径；可选 include/exclude glob。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          include: { type: "array", items: { type: "string" }, description: "包含的 glob（默认 **/*）" },
+          exclude: { type: "array", items: { type: "string" }, description: "额外排除的 glob" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_check_changes",
+      description: "检测代码自上次生成知识库以来的变更（Quest 同款 hash/mtime 快照比对）。首次调用会建立快照并返回全量。之后每次调用返回 changed/added/removed 文件列表，据此只更新受影响的知识页。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          scope: { type: "array", items: { type: "string" }, description: "限定检测范围 glob，默认全仓库" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_write_wiki",
+      description: "写入一篇 Repo Wiki 页面（{lang}/content/…/页面.md）。写入前做质量校验：cite 溯源、mermaid、字数、章节；不达标返回错误列表让你补齐重交。保护人工编辑区块。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          pagePath: { type: "string", description: "相对路径，如 架构设计/路由系统.md" },
+          content: { type: "string", description: "Qoder 格式 markdown（含 <cite> 与 file:// 引用）" },
+          language: { type: "string", description: "zh 或 en，默认 zh" },
+          strict: { type: "boolean", description: "是否强制质量校验（默认 true）" },
+        },
+        required: ["targetPath", "pagePath", "content"],
+      },
+    },
+    {
+      name: "kb_write_card",
+      description: "写入一张知识卡片（knowledge/{lang}/…/卡名.md）。带 YAML front matter（kind/name/category/scope/source_files）。写入前校验 front matter 与密度。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string" },
+          cardPath: { type: "string", description: "相对路径，如 业务术语表.md 或 模块A/架构设计.md" },
+          content: { type: "string", description: "含 front matter 的完整 markdown" },
+          language: { type: "string", description: "zh 或 en，默认 zh" },
+        },
+        required: ["targetPath", "cardPath", "content"],
+      },
+    },
+    {
+      name: "kb_write_module_yaml",
+      description: "写入 _module.yaml（模块元数据：module_path/title/scope/depends_on/related_to）。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string" },
+          modulePath: { type: "string", description: "相对 knowledge/{lang} 的模块目录，如 模块A 或 模块A/子模块" },
+          data: { type: "object", description: "{ module_path, title, scope:[], depends_on:[], related_to:[] }" },
+          language: { type: "string", description: "zh 或 en，默认 zh" },
+        },
+        required: ["targetPath", "modulePath", "data"],
+      },
+    },
+    {
+      name: "kb_write_index_yaml",
+      description: "写入 _index.yaml（模块树索引：schema_version/locale/branch/modules）。modules 的 key 为模块标识，含 dir_name/title/scope/children/depends_on/related_to。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string" },
+          modules: { type: "object", description: "模块树对象，根模块 key 为 ''" },
+          branch: { type: "string", description: "git 分支名或标识" },
+          language: { type: "string", description: "zh 或 en，默认 zh" },
+        },
+        required: ["targetPath", "modules"],
+      },
+    },
+    {
+      name: "kb_memory_read",
+      description: "读取长期记忆。返回 wiki/memory/PROJECT.md（项目级）与 GLOBAL.md（用户级）内容。会话开始时应调用一次以加载既有知识。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          scope: { type: "string", enum: ["project", "global", "all"], description: "读取范围，默认 all" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_memory_write",
+      description: "写入长期记忆。自动按主题去重合并（同主题更新结论而非重复追加）。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          topic: { type: "string", description: "主题标题，如 配置系统" },
+          conclusion: { type: "string", description: "一句话可复用结论" },
+          basis: { type: "string", description: "依据（代码位置或上下文，可选）" },
+          scope: { type: "string", enum: ["project", "global"], description: "project=项目级(默认)，global=用户级" },
+        },
+        required: ["targetPath", "topic", "conclusion"],
+      },
+    },
+    {
+      name: "kb_read_knowledge",
+      description: "读取知识库某一页/某张卡的完整内容（按需读取，避免整库注入上下文）。返回文件内容与字节数。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string" },
+          relPath: { type: "string", description: "相对 wiki/repowiki 的路径，如 zh/content/架构设计/路由系统.md" },
+        },
+        required: ["targetPath", "relPath"],
+      },
+    },
+    {
+      name: "kb_search",
+      description: "混合检索知识库与源码（本地 CJK 二元组哈希向量 + TF-IDF 余弦）。回答任何项目问题时先调用它，返回按相关度排序的文档/文件路径与得分。scope=all 检索 wiki+卡片+记忆+源码，也可限定 wiki/knowledge/memory/source。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          query: { type: "string", description: "检索语句，如 登录鉴权流程" },
+          topN: { type: "integer", description: "返回条数，默认 5" },
+          scope: { type: "string", enum: ["all", "wiki", "knowledge", "memory", "source"], description: "限定检索范围，默认 all" },
+        },
+        required: ["targetPath", "query"],
+      },
+    },
+    {
+      name: "kb_index",
+      description: "构建/重建向量索引与知识图谱（写入 wiki/index/vector/v5/ 与 wiki/index/graph/v4/）。一般无需手动调用：写入与搜索时会自动增量刷新。项目首次使用或需全量重建时调用。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          scope: { type: "string", enum: ["all", "vector", "graph"], description: "默认 all" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_init",
+      description: "一键初始化知识库。检测目标路径的知识库状态：若不存在则提示生成流程；若已存在则返回统计信息。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_graph_query",
+      description: "查询知识图谱。不带 node 时返回图谱统计与最关联节点；带 node 时返回该节点的邻居（import/extends/implements/uses 关系），depth 控制展开层数。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          node: { type: "string", description: "节点名（类/接口/文件名），省略则返回统计" },
+          kind: { type: "string", enum: ["class", "interface", "function", "file"], description: "限定节点类型，省略自动匹配" },
+          depth: { type: "integer", description: "展开层数，默认 1" },
+        },
+        required: ["targetPath"],
+      },
+    },
+];
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+  const { text, isError } = await executeTool(name, args || {});
+  return { isError, content: [{ type: "text", text }] };
+});
+
+async function executeTool(name, args) {
+  const ok = (text) => ({ text, isError: false });
+  const fail = (text) => ({ text, isError: true });
+
+  async function autoRefresh(targetPath) {
+    try { await pipelineRefresh(targetPath); } catch (e) { /* 索引刷新失败不影响写入结果 */ }
+  }
+
+  try {
+    if (name === "kb_scan_project") {
+      const { targetPath, include, exclude } = args;
+      const files = await fg(include && include.length ? include : ["**/*"], {
+        cwd: targetPath,
+        ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]).concat(exclude || []),
+        onlyFiles: true,
+        dot: true,
+        unique: true,
+      });
+      return ok(JSON.stringify({ count: files.length, files }, null, 2));
+    }
+
+    if (name === "kb_check_changes") {
+      const { targetPath, scope } = args;
+      const snapPath = getSnapshotPath(targetPath);
+      const newSnap = await buildSnapshot(targetPath, scope);
+      let oldSnap = {};
+      try { oldSnap = JSON.parse(await fs.readFile(snapPath, "utf8")); } catch (e) { }
+      await ensureDir(path.dirname(snapPath));
+      await fs.writeFile(snapPath, JSON.stringify(newSnap, null, 0), "utf8");
+      if (Object.keys(oldSnap).length === 0) {
+        return ok(JSON.stringify({ first: true, indexed: Object.keys(newSnap).length, message: "已建立基线快照，下次调用开始检测变更" }, null, 2));
+      }
+      const diff = compareSnapshots(oldSnap, newSnap);
+      const total = diff.changed.length + diff.added.length + diff.removed.length;
+      return ok(JSON.stringify({ first: false, total, changed: diff.changed, added: diff.added, removed: diff.removed }, null, 2));
+    }
+
+    if (name === "kb_write_wiki") {
+      const { targetPath, pagePath, content, language = "zh", strict = true } = args;
+      const { errors, stats } = validateWikiDoc(content);
+      if (strict && errors.length > 0) {
+        return fail(`[质量校验不通过] ${errors.length} 项：\n${errors.map((e, i) => `  ${i + 1}. ${e}`).join("\n")}\n\n请补齐后重新提交。\n当前统计: ${JSON.stringify(stats)}`);
+      }
+      const safe = pagePath.replace(/^\/+/, "");
+      const filePath = safe.startsWith(language + "/content/") ? path.join(getRepowikiRoot(targetPath), safe) : path.join(getContentDir(targetPath, language), safe);
+      const res = await writeProtected(filePath, content);
+      await autoRefresh(targetPath);
+      return ok(`✅ 已写入 ${filePath}（${stats.chars} 字符，cite ${stats.cited} 文件，${stats.mermaid} 图）`);
+    }
+
+    if (name === "kb_write_card") {
+      const { targetPath, cardPath, content, language = "zh" } = args;
+      const { errors, stats } = validateCard(content);
+      if (errors.length > 0) return fail(`[卡片校验不通过] ${errors.join("\n")}`);
+      const safe = cardPath.replace(/^\/+/, "");
+      const filePath = path.join(getKnowledgeDir(targetPath, language), safe);
+      const res = await writeProtected(filePath, content);
+      await autoRefresh(targetPath);
+      return ok(`✅ 卡片已写入 ${filePath}（${stats.chars} 字符）`);
+    }
+
+    if (name === "kb_write_module_yaml") {
+      const { targetPath, modulePath, data, language = "zh" } = args;
+      const safe = modulePath.replace(/^\/+/, "");
+      const doc = {
+        schema_version: 1,
+        module_path: data.module_path || safe.replace(/\//g, "."),
+        title: data.title || safe,
+        scope: data.scope || [],
+        source_files: data.source_files || [],
+        depends_on: data.depends_on || [],
+        related_to: data.related_to || [],
+      };
+      const filePath = path.join(getKnowledgeDir(targetPath, language), safe, "_module.yaml");
+      await writeProtected(filePath, yaml.dump(doc, { indent: 4, lineWidth: -1 }));
+      await autoRefresh(targetPath);
+      return ok(`✅ _module.yaml 已写入 ${filePath}`);
+    }
+
+    if (name === "kb_write_index_yaml") {
+      const { targetPath, modules, branch = "", language = "zh" } = args;
+      const doc = {
+        schema_version: 1,
+        locale: language === "en" ? "en-US" : "zh-CN",
+        branch,
+        nodes_managed: true,
+        exported_at: new Date().toISOString().replace("T", " ").slice(0, 19) + "Z",
+        modules,
+      };
+      const filePath = path.join(getKnowledgeDir(targetPath, language), "_index.yaml");
+      await writeProtected(filePath, yaml.dump(doc, { indent: 4, lineWidth: -1 }));
+      await autoRefresh(targetPath);
+      return ok(`✅ _index.yaml 已写入 ${filePath}`);
+    }
+
+    if (name === "kb_memory_read") {
+      const { targetPath, scope = "all" } = args;
+      const memDir = getMemoryDir(targetPath);
+      const out = {};
+      if (scope === "project" || scope === "all") {
+        try { out.project = await fs.readFile(path.join(memDir, "PROJECT.md"), "utf8"); } catch (e) { out.project = null; }
+      }
+      if (scope === "global" || scope === "all") {
+        const gdir = "/root/wiki-memory";
+        try { out.global = await fs.readFile(path.join(gdir, "GLOBAL.md"), "utf8"); } catch (e) { out.global = null; }
+      }
+      return ok(JSON.stringify(out, null, 2));
+    }
+
+    if (name === "kb_memory_write") {
+      const { targetPath, topic, conclusion, basis = "", scope = "project" } = args;
+      const memDir = getMemoryDir(targetPath);
+      const gdir = "/root/wiki-memory";
+      const filePath = scope === "global"
+        ? path.join(gdir, "GLOBAL.md")
+        : path.join(memDir, "PROJECT.md");
+      await ensureDir(path.dirname(filePath));
+
+      let content = "";
+      try { content = await fs.readFile(filePath, "utf8"); } catch (e) { }
+
+      const sectionRegex = new RegExp(`^## ${escapeRegExp(topic)}\\n([\\s\\S]*?)(?=^## |\\Z)`, "m");
+      const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}`;
+      let updated;
+      if (sectionRegex.test(content)) {
+        updated = content.replace(sectionRegex, newEntry + "\n");
+      } else {
+        updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry + "\n";
+      }
+      await fs.writeFile(filePath, updated, "utf8");
+      await autoRefresh(targetPath);
+      return ok(`✅ 记忆已写入 ${filePath}（${scope === "global" ? "用户级" : "项目级"}，主题: ${topic}）`);
+    }
+
+    if (name === "kb_read_knowledge") {
+      const { targetPath, relPath } = args;
+      const safe = relPath.replace(/^\/+/, "");
+      const filePath = safe.startsWith("knowledge/") ? path.join(getKnowledgeDir(targetPath), safe.replace(/^knowledge\//, "")) : path.join(getRepowikiRoot(targetPath), safe);
+      const content = await fs.readFile(filePath, "utf8");
+      return ok(JSON.stringify({ path: filePath, bytes: content.length, content }, null, 2));
+    }
+
+    if (name === "kb_search") {
+      const { targetPath, query, topN = 5, scope = "all" } = args;
+      const kindMap = { wiki: null, knowledge: null, memory: "memory", source: "source" };
+      const kind = scope === "all" ? null : scope === "memory" ? "memory" : scope === "source" ? "source" : null;
+      const res = await vectorSearch(targetPath, query, { topN, kind });
+      if (!res.ok) return fail(`检索失败: ${res.error}`);
+      return ok(JSON.stringify(res, null, 2));
+    }
+
+    if (name === "kb_index") {
+      const { targetPath, scope = "all" } = args;
+      await pipelineRebuild(targetPath);
+      const v = await vectorEnsureFresh(targetPath, { force: true });
+      let g = null;
+      if (scope === "all" || scope === "graph") g = await buildGraph(targetPath);
+      const out = { vector: v, graph: g ? { nodes: g.nodes, edges: g.edges } : null };
+      return ok(JSON.stringify(out, null, 2));
+    }
+
+    if (name === "kb_graph_query") {
+      const { targetPath, node = null, kind = null, depth = 1 } = args;
+      const res = await queryGraph(targetPath, { node, kind, depth });
+      if (!res.ok) return fail(res.error);
+      return ok(JSON.stringify(res, null, 2));
+    }
+
+    if (name === "kb_init") {
+      const { targetPath } = args;
+      const indexExists = await fs.access(path.join(getKnowledgeDir(targetPath), "_index.yaml")).catch(() => false);
+      if (!indexExists) {
+        return ok(JSON.stringify({
+          status: "not_initialized",
+          message: "知识库不存在，请调用 kb_scan_project + kb_check_changes 建立基线，然后按 SKILL.md 流程生成。",
+          next_steps: [
+            "1. kb_scan_project targetPath=" + targetPath,
+            "2. kb_check_changes targetPath=" + targetPath + " (首次会建立基线快照)",
+            "3. 通读 README、config、入口文件理解架构",
+            "4. 按模块生成知识卡片 (kb_write_card + kb_write_module_yaml)",
+            "5. 生成 Repo Wiki (kb_write_wiki)",
+            "6. 生成 _index.yaml (kb_write_index_yaml)"
+          ]
+        }, null, 2));
+      }
+      // 知识库已存在，返回统计
+      const snapPath = getSnapshotPath(targetPath);
+      let cardCount = 0, moduleCount = 0;
+      try {
+        const files = await fg("**/*.md", { cwd: path.join(targetPath, "wiki", "knowledge"), onlyFiles: true });
+        cardCount = files.length;
+        const modules = await fg("**/_module.yaml", { cwd: path.join(targetPath, "wiki", "knowledge"), onlyFiles: true });
+        moduleCount = modules.length;
+      } catch (e) { }
+      return ok(JSON.stringify({
+        status: "initialized",
+        cards: cardCount,
+        modules: moduleCount,
+        message: "知识库已存在，可使用 kb_check_changes 检测变更并增量更新。"
+      }, null, 2));
+    }
+
+    throw new Error(`未知工具: ${name}`);
+  } catch (err) {
+    return fail(`执行失败: ${err.message}`);
+  }
+}
+
+function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+// ---------- HTTP 模式（仿 phone-control 的远程 MCP，供 MiMo 以 remote URL 连接） ----------
+
+async function startHttp() {
+  const port = parseInt(process.env.QODER_MCP_PORT || "9112", 10);
+  const sessionId = "qoder-knowledge-session";
+  const serverInfo = { name: "qoder-knowledge-mcp", version: "1.0.0" };
+
+  const send = (res, code, obj) => {
+    res.writeHead(code, { "Content-Type": "application/json", "Mcp-Session-Id": sessionId });
+    res.end(JSON.stringify(obj));
+  };
+
+  const httpServer = http.createServer(async (req, res) => {
+    if (req.method !== "POST" || req.url !== "/mcp") {
+      send(res, 405, { jsonrpc: "2.0", error: { code: -32600, message: "Method Not Allowed" } });
+      return;
+    }
+    let body = "";
+    try {
+      for await (const chunk of req) body += chunk;
+    } catch (e) { return; }
+    let msg;
+    try { msg = JSON.parse(body || "{}"); } catch (e) {
+      send(res, 400, { jsonrpc: "2.0", error: { code: -32700, message: "Parse error" } });
+      return;
+    }
+    const method = msg.method, params = msg.params || {}, id = msg.id;
+    let result;
+    if (method === "initialize") {
+      result = { protocolVersion: "2024-11-05", capabilities: { tools: { listChanged: true } }, serverInfo };
+    } else if (method === "initialized" || method === "notifications/initialized") {
+      result = null;
+    } else if (method === "tools/list") {
+      result = { tools: TOOLS };
+    } else if (method === "tools/call") {
+      try {
+        const { text, isError } = await executeTool(params.name, params.arguments || {});
+        result = { content: [{ type: "text", text }], structuredContent: { result: text }, isError };
+      } catch (e) {
+        result = { content: [{ type: "text", text: `Error: ${e.message}` }], structuredContent: { result: `Error: ${e.message}` }, isError: true };
+      }
+    } else if (method === "ping") {
+      result = {};
+    } else {
+      send(res, 200, { jsonrpc: "2.0", id, error: { code: -32601, message: `Not found: ${method}` } });
+      return;
+    }
+    if (id != null) {
+      const resp = { jsonrpc: "2.0", id };
+      if (result !== null && result !== undefined) resp.result = result;
+      send(res, 200, resp);
+    } else {
+      res.writeHead(202);
+      res.end();
+    }
+  });
+
+  httpServer.listen(port, "0.0.0.0", () => console.error(`Qoder Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
+}
+
+async function main() {
+  if (process.env.QODER_MCP_PORT) {
+    await startHttp();
+  } else {
+    const transport = new StdioServerTransport();
+    await server.connect(transport);
+    console.error("Qoder Knowledge MCP Server running on stdio");
+  }
+}
+main().catch((e) => { console.error(e); process.exit(1); });
