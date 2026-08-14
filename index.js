@@ -511,7 +511,7 @@ async function executeTool(name, args) {
 
     if (name === "kb_init") {
       const { targetPath } = args;
-      const indexExists = await fs.access(path.join(getKnowledgeDir(targetPath), "_index.yaml")).catch(() => false);
+      const indexExists = await fs.access(path.join(getKnowledgeDir(targetPath), "_index.yaml")).then(() => true).catch(() => false);
       if (!indexExists) {
         return ok(JSON.stringify({
           status: "not_initialized",
