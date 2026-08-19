@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// qoder-knowledge MCP Server —— Quest 知识引擎的开源替代
+// wiki-knowledge MCP Server —— Quest 知识引擎的开源替代
 // 提供：变更检测、Qoder 格式文档写入与校验、知识卡片、记忆读写
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -20,7 +20,7 @@ process.on("warning", (w) => {
 });
 
 const server = new Server(
-  { name: "qoder-knowledge-mcp", version: "1.0.0" },
+  { name: "wiki-knowledge-mcp", version: "1.0.0" },
   { capabilities: { tools: {} } }
 );
 
@@ -554,9 +554,9 @@ function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 // ---------- HTTP 模式（仿 phone-control 的远程 MCP，供 MiMo 以 remote URL 连接） ----------
 
 async function startHttp() {
-  const port = parseInt(process.env.QODER_MCP_PORT || "9112", 10);
-  const sessionId = "qoder-knowledge-session";
-  const serverInfo = { name: "qoder-knowledge-mcp", version: "1.0.0" };
+  const port = parseInt(process.env.WIKI_MCP_PORT || "9112", 10);
+  const sessionId = "wiki-knowledge-session";
+  const serverInfo = { name: "wiki-knowledge-mcp", version: "1.0.0" };
 
   const send = (res, code, obj) => {
     res.writeHead(code, { "Content-Type": "application/json", "Mcp-Session-Id": sessionId });
@@ -608,16 +608,16 @@ async function startHttp() {
     }
   });
 
-  httpServer.listen(port, "0.0.0.0", () => console.error(`Qoder Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
+  httpServer.listen(port, "0.0.0.0", () => console.error(`Wiki Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
 }
 
 async function main() {
-  if (process.env.QODER_MCP_PORT) {
+  if (process.env.WIKI_MCP_PORT) {
     await startHttp();
   } else {
     const transport = new StdioServerTransport();
     await server.connect(transport);
-    console.error("Qoder Knowledge MCP Server running on stdio");
+    console.error("Wiki Knowledge MCP Server running on stdio");
   }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

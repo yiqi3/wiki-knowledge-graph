@@ -1,20 +1,20 @@
 #!/bin/bash
-# qoder-knowledge MCP 守护进程脚本（仿 phone-control 模式）
+# wiki-knowledge MCP 守护进程脚本（仿 phone-control 模式）
 # 用法: ./start.sh start|stop|restart|status
-# 默认端口 9112，可用环境变量 QODER_MCP_PORT 覆盖
+# 默认端口 9112，可用环境变量 WIKI_MCP_PORT 覆盖
 DIR="$(cd "$(dirname "$0")" && pwd)"
-PORT="${QODER_MCP_PORT:-9112}"
-LOG=/tmp/qoder-knowledge-mcp.log
-PIDFILE=/tmp/qoder-knowledge-mcp.pid
+PORT="${WIKI_MCP_PORT:-9112}"
+LOG=/tmp/wiki-knowledge-mcp.log
+PIDFILE=/tmp/wiki-knowledge-mcp.pid
 
 start() {
   if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
     echo "已在运行 (pid $(cat "$PIDFILE"), port ${PORT})"
     return 0
   fi
-  setsid bash -c "QODER_MCP_PORT=$PORT node $DIR/index.js </dev/null >>$LOG 2>&1 & echo \$! > $PIDFILE"
+  setsid bash -c "WIKI_MCP_PORT=$PORT node $DIR/index.js </dev/null >>$LOG 2>&1 & echo \$! > $PIDFILE"
   sleep 1
-  echo "已启动 qoder-knowledge MCP (pid $(cat "$PIDFILE"), port ${PORT})"
+  echo "已启动 wiki-knowledge MCP (pid $(cat "$PIDFILE"), port ${PORT})"
 }
 
 stop() {

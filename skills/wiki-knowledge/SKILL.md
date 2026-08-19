@@ -1,5 +1,5 @@
 ---
-name: qoder-knowledge
+name: wiki-knowledge
 description: 用 opencode 自己（不依赖 Qoder/Quest 订阅）为当前代码仓库生成 Qoder 风格的知识中心——Repo Wiki、知识卡片（架构/规约/技术栈）与长期记忆。Use when the user asks to 生成/更新/重建 wiki、知识卡片、记忆、知识中心、wiki，或说「复刻 Qoder 知识库 / 不要花 Quest 的钱 / 免费版知识引擎」。生成的文件结构与 Qoder 的 wiki 完全兼容，可被 Qoder 识别、可随 Git 共享。
 ---
 
