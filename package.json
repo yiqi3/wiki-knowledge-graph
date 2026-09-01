@@ -1,5 +1,5 @@
 {
-  "name": "qoder-knowledge-mcp",
+  "name": "wiki-knowledge-mcp",
   "version": "1.0.0",
   "description": "Quest 知识引擎开源替代：Qoder 格式 wiki/知识卡片/记忆 + 变更检测",
   "main": "index.js",
