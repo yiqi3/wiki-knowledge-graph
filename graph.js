@@ -86,6 +86,14 @@ function extractEntities(text, ext) {
     for (const m of text.matchAll(classRe)) entities.push({ kind: m[1], name: m[2], line: lineOf(text, m.index) });
     for (const m of text.matchAll(funcRe)) entities.push({ kind: "function", name: m[1], line: lineOf(text, m.index) });
     for (const m of text.matchAll(useRe)) rels.push({ type: "import", src: "", dst: shortName(m[2] || m[1]), line: lineOf(text, m.index) });
+    // 过程式 PHP 依赖靠 require/include；解析为相对路径 import 边（__DIR__ / dirname(__DIR__) 两种基准）
+    const requireRe = /(?:require|include)(?:_once)?\s+((?:__DIR__|dirname\s*\(\s*__DIR__\s*\))\s*\.\s*)?['"]([^'"]+)['"]/g;
+    for (const m of text.matchAll(requireRe)) {
+      let spec = m[2];
+      if (m[1] && m[1].trimStart().startsWith("dirname")) spec = "../" + spec;
+      if (spec.startsWith("/")) spec = spec.slice(1);
+      if (spec) rels.push({ type: "import", src: "", dst: "./" + spec, line: lineOf(text, m.index) });
+    }
     for (const m of text.matchAll(extRe)) {
       const kw = text.slice(Math.max(0, m.index - 12), m.index).match(/(extends|implements)\s*$/);
       rels.push({ type: kw && kw[1] === "implements" ? "implements" : "extends", src: "", dst: m[1], line: lineOf(text, m.index) });
