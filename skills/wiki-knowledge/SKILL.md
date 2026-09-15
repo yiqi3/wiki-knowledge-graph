@@ -1,11 +1,11 @@
 ---
 name: wiki-knowledge
-description: 用 opencode 自己（不依赖 Qoder/Quest 订阅）为当前代码仓库生成 Qoder 风格的知识中心——Repo Wiki、知识卡片（架构/规约/技术栈）与长期记忆。Use when the user asks to 生成/更新/重建 wiki、知识卡片、记忆、知识中心、wiki，或说「复刻 Qoder 知识库 / 不要花 Quest 的钱 / 免费版知识引擎」。生成的文件结构与 Qoder 的 wiki 完全兼容，可被 Qoder 识别、可随 Git 共享。
+description: 用 opencode 自己为当前代码仓库生成 Repo Wiki 知识中心——Repo Wiki、知识卡片（架构/规约/技术栈）与长期记忆。Use when the user asks to 生成/更新/重建 wiki、知识卡片、记忆、知识中心。
 ---
 
-# Qoder 知识中心生成器（Repo Wiki + 知识卡片 + 记忆）
+# Repo Wiki 知识中心生成器（Repo Wiki + 知识卡片 + 记忆）
 
-本 skill 是 Qoder 知识中心（Quest 付费功能）的开源替代。你（AI agent）自己读代码、自己写文档，不消耗任何 Quest Credits。
+本 skill 由你（AI agent）自己读代码、自己写文档，为当前仓库生成并维护 Repo Wiki 知识中心，不依赖任何付费订阅。（概念启发自 Quest 知识引擎。）
 
 ## 目标产物
 
@@ -65,4 +65,3 @@ description: 用 opencode 自己（不依赖 Qoder/Quest 订阅）为当前代�
 
 - [Quest 知识引擎](https://quest.ai/) - 灵感来源
 - [Model Context Protocol](https://modelcontextprotocol.io/) - 标准规范
-- [Qoder](https://qoder.com/) - 格式参考

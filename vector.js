@@ -1,5 +1,5 @@
 // vector.js —— 本地混合检索：CJK 单字/二元组 + ASCII 词，TF-IDF 权重，余弦相似度
-// 零外部依赖。索引存放于 <repo>/wiki/index/vector/v5/index.db（对齐 Quest 目录结构）
+// 零外部依赖。索引存放于 <repo>/wiki/index/vector/v5/index.db
 import fs from "fs/promises";
 import { mkdirSync } from "node:fs";
 import path from "path";

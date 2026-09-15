@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// wiki-knowledge MCP Server —— Quest 知识引擎的开源替代
-// 提供：变更检测、Qoder 格式文档写入与校验、知识卡片、记忆读写
+// Repo Wiki MCP Server —— 本地知识中心生成器（别名：wiki / wiki 知识图谱）
+// 提供：变更检测、Repo Wiki 文档与知识卡片写入校验、知识卡片、记忆读写
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -52,7 +52,7 @@ function getSnapshotPath(targetPath) {
 // 全局记忆（用户级）目录：仓库外统一存放，与 vector.js 的 GLOBAL_MEMORY_DIR 同源，可用 WIKI_MEMORY_DIR 覆盖
 const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
 
-// ---------- 快照/变更检测（Quest mtree 机制） ----------
+// ---------- 快照/变更检测 ----------
 
 const IGNORE_DIRS = [
   "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
@@ -229,7 +229,7 @@ const TOOLS = [
     },
     {
       name: "kb_check_changes",
-      description: "检测代码自上次生成知识库以来的变更（Quest 同款 hash/mtime 快照比对）。首次调用会建立快照并返回全量。之后每次调用返回 changed/added/removed 文件列表 + affected（变更源码 → 受影响的知识产物：卡片 source_files 与页面 cite 引用），据此只更新受影响的知识页。",
+      description: "检测代码自上次生成知识库以来的变更（hash/mtime 快照比对）。首次调用会建立快照并返回全量。之后每次调用返回 changed/added/removed 文件列表 + affected（变更源码 → 受影响的知识产物：卡片 source_files 与页面 cite 引用），据此只更新受影响的知识页。",
       inputSchema: {
         type: "object",
         properties: {
@@ -247,7 +247,7 @@ const TOOLS = [
         properties: {
           targetPath: { type: "string", description: "仓库根绝对路径" },
           pagePath: { type: "string", description: "相对路径，如 架构设计/路由系统.md" },
-          content: { type: "string", description: "Qoder 格式 markdown（含 <cite> 与 file:// 引用）" },
+          content: { type: "string", description: "Repo Wiki 格式 markdown（含 <cite> 与 file:// 引用）" },
           language: { type: "string", description: "zh 或 en，默认 zh" },
           strict: { type: "boolean", description: "是否强制质量校验（默认 true）" },
         },
