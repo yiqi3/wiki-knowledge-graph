@@ -189,7 +189,7 @@ source_files:
 
 ## 灵感来源
 
-- [Quest 知识引擎](https://quest.ai/) —— 本项目最初受其知识中心概念启发，实现完全独立。
+- [Quest 知识引擎](https://docs.qoder.cn/user-guide/repo-wiki) —— 本项目最初受其知识中心概念启发，实现完全独立。
 
 ## 维护者
 
