@@ -14,6 +14,8 @@ import { DatabaseSync } from "node:sqlite";
 import { search as vectorSearch, ensureFresh as vectorEnsureFresh, indexPath as vectorIndexPath } from "./vector.js";
 import { buildGraph, queryGraph, graphDbPath } from "./graph.js";
 import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeline.js";
+// Web UI（IMPROVEMENTS.md #5）：向 HTTP server 挂载 GET / 可视化页面，不依赖前端框架
+import { mountWebUI } from "./wiki-web.js";
 
 process.on("warning", (w) => {
   if (w.name === "ExperimentalWarning" && String(w.message).includes("SQLite")) return;
@@ -1033,6 +1035,10 @@ async function startHttp() {
       res.end();
     }
   });
+
+  // 挂载 Web UI（IMPROVEMENTS.md #5）：GET / 渲染可视化页面，其余请求（含 POST /mcp）保持原处理。
+  // 展示哪个仓库由 WIKI_WEB_TARGET 指定（指向目标仓库根），缺省用启动目录。
+  await mountWebUI(httpServer, { targetPath: process.env.WIKI_WEB_TARGET || process.cwd() });
 
   httpServer.listen(port, "0.0.0.0", () => console.error(`Wiki Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
 }
