@@ -836,7 +836,7 @@ async function executeTool(name, args) {
       const wikiRoot = path.join(targetPath, "wiki");
       const pages = await fg(["zh/content/**/*.md", "en/content/**/*.md"], { cwd: wikiRoot, onlyFiles: true, unique: true });
       const cards = await fg(["knowledge/**/*.md"], { cwd: wikiRoot, onlyFiles: true, unique: true });
-      const secCount = (p) => { try { return fs.readFile(p, "utf8").then((c) => c.split("\n").filter((l) => l.startsWith("## ")).length); } catch (e) { return 0; } };
+      const secCount = async (p) => { try { return (await fs.readFile(p, "utf8")).split("\n").filter((l) => l.startsWith("## ")).length; } catch (e) { return 0; } };
       const [memProject, memGlobal] = await Promise.all([
         secCount(path.join(wikiRoot, "memory", "PROJECT.md")),
         secCount(path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md")),

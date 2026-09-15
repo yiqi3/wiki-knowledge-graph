@@ -68,7 +68,9 @@ WIKI_MCP_PORT=9112 node index.js    # 监听 http://127.0.0.1:9112/mcp
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `WIKI_MCP_PORT` | — | 设置后启用 HTTP 模式并监听该端口 |
+| `WIKI_WEB_TARGET` | 启动目录 | HTTP 模式下 `GET /` 可视化页面展示的仓库根（图谱/统计/文件列表） |
 | `WIKI_MEMORY_DIR` | `~` 下 `wiki-memory` | 用户级记忆（GLOBAL.md）存放目录 |
+| `WIKI_EMBED_MODEL` / `WIKI_EMBED_API_KEY` / `WIKI_EMBED_API_URL` / `WIKI_EMBED_API_MODEL` | — | 语义 embedding 接入（onnxruntime-node 模型路径 / OpenAI 兼容 API），缺省降级为哈希向量检索 |
 
 ## MCP 工具清单
 

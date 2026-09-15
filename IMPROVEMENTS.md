@@ -28,12 +28,12 @@
 ### 5. 可视化浏览 UI
 - **现状/问题**：只有 `kb_graph_query` API，人类用户看不到「图」。
 - **方案**：轻量 Web 页读 `wiki/` 渲染 Wiki 文档 + 图谱可视化（节点=模块/类，边=import/extends/uses）。
-- **状态**：pending
+- **状态**：✅ 本批已修（2026-09-15 二次评审）——新增 `wiki-web.js`（零框架内联 HTML/CSS/JS）：`GET /` 渲染统计摘要 + SVG 图谱（按 kind 同心圆布局、边按类型着色、点击显示 file/line/kind 与关联）+ 文件列表三列；`index.js` 挂载（WIKI_WEB_TARGET 指定展示仓库，缺省启动目录）；用「取出原 request 监听器 + 分派器」方案保证 MCP endpoint 行为完全不变（async 监听器 await 让位会触发 ERR_HTTP_HEADERS_SENT，已规避）。
 
 ### 6. 语义检索升级
 - **现状/问题**：`vector.js` 是「CJK 二元组 + TF-IDF」不是真 embedding：搜「登录」匹配不到「认证」，同义词/口语/跨语言基本失效。
 - **方案**：接入本地 embedding（bge-small-zh 等）或 API 替代哈希向量。
-- **状态**：pending
+- **状态**：🟡 骨架已落地、真模型待接入（2026-09-15 二次评审）——新增 `embedding.js` 可插拔接口：`getEmbedder()` 按 onnxruntime-node（`WIKI_EMBED_MODEL`）→ transformers.js → OpenAI 兼容 API（`WIKI_EMBED_API_KEY/URL/MODEL`）顺序探测，动态 import + 容错 + 进程级缓存；`vector.js` 的 `ensureFresh/search` 返回附带 `embedding` 状态字段（纯附加、向后兼容）。本机无任何可用模型/API → 当前走降级路径（哈希向量检索零回归）；接真 embedding 后需给 chunks 加向量列 + 改打分逻辑（注意旧库平滑迁移）。
 
 ## 优先级 🟡 中
 
@@ -55,12 +55,12 @@
 ### 10. GLOBAL.md 多项目共享无命名空间（跨项目记忆打架的另一半）
 - **现状/问题**：`scope=global` 已集中写 `/root/wiki-memory/GLOBAL.md`（✅ 已落地，路径可 `WIKI_MEMORY_DIR` 覆盖），但所有项目共用一份、无项目命名空间：项目 A 写「前端用 Vue」、项目 B 写「前端用 React」互相覆盖/污染。
 - **方案**：GLOBAL.md 条目加 `项目:` 字段或按需分区（通用偏好 / 项目专属），检索时项目专属部分仅对对应项目可见。
-- **状态**：pending（权重分层已先行：GLOBAL 检索权重压至 ×0.2，见已落地 #1）
+- **状态**：✅ 本批已修（2026-09-15 二次评审）——GLOBAL.md 条目支持 `- **项目**：<name>` 子条目命名空间：同主题按项目**并存不覆盖**（同项目更新沿用冲突划线废弃，异项目新增并存）；旧格式无项目行条目视为通用偏好（project="*"，通用保留 + 项目条目新增）；未传 `project` 默认仓库目录名；检索时返回原文含项目标注（向量文件级无法按条目过滤，GLOBAL 权重已压至 ×0.2 兜底）。另修 `kb_stats` 在 GLOBAL.md 缺失时的 ENOENT 崩溃（`secCount` 改 async/await 捕获 reject）。
 
 ### 11. 索引一致性与增量纪律
 - **现状/问题**：`kb_check_changes` 快照（`wiki/.meta/`）与向量索引 mtime（`chunks.mtime`）各自独立维护，可能互相不一致（快照说没变、索引说变了，反之亦然）→「检查无变更但知识库过期」。
 - **方案**：单一变更检测源（快照），向量/图谱刷新以快照结果为准；或快照与索引共用同一 mtime 记录。
-- **状态**：pending
+- **状态**：✅ 本批已修（2026-09-15 二次评审）——`kb_check_changes` 检测到 diff（changed/removed 非空）时自动触发索引刷新（`pipeline.refresh` 限频合并防抖），返回新增 `indexSynced` 字段（首轮/无变更=false，有变更=true，失败提示 `kb_index` 全量重建兜底）；快照（hash/mtime 复核）为唯一变更检测源，向量/图谱刷新以检测结果为准。
 
 ## 优先级 🟢 低
 
@@ -72,7 +72,7 @@
 ### 13. 性能边界
 - **现状/问题**：`vector.search` 全表读入内存打分，大仓库慢；`graph.buildGraph` 全量重建 O(全仓)。
 - **方案**：向量分片/预计算 IDF/倒排索引；图谱按变更文件局部更新或维护增量。
-- **状态**：pending
+- **状态**：✅ 本批已修（2026-09-15 二次评审）——`vector.search` 词项预筛：第一遍全库统计 df（idf 全局语义不变）+ 按「与查询共享 ≥1 词项」筛候选，第二遍仅对候选算余弦（无共同词项内积必为 0、原就不可能进 top-K，故 top-K 严格不变；10 组新旧算法对照逐条一致）；`graph.buildGraph` 无变更不重建（snap 表 rel/mtime 比对，全量重建后重写快照），实测 2182ms → 22.9ms（约 95 倍）。剩余边界：停用词查询退化全量打分（正确性不变）；graph 无变更判定走 mtime 粒度，极端漏判由快照 hash 复核兜底。
 
 ## 已落地（2026-09-15 二次评审）
 
@@ -112,3 +112,10 @@
 | 记忆：同义异写（「配置 系统！」vs「配置系统」）归并单节 | ✅ `sections=1` |
 | 记忆：相近结论直接替换、废弃行清理 | ✅ 无残留 |
 | 记忆：PROJECT/GLOBAL 均带时间戳 | ✅ |
+| GLOBAL：多项目同主题并存不覆盖（Vue/React） | ✅ 两个子条目 |
+| GLOBAL：同项目更新替换 + 冲突划线废弃 | ✅ |
+| 索引联动：变更检测后 indexSynced=true | ✅ |
+| 性能：新旧算法 10 组查询逐条一致 | ✅ 0 差异 |
+| 性能：图谱无变更 2182ms → 22.9ms | ✅ 约 95 倍 |
+| Web UI：GET / 200 含图谱 JSON + 统计 + 列表 | ✅ 9787 bytes |
+| 合并回归：kb_index/kb_search/记忆/统计/联动/UI | ✅ 8 项全绿 |
