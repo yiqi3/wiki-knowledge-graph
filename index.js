@@ -495,8 +495,11 @@ async function executeTool(name, args) {
   const ok = (text) => ({ text, isError: false });
   const fail = (text) => ({ text, isError: true });
 
+  // 索引刷新入口：pipeline.refresh 内部有限频合并（约 5s）与增量更新（向量+图谱），
+  // kb_write_* 等写入后均已调用。这里返回是否刷新成功（失败静默不影响写入流程），
+  // 供 kb_check_changes 的 indexSynced 字段如实上报「本次是否完成索引同步」。
   async function autoRefresh(targetPath) {
-    try { await pipelineRefresh(targetPath); } catch (e) { /* 索引刷新失败不影响写入结果 */ }
+    try { await pipelineRefresh(targetPath); return true; } catch (e) { return false; }
   }
 
   try {
@@ -529,7 +532,8 @@ async function executeTool(name, args) {
       await ensureDir(path.dirname(snapPath));
       await fs.writeFile(snapPath, JSON.stringify(newSnap, null, 0), "utf8");
       if (isFirst) {
-        return ok(JSON.stringify({ first: true, indexed: Object.keys(newSnap).length, message: "已建立基线快照（含内容 hash），下次调用开始检测变更" }, null, 2));
+        // 首轮仅建基线（含内容 hash），尚无历史可比对，不触发索引刷新（indexSynced=false）
+        return ok(JSON.stringify({ first: true, indexed: Object.keys(newSnap).length, indexSynced: false, message: "已建立基线快照（含内容 hash），下次调用开始检测变更；首轮基线无变更可检，未触发索引刷新" }, null, 2));
       }
       const inScope = scope && scope.length
         ? (f) => scope.some((s) => globToRegExp(s).test(f))
@@ -545,7 +549,18 @@ async function executeTool(name, args) {
         added: mapAffected(added, srcMap),
         removed: mapAffected(removed, srcMap),
       };
-      return ok(JSON.stringify({ first: false, total, changed, added, removed, affected }, null, 2));
+      // ---- 索引联动（需求 #11：快照与向量/图谱索引各自独立维护可能不一致）----
+      // 单一变更检测源 = 快照（hash/mtime 复核）；向量/图谱索引刷新以本次检测结果为准：
+      // 非首轮且检测到真实变更（changed 或 removed 非空，按全量 diff 判定，scope 仅影响返回视角）时，
+      // 直接调用 autoRefresh 让索引同步刷新（pipeline.refresh 限频合并天然防抖，重复调用自动合并）。
+      // 极端不一致（内容变了但 mtime/size 未变，快照复核感知不到）由 kb_index 全量重建兜底。
+      const hasDiff = diff.changed.length > 0 || diff.removed.length > 0;
+      let indexSynced = false;
+      if (hasDiff) indexSynced = await autoRefresh(targetPath);
+      const msg = hasDiff
+        ? (indexSynced ? "已按快照检测结果触发索引刷新（向量/图谱以检测结果为准同步更新）" : "检测到变更但索引刷新失败，请用 kb_index 全量重建兜底")
+        : "无变更无需刷新";
+      return ok(JSON.stringify({ first: false, total, changed, added, removed, affected, indexSynced, message: msg }, null, 2));
     }
 
     if (name === "kb_write_wiki") {
