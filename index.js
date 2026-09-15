@@ -234,6 +234,10 @@ async function writeProtected(filePath, content) {
   await ensureDir(path.dirname(filePath));
   let old = "";
   try { old = await fs.readFile(filePath, "utf8"); } catch (e) { }
+  // 版本回滚：写入前自动备份上一版（每文件 1 份 .bak；.bak 扩展名不参与知识库扫描/索引）
+  if (old) {
+    try { await fs.writeFile(filePath + ".bak", old, "utf8"); } catch (e) { /* 备份失败不阻塞写入 */ }
+  }
   const final = preserveHumanBlocks(old, content);
   await fs.writeFile(filePath, final, "utf8");
   return { wrote: true, preserved: !!old, filePath };
@@ -426,6 +430,18 @@ const TOOLS = [
         properties: {
           targetPath: { type: "string", description: "仓库根绝对路径" },
           dryRun: { type: "boolean", description: "仅检测返回清单（默认 true）；false 执行归档" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_rollback",
+      description: "版本回滚：列出知识库写入自动生成的 .bak 备份；传 relPath（相对 wiki/ 的文件路径）时从 .bak 恢复上一版。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          relPath: { type: "string", description: "可选；相对 wiki/ 的产物路径（如 knowledge/zh/核心架构/配置系统.md），缺省只列出备份清单" },
         },
         required: ["targetPath"],
       },
@@ -698,6 +714,23 @@ async function executeTool(name, args) {
         await autoRefresh(targetPath);
       }
       return ok(JSON.stringify({ ok: true, dryRun, total: products.length, candidates, archived: moved.length, moved }, null, 2));
+    }
+
+    if (name === "kb_rollback") {
+      const { targetPath, relPath = null } = args;
+      if (!relPath) {
+        const backups = await fg(["wiki/**/*.bak"], { cwd: targetPath, onlyFiles: true, dot: true, unique: true });
+        return ok(JSON.stringify({ ok: true, total: backups.length, backups }, null, 2));
+      }
+      const abs = path.join(path.join(targetPath, "wiki"), relPath.replace(/^\/+/, ""));
+      const bak = abs + ".bak";
+      let content;
+      try { content = await fs.readFile(bak, "utf8"); } catch (e) {
+        return fail(`恢复失败：${e.message}（无 .bak 备份？）`);
+      }
+      await writeProtected(abs, content);
+      await autoRefresh(targetPath);
+      return ok(`✅ 已从备份恢复 ${relPath}（恢复前版本已存为 .bak）`);
     }
 
     if (name === "kb_init") {
