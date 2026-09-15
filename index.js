@@ -53,6 +53,9 @@ function getSnapshotPath(targetPath) {
 const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
 
 // ---------- 快照/变更检测 ----------
+// 快照 = { 文件: { size, mtime, hash } }
+//   hash 用于内容级复核：mtime/size 变化时排除 touch/checkout 等抖动误报，
+//   也能捕获「内容变了但 size 未变」的修改。首轮建基线全量算 hash，旧快照无 hash 时平滑迁移。
 
 const IGNORE_DIRS = [
   "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
@@ -65,7 +68,7 @@ async function hashFile(filePath) {
   return createHash("sha256").update(buf).digest("hex");
 }
 
-async function buildSnapshot(targetPath, scope = null) {
+async function buildSnapshot(targetPath, scope = null, oldSnap = null) {
   const include = scope && scope.length ? scope : ["**/*"];
   const files = await fg(include, {
     cwd: targetPath,
@@ -79,18 +82,33 @@ async function buildSnapshot(targetPath, scope = null) {
     const abs = path.join(targetPath, f);
     try {
       const st = await fs.stat(abs);
-      snapshot[f] = { size: st.size, mtime: st.mtimeMs };
+      // 从旧快照继承 hash：未变文件直接沿用，变更文件在 compareSnapshots 复核时重算写回，保证写盘快照 hash 不丢失
+      snapshot[f] = { size: st.size, mtime: st.mtimeMs, hash: oldSnap?.[f]?.hash ?? null };
     } catch (e) { /* 忽略消失文件 */ }
   }
   return snapshot;
 }
 
-function compareSnapshots(oldSnap, newSnap) {
+// 为快照全部文件补算内容 hash（首轮建基线时调用，让后续检测具备内容级复核能力）
+async function hashAll(snapshot, targetPath) {
+  for (const [f, meta] of Object.entries(snapshot)) {
+    try { meta.hash = await hashFile(path.join(targetPath, f)); } catch (e) { meta.hash = null; }
+  }
+}
+
+async function compareSnapshots(oldSnap, newSnap, targetPath) {
   const changed = [], added = [], removed = [];
   for (const [f, meta] of Object.entries(newSnap)) {
     const old = oldSnap[f];
-    if (!old) added.push(f);
-    else if (old.size !== meta.size || Math.abs(old.mtime - meta.mtime) > 1) changed.push(f);
+    if (!old) { added.push(f); continue; }
+    if (old.size !== meta.size || Math.abs(old.mtime - meta.mtime) > 1) {
+      // 内容级复核：无条件重算 hash 并写回（快照保持新鲜；旧快照无 hash 时迁移期自动补 hash）
+      let h = null;
+      try { h = await hashFile(path.join(targetPath, f)); meta.hash = h; } catch (e) { }
+      // 有旧 hash 且内容相同 → 只是 touch/checkout 抖动；size 变化必为真变更，不豁免
+      if (old.hash && h && h === old.hash && old.size === meta.size) continue;
+      changed.push(f);
+    }
   }
   for (const f of Object.keys(oldSnap)) {
     if (!newSnap[f]) removed.push(f);
@@ -419,15 +437,21 @@ async function executeTool(name, args) {
       const { targetPath, scope } = args;
       const snapPath = getSnapshotPath(targetPath);
       // 基线始终全量保存：scope 只作检测结果的视角过滤，绝不参与快照写入（否则会污染基线，导致下次全量比对时误报 added）
-      const newSnap = await buildSnapshot(targetPath, null);
       let oldSnap = {};
       try { oldSnap = JSON.parse(await fs.readFile(snapPath, "utf8")); } catch (e) { }
+      const isFirst = Object.keys(oldSnap).length === 0;
+      const newSnap = await buildSnapshot(targetPath, null, oldSnap);
+      if (isFirst) {
+        // 首轮全量算内容 hash，后续检测具备内容级复核（排除 touch 误报、捕获同 size 修改）
+        await hashAll(newSnap, targetPath);
+      }
+      // 先比较（compareSnapshots 会为变更文件补算 hash 写回 newSnap），再写盘，保证 hash 落盘
+      const diff = isFirst ? null : await compareSnapshots(oldSnap, newSnap, targetPath);
       await ensureDir(path.dirname(snapPath));
       await fs.writeFile(snapPath, JSON.stringify(newSnap, null, 0), "utf8");
-      if (Object.keys(oldSnap).length === 0) {
-        return ok(JSON.stringify({ first: true, indexed: Object.keys(newSnap).length, message: "已建立基线快照，下次调用开始检测变更" }, null, 2));
+      if (isFirst) {
+        return ok(JSON.stringify({ first: true, indexed: Object.keys(newSnap).length, message: "已建立基线快照（含内容 hash），下次调用开始检测变更" }, null, 2));
       }
-      const diff = compareSnapshots(oldSnap, newSnap);
       const inScope = scope && scope.length
         ? (f) => scope.some((s) => globToRegExp(s).test(f))
         : () => true;

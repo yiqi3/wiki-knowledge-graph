@@ -18,7 +18,7 @@
 ### 3. 快照无 hash，mtime 判断脆弱
 - **现状/问题**：快照只存 `{size, mtime}`（`index.js:79`），函数名叫 `hashFile` 却从不存 hash，README「hash/mtime 比对」名不副实。`git checkout`/克隆/批量 touch 整体改 mtime → 全仓误报 changed；内容变了但 mtime/size 未变（如回滚）→ 漏报。
 - **方案**：快照改为存内容 hash（首轮全量 hash，之后走 mtime 粗筛 + hash 复核），或直接依赖 git diff 兜底。
-- **状态**：pending
+- **状态**：✅ 本批已修（2026-09-15 二次评审）——快照含 `{size, mtime, hash}`：首轮建基线全量算 hash；检测时 mtime/size 变化 → 无条件重算 hash 复核（hash 相同 = touch/checkout 抖动不误报，hash 不同 = 真变更），等长修改（size 不变）也能捕获；旧快照无 hash 时平滑迁移（检测后自动补 hash 落盘）。
 
 ### 4. 记忆：topic 无归并 / 无淘汰 / 无冲突（「项目记忆打架、冗余」根因）
 - **现状/问题**：`kb_memory_write` 按**精确标题** `^## topic` 去重替换；同义异写（「配置系统」vs「配置模块」vs「config 系统」）各写一节，永远合并不了。结论只增不删：旧结论「用 X」与新结论「改用 Y」并存，读记忆时互相矛盾（打架）。
@@ -104,3 +104,7 @@
 | 反向映射：改 `config.js` 命中卡片(source_files)+页面(cite) | ✅ 两种引用来源均命中并合并 |
 | 反向映射：改/删 `auth.js` 命中卡片 | ✅ changed 与 removed 均附带受影响产物 |
 | 反向映射：无关文件变更不误报 | ✅ `affected` 为空 |
+| 快照 hash：touch 文件不误报（mtime 抖动排除） | ✅ `total=0` |
+| 快照 hash：等长改内容（size 不变）捕获 | ✅ `changed=[src/config.js]` |
+| 快照 hash：旧格式快照平滑迁移并自动补 hash | ✅ 报变更 + `hash` 落盘 |
+| 快照 hash：迁移后 touch 不误报 | ✅ 复核生效 |
