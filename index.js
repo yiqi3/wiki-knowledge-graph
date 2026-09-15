@@ -372,7 +372,7 @@ const TOOLS = [
     },
     {
       name: "kb_memory_write",
-      description: "写入长期记忆。topic 归一化自动归并同义异写；同主题更新带时间戳，结论差异大时旧结论划线废弃并提示冲突。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好。",
+      description: "写入长期记忆。topic 归一化自动归并同义异写；同主题更新带时间戳，结论差异大时旧结论划线废弃并提示冲突。GLOBAL 支持多项目命名空间：同主题按项目并存不覆盖。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好（按项目命名空间共享）。",
       inputSchema: {
         type: "object",
         properties: {
@@ -381,6 +381,7 @@ const TOOLS = [
           conclusion: { type: "string", description: "一句话可复用结论" },
           basis: { type: "string", description: "依据（代码位置或上下文，可选）" },
           scope: { type: "string", enum: ["project", "global"], description: "project=项目级(默认)，global=用户级" },
+          project: { type: "string", description: "global 记忆的项目归属，默认取仓库目录名" },
         },
         required: ["targetPath", "topic", "conclusion"],
       },
@@ -635,9 +636,10 @@ async function executeTool(name, args) {
     }
 
     if (name === "kb_memory_write") {
-      const { targetPath, topic, conclusion, basis = "", scope = "project" } = args;
+      const { targetPath, topic, conclusion, basis = "", scope = "project", project } = args;
       const memDir = getMemoryDir(targetPath);
-      const filePath = scope === "global"
+      const isGlobal = scope === "global";
+      const filePath = isGlobal
         ? path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md")
         : path.join(memDir, "PROJECT.md");
       await ensureDir(path.dirname(filePath));
@@ -646,7 +648,6 @@ async function executeTool(name, args) {
       try { content = await fs.readFile(filePath, "utf8"); } catch (e) { }
 
       const today = new Date().toISOString().slice(0, 10);
-      const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}- **更新**：${today}\n`;
       const norm = normalizeTopic(topic);
 
       let updated = content, warn = "";
@@ -656,26 +657,94 @@ async function executeTool(name, args) {
       while ((m = re.exec(content)) !== null) {
         if (normalizeTopic(m[1]) === norm) { start = m.index; break; }
       }
-      if (start >= 0) {
-        const rest = content.slice(start);
-        const next = rest.search(/\n(?=## )/);
-        const oldSection = next === -1 ? rest : rest.slice(0, next);
-        const oldConclusion = (oldSection.match(/[*-]\s*\*\*结论\*\*[：:]\s*(.+)/) || [])[1];
-        const alreadyDeprecated = (oldSection.match(/[*-]\s*\*\*已废弃\*\*[：:]/) || [])[0];
-        if (oldConclusion && !alreadyDeprecated && overlapRatio(oldConclusion, conclusion) < 0.35) {
-          // 结论冲突：旧结论划线废弃保留痕迹（可追溯、读时不打架），写入新结论
-          warn = `⚠️ 结论冲突：旧「${oldConclusion}」与新的「${conclusion}」差异较大，旧结论已划线废弃并替换（若不应覆盖，请更换 topic 措辞）`;
-          updated = content.slice(0, start) + newEntry.trimEnd() + `\n- **已废弃**：~~${oldConclusion}~~（${today} 被新结论替换）\n` + content.slice(start + oldSection.length);
-        } else {
-          // 常规更新（或旧结论已废弃）：直接替换
-          updated = content.slice(0, start) + newEntry + content.slice(start + oldSection.length);
+      if (isGlobal) {
+        // GLOBAL 多项目命名空间（需求 #10）：同一 topic 节内按「- **项目**：<name>」子条目并存，
+        // 不同项目互不覆盖；旧格式节内无「- **项目**」行视为通用偏好（project="*"）兼容保留。
+        // project 未显式传时默认取仓库目录名；显式 "*" 表示写入通用偏好（不带项目行）。
+        const hasProject = project !== undefined;
+        const rawProject = hasProject ? String(project).trim() : undefined;
+        const sectionBody = start >= 0 ? parseGlobalSection(content.slice(start)) : null;
+        // effProj：实际写入的项目名；"*" 表示通用偏好（无项目行）
+        let effProj = hasProject ? rawProject : path.basename(targetPath);
+        let targetIdx = -1;
+        if (sectionBody && sectionBody.entries.length > 0) {
+          if (!hasProject || rawProject === "*") {
+            // 通用语义：优先更新节内通用条目（旧格式兼容，保持无项目行）
+            targetIdx = sectionBody.entries.findIndex((e) => e.project === "*");
+            if (targetIdx === -1 && !hasProject) {
+              // 节内全是项目条目且未显式传 project → 按默认仓库目录名落位对应项目条目
+              effProj = path.basename(targetPath);
+              targetIdx = sectionBody.entries.findIndex((e) => e.project === effProj);
+            }
+            // 显式 "*" 且节内无通用条目 → targetIdx 保持 -1，走新增通用条目分支
+          } else {
+            targetIdx = sectionBody.entries.findIndex((e) => e.project === effProj);
+          }
         }
+        const newEntries = [];
+        if (targetIdx >= 0) {
+          // 更新既有子条目：沿用结论冲突检测（差异大时旧结论划线废弃 + 警告）
+          const oldEntry = sectionBody.entries[targetIdx];
+          const oldText = oldEntry.lines.join("\n");
+          const oldConclusion = (oldText.match(/[*-]\s*\*\*结论\*\*[：:]\s*(.+)/) || [])[1];
+          const alreadyDeprecated = (oldText.match(/[*-]\s*\*\*已废弃\*\*[：:]/) || [])[0];
+          const lines = [];
+          if (oldEntry.project !== "*") lines.push(`- **项目**：${oldEntry.project}`);
+          lines.push(`- **结论**：${conclusion}`);
+          if (basis) lines.push(`- **依据**：${basis}`);
+          lines.push(`- **更新**：${today}`);
+          if (oldConclusion && !alreadyDeprecated && overlapRatio(oldConclusion, conclusion) < 0.35) {
+            // 结论冲突：旧结论划线废弃保留痕迹（可追溯、读时不打架），写入新结论
+            warn = `⚠️ 结论冲突（项目 ${oldEntry.project}）：旧「${oldConclusion}」与新的「${conclusion}」差异较大，旧结论已划线废弃并替换（若不应覆盖，请更换 topic 措辞）`;
+            lines.push(`- **已废弃**：~~${oldConclusion}~~（${today} 被新结论替换）`);
+          }
+          oldEntry.lines = lines;
+          newEntries.push(...sectionBody.entries);
+        } else {
+          // 新增子条目（新节首条目 / 同 topic 不同 project 并存 / 通用条目新增）
+          const lines = [];
+          if (effProj !== "*") lines.push(`- **项目**：${effProj}`);
+          lines.push(`- **结论**：${conclusion}`);
+          if (basis) lines.push(`- **依据**：${basis}`);
+          lines.push(`- **更新**：${today}`);
+          if (sectionBody && effProj === "*") {
+            // 显式 "*" 新增通用条目：保留已有项目条目（互不覆盖）
+            newEntries.push(...sectionBody.entries.filter((e) => e.project !== "*"));
+          } else if (sectionBody) {
+            // 不同 project 并存：保留既有全部子条目，追加新项目条目
+            newEntries.push(...sectionBody.entries);
+          }
+          newEntries.push({ project: effProj, lines });
+        }
+        // 节内子条目间空一行分隔；节尾不留尾随换行（拼接时由节后内容自然衔接）
+        const newSection = `## ${topic}\n` + newEntries.map((e) => e.lines.join("\n")).join("\n\n");
+        updated = start >= 0
+          ? content.slice(0, start) + newSection + content.slice(start + sectionBody.raw.length)
+          : content.trimEnd() + (content.trim() ? "\n\n" : "") + newSection;
       } else {
-        updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry;
+        // scope=project：保持现状（PROJECT.md 单条目、无项目字段）
+        const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}- **更新**：${today}\n`;
+        if (start >= 0) {
+          const rest = content.slice(start);
+          const next = rest.search(/\n(?=## )/);
+          const oldSection = next === -1 ? rest : rest.slice(0, next);
+          const oldConclusion = (oldSection.match(/[*-]\s*\*\*结论\*\*[：:]\s*(.+)/) || [])[1];
+          const alreadyDeprecated = (oldSection.match(/[*-]\s*\*\*已废弃\*\*[：:]/) || [])[0];
+          if (oldConclusion && !alreadyDeprecated && overlapRatio(oldConclusion, conclusion) < 0.35) {
+            // 结论冲突：旧结论划线废弃保留痕迹（可追溯、读时不打架），写入新结论
+            warn = `⚠️ 结论冲突：旧「${oldConclusion}」与新的「${conclusion}」差异较大，旧结论已划线废弃并替换（若不应覆盖，请更换 topic 措辞）`;
+            updated = content.slice(0, start) + newEntry.trimEnd() + `\n- **已废弃**：~~${oldConclusion}~~（${today} 被新结论替换）\n` + content.slice(start + oldSection.length);
+          } else {
+            // 常规更新（或旧结论已废弃）：直接替换
+            updated = content.slice(0, start) + newEntry + content.slice(start + oldSection.length);
+          }
+        } else {
+          updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry;
+        }
       }
       await fs.writeFile(filePath, updated, "utf8");
       await autoRefresh(targetPath);
-      return ok(`✅ 记忆已写入 ${filePath}（${scope === "global" ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${warn ? "\n" + warn : ""}`);
+      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${warn ? "\n" + warn : ""}`);
     }
 
     if (name === "kb_read_knowledge") {
@@ -878,6 +947,37 @@ function overlapRatio(a, b) {
 }
 
 // ---------- HTTP 模式（仿 phone-control 的远程 MCP，供 MiMo 以 remote URL 连接） ----------
+
+// 解析 GLOBAL.md 某节内的子条目（多项目命名空间，需求 #10）：
+// 以「- **项目**：」或「- **结论**：」开头的行是子条目起点，其后行（依据/更新/已废弃）归属该条目；
+// 无「- **项目**：」行的旧格式条目视为通用偏好（project="*"），写入时兼容保留、不互相覆盖。
+function parseGlobalSection(section) {
+  const entries = [];
+  let cur = null;
+  for (const line of section.split("\n")) {
+    const startProj = line.match(/^[*-]\s*\*\*项目\*\*[：:]\s*(.*)$/);
+    const startConc = line.match(/^[*-]\s*\*\*结论\*\*[：:]/);
+    if (startProj) {
+      // 带项目行的新子条目起点
+      cur = { project: startProj[1].trim() || "*", lines: [line], hasConclusion: false };
+      entries.push(cur);
+    } else if (startConc) {
+      if (cur && !cur.hasConclusion) {
+        // 项目条目或通用条目自身的结论行（紧随条目前导行）
+        cur.lines.push(line);
+        cur.hasConclusion = true;
+      } else {
+        // 旧格式通用条目（无项目行）的起点
+        cur = { project: "*", lines: [line], hasConclusion: true };
+        entries.push(cur);
+      }
+    } else if (cur) {
+      // 子条目的附属行（依据/更新/已废弃等）
+      cur.lines.push(line);
+    }
+  }
+  return { raw: section, entries };
+}
 
 async function startHttp() {
   const port = parseInt(process.env.WIKI_MCP_PORT || "9112", 10);
