@@ -8,7 +8,7 @@
 ### 1. 变更 → 知识产物无反向映射（图谱/知识库「越堆越臭」的根因之一）
 - **现状/问题**：`kb_check_changes` 只返回「哪些源码文件变了」，没有任何机制告诉 agent「哪张卡片、哪个 wiki 页、哪个图谱节点受影响」。卡片声明的 `source_files` 从未建立反向索引。agent 找不到修改点时倾向**新写一张**而非更新旧的 → 知识库无限堆叠，最终只能删库重建（用户实际踩坑：越堆越多、找不到真正的修改点、只能重新新建图谱）。
 - **方案**：为卡片/页面建立 `source_files → 知识产物` 反向映射（写入时自动登记，或按页面 `<cite>` 引用 + 卡片 front matter 解析），`kb_check_changes` 返回变更文件时附带「受影响产物清单」。
-- **状态**：pending
+- **状态**：✅ 本批已修（2026-09-15 二次评审）——`kb_check_changes` 现返回 `affected`（变更源码 → 受影响卡片/页面），解析来源：卡片 front matter `source_files` + wiki 页面 `<cite>` 的 `file://` 引用；纯文件名/相对路径双向匹配；同一变更命中多产物自动合并。
 
 ### 2. 快照 scope 污染（真 bug，导致全量误报）
 - **现状/问题**：`index.js kb_check_changes` 带 `scope` 时 `buildSnapshot` 只收集 scope 内文件，但**写快照时整体覆盖**基线。上次只查 `src/**` → 基线被覆盖成子集 → 下次全量查时其余文件全被报 `added` → agent 误判全库变更 → 全量重生成、堆叠。
@@ -101,3 +101,6 @@
 | `scope=wiki` 无重复且仅 wiki 文档 | ✅ 单条 `概述.md` |
 | 记忆权重排序 + 单条索引 | ✅ PROJECT 0.858 第一、GLOBAL 0.085 最后，各一条（约 10:1） |
 | 图谱邻居含 `extends` 边且带 `line` 字段 | ✅ `App extends Support` 正常出边 |
+| 反向映射：改 `config.js` 命中卡片(source_files)+页面(cite) | ✅ 两种引用来源均命中并合并 |
+| 反向映射：改/删 `auth.js` 命中卡片 | ✅ changed 与 removed 均附带受影响产物 |
+| 反向映射：无关文件变更不误报 | ✅ `affected` 为空 |

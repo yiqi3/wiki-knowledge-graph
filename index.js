@@ -98,6 +98,56 @@ function compareSnapshots(oldSnap, newSnap) {
   return { changed, added, removed };
 }
 
+// ---------- 变更 → 知识产物 反向映射 ----------
+// 解析知识库内所有产物对源码的引用：
+//   知识卡片 front matter 的 source_files 字段
+//   wiki 页面 <cite> 区块的 file:// 引用
+// 返回 Map: 源码相对路径(归一) -> Set(产物相对 wiki/ 的路径)
+async function buildSourceMap(targetPath) {
+  const map = new Map();
+  const wikiRoot = path.join(targetPath, "wiki");
+  const files = await fg(["knowledge/**/*.md", "zh/content/**/*.md", "en/content/**/*.md"], {
+    cwd: wikiRoot, onlyFiles: true, unique: true,
+  });
+  const add = (source, product) => {
+    if (!source) return;
+    const key = source.replace(/^\.\//, "").replace(/\\/g, "/");
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(product);
+  };
+  for (const f of files) {
+    let content;
+    try { content = await fs.readFile(path.join(wikiRoot, f), "utf8"); } catch (e) { continue; }
+    if (f.startsWith("knowledge/")) {
+      const fm = content.match(/^---\n([\s\S]*?)\n---/);
+      if (fm) {
+        let doc;
+        try { doc = yaml.load(fm[1]) || {}; } catch (e) { doc = {}; }
+        for (const s of doc.source_files || []) add(String(s), f);
+      }
+    }
+    const cite = content.match(/<cite>([\s\S]*?)<\/cite>/);
+    if (cite) {
+      for (const m of cite[1].matchAll(/file:\/\/([^\s)\]]+)/g)) add(decodeURIComponent(m[1]), f);
+    }
+  }
+  return map;
+}
+
+// 变更文件列表 → 受影响产物（source_files 支持纯文件名/相对路径，双向后缀匹配；同一变更文件命中的多个产物合并）
+function mapAffected(files, srcMap) {
+  const out = {};
+  for (const [src, prods] of srcMap) {
+    const hit = files.find((f) => f === src || f.endsWith("/" + src) || src.endsWith("/" + f));
+    if (hit) {
+      if (!out[hit]) out[hit] = new Set();
+      for (const p of prods) out[hit].add(p);
+    }
+  }
+  for (const k of Object.keys(out)) out[k] = [...out[k]].sort();
+  return out;
+}
+
 // ---------- 通用写入 ----------
 
 async function ensureDir(p) { await fs.mkdir(p, { recursive: true }); }
@@ -179,7 +229,7 @@ const TOOLS = [
     },
     {
       name: "kb_check_changes",
-      description: "检测代码自上次生成知识库以来的变更（Quest 同款 hash/mtime 快照比对）。首次调用会建立快照并返回全量。之后每次调用返回 changed/added/removed 文件列表，据此只更新受影响的知识页。",
+      description: "检测代码自上次生成知识库以来的变更（Quest 同款 hash/mtime 快照比对）。首次调用会建立快照并返回全量。之后每次调用返回 changed/added/removed 文件列表 + affected（变更源码 → 受影响的知识产物：卡片 source_files 与页面 cite 引用），据此只更新受影响的知识页。",
       inputSchema: {
         type: "object",
         properties: {
@@ -385,7 +435,14 @@ async function executeTool(name, args) {
       const added = diff.added.filter(inScope);
       const removed = diff.removed.filter(inScope);
       const total = changed.length + added.length + removed.length;
-      return ok(JSON.stringify({ first: false, total, changed, added, removed }, null, 2));
+      // 反向映射：变更的源码文件 → 受影响的知识产物（卡片/页面），供增量更新精确定位修改点
+      const srcMap = await buildSourceMap(targetPath);
+      const affected = {
+        changed: mapAffected(changed, srcMap),
+        added: mapAffected(added, srcMap),
+        removed: mapAffected(removed, srcMap),
+      };
+      return ok(JSON.stringify({ first: false, total, changed, added, removed, affected }, null, 2));
     }
 
     if (name === "kb_write_wiki") {
