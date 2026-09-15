@@ -47,7 +47,7 @@ node index.js          # stdio 模式，供 MCP 客户端连接
 远程 HTTP 模式（供以 remote URL 连接）：
 
 ```bash
-WIKI_MCP_PORT=9112 node index.js    # 监听 http://127.0.0.1:9112/mcp
+WIKI_MCP_PORT=9112 node index.js    # 全地址监听 0.0.0.0:9112（本机/局域网均可访问：/mcp 为 MCP endpoint，/ 为可视化 Web UI）
 ```
 
 ### MCP 客户端配置
