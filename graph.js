@@ -42,6 +42,11 @@ function openDb(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_nodes_name ON nodes(name);
     CREATE INDEX IF NOT EXISTS idx_edges_src ON edges(src);
     CREATE INDEX IF NOT EXISTS idx_edges_dst ON edges(dst);
+    -- 快照表：记录上次建图时各源码文件 rel -> mtime，用于「无变更不重建」判定（见 buildGraph）
+    CREATE TABLE IF NOT EXISTS snap(
+      rel TEXT PRIMARY KEY,
+      mtime REAL NOT NULL
+    );
   `);
   return db;
 }
@@ -160,12 +165,41 @@ function shortName(fqcn) {
 }
 
 // 建图：全量重建（两遍处理：先注册全部节点，再解析关系，避免跨文件引用依赖文件处理顺序）
+//
+// 性能优化（#13 性能边界）：无变更不重建。
+//   判定依据与 vector.js ensureFresh 的 mtime 粗筛一致：比对当前源码文件 rel/mtime 与
+//   snap 快照，文件集合与 mtime 完全一致 → 跳过全量重建，直接返回现有统计（避免无变更时
+//   白重建 O(全仓)）；任一文件新增/删除/修改（mtime 变化）→ 全量重建并重写快照。
+//   取舍说明：本判定走 mtime 粒度（与向量索引同级的概率性风险——内容变但 mtime 未变会
+//   漏判；该场景由上游 kb_check_changes 的 hash 复核兜底），不引入复杂增量更新；
+//   文件被删除会使集合大小/内容不等，必然触发重建，不会残留脏快照。
 export async function buildGraph(targetPath) {
   const dbPath = await graphDbPath(targetPath);
   const db = openDb(dbPath);
+  const files = await collectFiles(targetPath);
+
+  // —— 无变更不重建：当前文件 rel/mtime 与快照完全一致则直接返回现有统计 ——
+  const stored = db.prepare("SELECT rel, mtime FROM snap").all();
+  if (stored.length === files.length) {
+    const snapByRel = new Map(stored.map((r) => [r.rel, r.mtime]));
+    let changed = false;
+    for (const f of files) {
+      const old = snapByRel.get(f.rel);
+      if (old === undefined || Math.abs(old - f.mtime) >= 1) { changed = true; break; }
+    }
+    if (!changed) {
+      const stats = {
+        nodes: db.prepare("SELECT COUNT(*) c FROM nodes").get().c,
+        edges: db.prepare("SELECT COUNT(*) c FROM edges").get().c,
+        files: stored.length,
+      };
+      db.close();
+      return stats;
+    }
+  }
+
   db.exec("DELETE FROM nodes; DELETE FROM edges;");
 
-  const files = await collectFiles(targetPath);
   const nodeById = new Map();   // key: kind|name  -> nodeId（同名取第一个）
   const fileNodeId = new Map(); // rel -> nodeId
   const edges = new Set();      // "type|src|dst"
@@ -234,6 +268,13 @@ export async function buildGraph(targetPath) {
     const [type, src, dst] = e.split("|");
     insertEdge.run(type, +src, +dst, "");
   }
+  db.exec("COMMIT");
+
+  // 重建完成 → 重写快照（先清空再全量插入，使 snap 与当前文件集合严格一致：删除/改名文件不残留）
+  db.exec("BEGIN");
+  db.exec("DELETE FROM snap");
+  const upsertSnap = db.prepare("INSERT OR REPLACE INTO snap(rel, mtime) VALUES(?, ?)");
+  for (const f of files) upsertSnap.run(f.rel, f.mtime);
   db.exec("COMMIT");
 
   const stats = {
