@@ -72,6 +72,28 @@ WIKI_MCP_PORT=9112 node index.js    # 全地址监听 0.0.0.0:9112（本机/局�
 | `WIKI_MEMORY_DIR` | `~` 下 `wiki-memory` | 用户级记忆（GLOBAL.md）存放目录 |
 | `WIKI_EMBED_MODEL` / `WIKI_EMBED_API_KEY` / `WIKI_EMBED_API_URL` / `WIKI_EMBED_API_MODEL` | — | 语义 embedding 接入（onnxruntime-node 模型路径 / OpenAI 兼容 API），缺省降级为哈希向量检索 |
 
+## 命令行（CLI）
+
+注册全局命令（在项目根执行一次）：
+
+```bash
+npm link
+```
+
+| 命令 | 说明 |
+|------|------|
+| `wiki web [--port <端口>] [--target <仓库根>]` | 前台启动 Web UI（全地址监听 `0.0.0.0`，缺省端口 9112）；启动前检查目标目录是否存在 `wiki/`，没有则拒绝并提示先 `kb_init` 生成知识库 |
+| `wiki service install [--port <端口>] [--target <仓库根>]` | 注册 systemd 开机自启服务并立即启动（指向当前/指定项目，`Restart=always`，全地址监听）；`--target` 缺省为当前目录 |
+| `wiki service uninstall` | 停止并移除开机自启服务 |
+| `wiki service status` | 查看服务运行状态与日志位置 |
+
+示例（在某个已生成知识库的项目目录里）：
+
+```bash
+wiki web                 # 前台启动，浏览器打开 http://127.0.0.1:9112/
+wiki service install     # 注册开机自启（该项目），局域网 http://<本机IP>:9112/ 可访问
+```
+
 ## MCP 工具清单
 
 | 工具 | 说明 |
