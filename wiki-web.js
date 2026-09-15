@@ -418,5 +418,6 @@ export async function mountWebUI(httpServer, ctx) {
       return;
     }
     if (mcpHandler) mcpHandler(req, res);
+    else { res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Not Found"); }   // 独立 Web server（双端口模式）无 MCP handler，兜底 404
   });
 }

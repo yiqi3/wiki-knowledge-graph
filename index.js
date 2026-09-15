@@ -983,6 +983,13 @@ function parseGlobalSection(section) {
 
 async function startHttp() {
   const port = parseInt(process.env.WIKI_MCP_PORT || "9112", 10);
+  // Web UI 独立端口（双端口模式）：设置了 WIKI_WEB_PORT 且与 MCP 端口不同时，
+  // Web UI 单独监听该端口，MCP 保持 port；未设置或相同则退化为单端口共存（向后兼容）
+  const webPort = process.env.WIKI_WEB_PORT ? parseInt(process.env.WIKI_WEB_PORT, 10) : null;
+  // WIKI_WEB_ONLY=1：仅前台启动 Web UI（MCP 由常驻服务提供，不 listen MCP 端口）
+  const webOnly = process.env.WIKI_WEB_ONLY === "1";
+  // WIKI_DISABLE_WEB=1：服务常驻模式，仅 MCP（Web UI 由 wiki web 前台提供，跟随目录）
+  const disableWeb = process.env.WIKI_DISABLE_WEB === "1";
   const sessionId = "wiki-knowledge-session";
   const serverInfo = { name: "wiki-knowledge-mcp", version: "1.0.0" };
 
@@ -1038,9 +1045,27 @@ async function startHttp() {
 
   // 挂载 Web UI（IMPROVEMENTS.md #5）：GET / 渲染可视化页面，其余请求（含 POST /mcp）保持原处理。
   // 展示哪个仓库由 WIKI_WEB_TARGET 指定（指向目标仓库根），缺省用启动目录。
-  await mountWebUI(httpServer, { targetPath: process.env.WIKI_WEB_TARGET || process.cwd() });
+  const targetPath = process.env.WIKI_WEB_TARGET || process.cwd();
 
-  httpServer.listen(port, "0.0.0.0", () => console.error(`Wiki Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
+  if (webOnly && webPort) {
+    // 仅前台 Web UI 模式：MCP 由常驻服务提供，本进程只挂 Web UI（wiki web 在服务已运行时自动采用）
+    const webServer = http.createServer();
+    await mountWebUI(webServer, { targetPath });
+    webServer.listen(webPort, "0.0.0.0", () => console.error(`Wiki Web UI on http://0.0.0.0:${webPort}/ (MCP 由常驻服务提供)`));
+  } else if (disableWeb) {
+    // 服务常驻模式：仅 MCP，不挂 Web UI（start.sh / wiki service install 默认；Web UI 由 wiki web 前台提供）
+    httpServer.listen(port, "0.0.0.0", () => console.error(`Wiki Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp (Web UI 由 wiki web 前台提供)`));
+  } else if (webPort && webPort !== port) {
+    // 双端口模式：Web UI 独立监听 webPort，MCP 保持 port，互不抢占（wiki web / start.sh 默认行为）
+    const webServer = http.createServer();
+    await mountWebUI(webServer, { targetPath });
+    webServer.listen(webPort, "0.0.0.0", () => console.error(`Wiki Web UI on http://0.0.0.0:${webPort}/`));
+    httpServer.listen(port, "0.0.0.0", () => console.error(`Wiki Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
+  } else {
+    // 单端口兼容模式：GET /（Web UI）与 POST /mcp 共存于同一端口
+    await mountWebUI(httpServer, { targetPath });
+    httpServer.listen(port, "0.0.0.0", () => console.error(`Wiki Knowledge MCP HTTP on http://0.0.0.0:${port}/mcp`));
+  }
 }
 
 async function main() {
