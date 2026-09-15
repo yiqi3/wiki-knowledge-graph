@@ -52,6 +52,24 @@ description: 用 opencode 自己为当前代码仓库生成 Repo Wiki 知识中�
 | 执行 & 分工 | `guides/04-execution.md` | 首次/增量/部分执行流程、多 Agent 分工、长期记忆、验证清单、人工编辑保护 |
 | 质量规则 | `guides/05-quality.md` | MCP 格式校验、AI 自检清单、常见错误修复 |
 
+## Web UI 可视化浏览（生成后可查看）
+
+知识库生成/更新完成后，可用全局 CLI `wiki` 启动可视化页面查看图谱、统计与文档（数据源即本仓库 `wiki/`，无需额外依赖）：
+
+- **前台启动**（开发/临时查看，依赖终端，Ctrl+C 停止、关终端即退出、不留常驻进程）：
+  ```bash
+  wiki web                    # 在仓库根执行；缺省端口 9112，全地址监听 0.0.0.0
+  wiki web --port 8080        # 自定义端口；--target <仓库根> 指定展示项目
+  ```
+- **开机自启**（常驻服务，需显式安装，systemd 管理资源与重启）：
+  ```bash
+  wiki service install        # 注册 systemd 服务并启动（Restart=always）
+  wiki service uninstall      # 移除
+  ```
+- **访问**：本机 `http://127.0.0.1:9112/`，局域网 `http://<本机IP>:9112/`
+- **前提**：全局命令未注册时，先在仓库根执行一次 `npm link`
+- **注意**：`wiki web` 启动前会检查当前目录是否存在 `wiki/`，未生成知识库会拒绝启动——先用本 skill 的生成流程产出 `wiki/` 再启动
+
 ## 质量红线（任何产物必须满足，完整标准见 `guides/05-quality.md`）
 
 - **Wiki 页**：≥800 字符、≥3 个 `file://` 引用、≥1 个 Mermaid 图、≥2 个必要章节

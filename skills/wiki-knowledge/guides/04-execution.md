@@ -120,6 +120,9 @@ find wiki/knowledge/ -name "_module.yaml" | wc -l  # 模块数
 
 # 4. 汇报
 echo "Wiki: X 页, 知识卡片: Y 张, 模块: Z 个"
+
+# 5. （可选）可视化抽查：启动 Web UI 确认产物可浏览（前台启动，用完 Ctrl+C 停）
+# wiki web          # 在仓库根执行，浏览器开 http://127.0.0.1:9112/
 ```
 
 ---
