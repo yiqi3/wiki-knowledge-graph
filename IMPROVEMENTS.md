@@ -1,0 +1,103 @@
+# 改进清单（Roadmap）—— 后续开发的关键依据
+
+> 持续维护。每条目的格式：**现状/问题 → 方案 → 状态**。
+> 新增发现（代码核验）以 📌 标记；标注「✅ 已修」的表示代码已落地并验证，状态列为 `done` 的可从清单撤下或留档。
+
+## 优先级 🔴 高
+
+### 1. 变更 → 知识产物无反向映射（图谱/知识库「越堆越臭」的根因之一）
+- **现状/问题**：`kb_check_changes` 只返回「哪些源码文件变了」，没有任何机制告诉 agent「哪张卡片、哪个 wiki 页、哪个图谱节点受影响」。卡片声明的 `source_files` 从未建立反向索引。agent 找不到修改点时倾向**新写一张**而非更新旧的 → 知识库无限堆叠，最终只能删库重建（用户实际踩坑：越堆越多、找不到真正的修改点、只能重新新建图谱）。
+- **方案**：为卡片/页面建立 `source_files → 知识产物` 反向映射（写入时自动登记，或按页面 `<cite>` 引用 + 卡片 front matter 解析），`kb_check_changes` 返回变更文件时附带「受影响产物清单」。
+- **状态**：pending
+
+### 2. 快照 scope 污染（真 bug，导致全量误报）
+- **现状/问题**：`index.js kb_check_changes` 带 `scope` 时 `buildSnapshot` 只收集 scope 内文件，但**写快照时整体覆盖**基线。上次只查 `src/**` → 基线被覆盖成子集 → 下次全量查时其余文件全被报 `added` → agent 误判全库变更 → 全量重生成、堆叠。
+- **方案**：基线始终全量保存；`scope` 只做「检测结果过滤」的视角，不参与快照写入。
+- **状态**：✅ 本批已修（2026-09-15 二次评审）
+
+### 3. 快照无 hash，mtime 判断脆弱
+- **现状/问题**：快照只存 `{size, mtime}`（`index.js:79`），函数名叫 `hashFile` 却从不存 hash，README「hash/mtime 比对」名不副实。`git checkout`/克隆/批量 touch 整体改 mtime → 全仓误报 changed；内容变了但 mtime/size 未变（如回滚）→ 漏报。
+- **方案**：快照改为存内容 hash（首轮全量 hash，之后走 mtime 粗筛 + hash 复核），或直接依赖 git diff 兜底。
+- **状态**：pending
+
+### 4. 记忆：topic 无归并 / 无淘汰 / 无冲突（「项目记忆打架、冗余」根因）
+- **现状/问题**：`kb_memory_write` 按**精确标题** `^## topic` 去重替换；同义异写（「配置系统」vs「配置模块」vs「config 系统」）各写一节，永远合并不了。结论只增不删：旧结论「用 X」与新结论「改用 Y」并存，读记忆时互相矛盾（打架）。
+- **方案**：① topic 归一化（简繁/中英/标点）后再去重；② 写入时对同主题做**结论冲突检测**（jieba/关键词重叠时提示覆盖或并存标注）；③ 记忆条目带时间戳，超期/被新结论覆盖的旧条目标记 deprecated。
+- **状态**：pending（权重分层已先行落地，见已落地 #1）
+
+### 5. 可视化浏览 UI
+- **现状/问题**：只有 `kb_graph_query` API，人类用户看不到「图」。
+- **方案**：轻量 Web 页读 `wiki/` 渲染 Wiki 文档 + 图谱可视化（节点=模块/类，边=import/extends/uses）。
+- **状态**：pending
+
+### 6. 语义检索升级
+- **现状/问题**：`vector.js` 是「CJK 二元组 + TF-IDF」不是真 embedding：搜「登录」匹配不到「认证」，同义词/口语/跨语言基本失效。
+- **方案**：接入本地 embedding（bge-small-zh 等）或 API 替代哈希向量。
+- **状态**：pending
+
+## 优先级 🟡 中
+
+### 7. 知识清理机制
+- **现状/问题**：`kb_check_changes` 已检测 removed 文件，但没有「删源码 → 自动清理对应卡片/页面/图谱节点」的流程，知识库会发霉。
+- **方案**：removed 检测后给出待清理产物清单（配合 #1 反向映射），提示删除/归档。
+- **状态**：pending
+
+### 8. 版本回滚
+- **现状/问题**：快照（hash/mtime 比对）无内容历史。
+- **方案**：写入前备份或依赖 git 管理 `wiki/`。
+- **状态**：pending
+
+### 9. 行号粒度
+- **现状/问题**：`kb_search` 返回 path/kind/score 无行号；图谱节点有 `line` 但邻居查询不返回。
+- **方案**：chunk 索引存起始行号；`kb_graph_query` 邻居补 `line`。卡片模板已加「关键位置」列（规则层已补）。
+- **状态**：图谱禁邻 line ✅ 已修（2026-09-15）；`kb_search` 行号 pending
+
+### 10. GLOBAL.md 多项目共享无命名空间（跨项目记忆打架的另一半）
+- **现状/问题**：`scope=global` 已集中写 `/root/wiki-memory/GLOBAL.md`（✅ 已落地，路径可 `WIKI_MEMORY_DIR` 覆盖），但所有项目共用一份、无项目命名空间：项目 A 写「前端用 Vue」、项目 B 写「前端用 React」互相覆盖/污染。
+- **方案**：GLOBAL.md 条目加 `项目:` 字段或按需分区（通用偏好 / 项目专属），检索时项目专属部分仅对对应项目可见。
+- **状态**：pending（权重分层已先行：GLOBAL 检索权重压至 ×0.2，见已落地 #1）
+
+### 11. 索引一致性与增量纪律
+- **现状/问题**：`kb_check_changes` 快照（`wiki/.meta/`）与向量索引 mtime（`chunks.mtime`）各自独立维护，可能互相不一致（快照说没变、索引说变了，反之亦然）→「检查无变更但知识库过期」。
+- **方案**：单一变更检测源（快照），向量/图谱刷新以快照结果为准；或快照与索引共用同一 mtime 记录。
+- **状态**：pending
+
+## 优先级 🟢 低
+
+### 12. 统计视图
+- **现状/问题**：无知识库规模/模块覆盖率/未覆盖源码统计入口。
+- **方案**：加 `kb_stats`。
+- **状态**：pending
+
+### 13. 性能边界
+- **现状/问题**：`vector.search` 全表读入内存打分，大仓库慢；`graph.buildGraph` 全量重建 O(全仓)。
+- **方案**：向量分片/预计算 IDF/倒排索引；图谱按变更文件局部更新或维护增量。
+- **状态**：pending
+
+## 已落地（2026-09-15 二次评审）
+
+1. **记忆检索权重分层**（仅影响记忆）— PROJECT.md（项目记忆）×3 最高、GLOBAL.md（全局记忆）×0.2 最低，wiki/源码 ×1 中性；`vector.js` `search` 打分时按文件名加权。项目结论优先命中、跨项目偏好只兜底，缓解「多项目内容打架挤占结果」。
+2. **全局记忆入索引** — GLOBAL.md（仓库外 `/root/wiki-memory`，可 `WIKI_MEMORY_DIR` 覆盖）此前**根本不在向量索引里**，`kb_search scope=memory` 搜不到；现与 `index.js` 的 `kb_memory_read/write` 同源、统一入索引。
+3. **修复 memory 双索引** — `add("wiki")` 递归已含 `wiki/memory`，原实现把 PROJECT.md 索引两份（kind=wiki + kind=memory）；现 wiki 扫描排除 `memory/index/.meta`，记忆只经独立入口索引一份。
+4. **修复 wiki/source 双索引** — `vector.js` `IGNORE` 只有 `wiki/index`、`wiki/memory` 漏了 `wiki` 本身，导致 `add(".")` 扫源码时把 `wiki/zh/content/**` 又收一遍（kind=source 重复）；`IGNORE` 补 `"wiki"`。
+5. **修复 `kb_search` scope=wiki/knowledge 失效** — 原 kind 映射只认识 memory/source，wiki/knowledge 落为 null 实际搜全库；现 wiki/knowledge 归 `kind=wiki`（卡片位于 `wiki/knowledge/**`，索引上同属 wiki）。
+6. **修复 `kb_check_changes` 快照 scope 污染** — 基线始终全量保存，scope 仅过滤检测结果，不再污染基线（见 🔴 #2）。
+7. **修复图谱邻居查询丢行号** — `queryGraph` 邻居链接补 `line`（见 🟡 #9）。
+8. **修复 `chunks.path` 无唯一约束导致的重复入索引** — `INSERT OR REPLACE` 需唯一键才幂等，否则同一文件被插多行（实测 `kb_index` 双 force 产生同 path 双份）。现开库时清理历史重复并建 `UNIQUE INDEX`；同时 `kb_index` 改为按 scope 精确控制、各自只执行一次。
+9. **修复图谱顺序依赖 bug** — `buildGraph` 原为单遍处理，跨文件引用（`extends/implements/uses`）依赖 fast-glob 返回顺序：目标类文件靠后时 `findNodeId` 找不到、边被静默丢弃（实测 `App extends Support` 缺边）。现改为**两遍处理**：先注册全部节点，再解析关系。
+10. 行号对策：卡片模板加「关键位置（函数/行号）」列；规则写明「图谱是索引，源码是事实」，追问行号用 grep/read 定位
+11. 主动使用模式：对话中按需检索 + 知识库自生长（没有就创建、缺了就拓展）+ 增量纪律
+12. 技能拆分：638 行 → 总纲 67 行 + guides/ 5 份
+
+## 验证记录（2026-09-15 二次评审）
+
+端到端验证：真实启动 HTTP MCP 服务（`WIKI_MCP_PORT` + `WIKI_MEMORY_DIR`），临时测试项目 `/tmp/wkg-mem-test` + `/tmp/wkg-global`（测试后已删除）。
+
+| 验证点 | 结果 |
+|---|---|
+| 首次建立基线（源码 3 个文件） | ✅ `first=true, indexed=3` |
+| `scope=src/**` 只报新文件 | ✅ `added=[src/new.js]` |
+| scope 检测后再全量查：只报第二个新文件（基线未污染） | ✅ `total=1, added=[src/another.js]` |
+| `scope=wiki` 无重复且仅 wiki 文档 | ✅ 单条 `概述.md` |
+| 记忆权重排序 + 单条索引 | ✅ PROJECT 0.858 第一、GLOBAL 0.085 最后，各一条（约 10:1） |
+| 图谱邻居含 `extends` 边且带 `line` 字段 | ✅ `App extends Support` 正常出边 |

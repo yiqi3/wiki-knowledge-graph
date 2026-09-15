@@ -49,6 +49,9 @@ function getSnapshotPath(targetPath) {
   return path.join(getRepowikiRoot(targetPath), ".meta", "file-snapshot.json");
 }
 
+// 全局记忆（用户级）目录：仓库外统一存放，与 vector.js 的 GLOBAL_MEMORY_DIR 同源，可用 WIKI_MEMORY_DIR 覆盖
+const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
+
 // ---------- 快照/变更检测（Quest mtree 机制） ----------
 
 const IGNORE_DIRS = [
@@ -365,7 +368,8 @@ async function executeTool(name, args) {
     if (name === "kb_check_changes") {
       const { targetPath, scope } = args;
       const snapPath = getSnapshotPath(targetPath);
-      const newSnap = await buildSnapshot(targetPath, scope);
+      // 基线始终全量保存：scope 只作检测结果的视角过滤，绝不参与快照写入（否则会污染基线，导致下次全量比对时误报 added）
+      const newSnap = await buildSnapshot(targetPath, null);
       let oldSnap = {};
       try { oldSnap = JSON.parse(await fs.readFile(snapPath, "utf8")); } catch (e) { }
       await ensureDir(path.dirname(snapPath));
@@ -374,8 +378,14 @@ async function executeTool(name, args) {
         return ok(JSON.stringify({ first: true, indexed: Object.keys(newSnap).length, message: "已建立基线快照，下次调用开始检测变更" }, null, 2));
       }
       const diff = compareSnapshots(oldSnap, newSnap);
-      const total = diff.changed.length + diff.added.length + diff.removed.length;
-      return ok(JSON.stringify({ first: false, total, changed: diff.changed, added: diff.added, removed: diff.removed }, null, 2));
+      const inScope = scope && scope.length
+        ? (f) => scope.some((s) => globToRegExp(s).test(f))
+        : () => true;
+      const changed = diff.changed.filter(inScope);
+      const added = diff.added.filter(inScope);
+      const removed = diff.removed.filter(inScope);
+      const total = changed.length + added.length + removed.length;
+      return ok(JSON.stringify({ first: false, total, changed, added, removed }, null, 2));
     }
 
     if (name === "kb_write_wiki") {
@@ -444,8 +454,7 @@ async function executeTool(name, args) {
         try { out.project = await fs.readFile(path.join(memDir, "PROJECT.md"), "utf8"); } catch (e) { out.project = null; }
       }
       if (scope === "global" || scope === "all") {
-        const gdir = "/root/wiki-memory";
-        try { out.global = await fs.readFile(path.join(gdir, "GLOBAL.md"), "utf8"); } catch (e) { out.global = null; }
+        try { out.global = await fs.readFile(path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md"), "utf8"); } catch (e) { out.global = null; }
       }
       return ok(JSON.stringify(out, null, 2));
     }
@@ -453,9 +462,8 @@ async function executeTool(name, args) {
     if (name === "kb_memory_write") {
       const { targetPath, topic, conclusion, basis = "", scope = "project" } = args;
       const memDir = getMemoryDir(targetPath);
-      const gdir = "/root/wiki-memory";
       const filePath = scope === "global"
-        ? path.join(gdir, "GLOBAL.md")
+        ? path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md")
         : path.join(memDir, "PROJECT.md");
       await ensureDir(path.dirname(filePath));
 
@@ -485,8 +493,11 @@ async function executeTool(name, args) {
 
     if (name === "kb_search") {
       const { targetPath, query, topN = 5, scope = "all" } = args;
-      const kindMap = { wiki: null, knowledge: null, memory: "memory", source: "source" };
-      const kind = scope === "all" ? null : scope === "memory" ? "memory" : scope === "source" ? "source" : null;
+      // scope → 向量 kind：wiki/knowledge 在索引里同属 kind=wiki（知识卡片位于 wiki/knowledge/**），memory/source 各自对应
+      const kind = scope === "all" ? null
+        : scope === "memory" ? "memory"
+        : scope === "source" ? "source"
+        : "wiki";
       const res = await vectorSearch(targetPath, query, { topN, kind });
       if (!res.ok) return fail(`检索失败: ${res.error}`);
       return ok(JSON.stringify(res, null, 2));
@@ -494,10 +505,11 @@ async function executeTool(name, args) {
 
     if (name === "kb_index") {
       const { targetPath, scope = "all" } = args;
-      await pipelineRebuild(targetPath);
-      const v = await vectorEnsureFresh(targetPath, { force: true });
-      let g = null;
-      if (scope === "all" || scope === "graph") g = await buildGraph(targetPath);
+      // 按 scope 精确控制，各自只执行一次（chunks.path 唯一约束保证幂等）
+      const doVec = scope === "all" || scope === "vector";
+      const doGraph = scope === "all" || scope === "graph";
+      const v = doVec ? await vectorEnsureFresh(targetPath, { force: true }) : { ok: true, skipped: true };
+      const g = doGraph ? await buildGraph(targetPath) : null;
       const out = { vector: v, graph: g ? { nodes: g.nodes, edges: g.edges } : null };
       return ok(JSON.stringify(out, null, 2));
     }
@@ -550,6 +562,13 @@ async function executeTool(name, args) {
 }
 
 function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+// 迷你 glob → 正则：仅支持 **、*、?（kb_check_changes 的 scope 过滤够用）
+function globToRegExp(pat) {
+  const esc = pat.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  const re = esc.replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\u0000/g, ".*");
+  return new RegExp("^" + re + "$");
+}
 
 // ---------- HTTP 模式（仿 phone-control 的远程 MCP，供 MiMo 以 remote URL 连接） ----------
 

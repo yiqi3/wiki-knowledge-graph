@@ -159,7 +159,7 @@ function shortName(fqcn) {
   return parts[parts.length - 1];
 }
 
-// 建图：全量重建
+// 建图：全量重建（两遍处理：先注册全部节点，再解析关系，避免跨文件引用依赖文件处理顺序）
 export async function buildGraph(targetPath) {
   const dbPath = await graphDbPath(targetPath);
   const db = openDb(dbPath);
@@ -169,6 +169,7 @@ export async function buildGraph(targetPath) {
   const nodeById = new Map();   // key: kind|name  -> nodeId（同名取第一个）
   const fileNodeId = new Map(); // rel -> nodeId
   const edges = new Set();      // "type|src|dst"
+  const parsed = [];            // { f, rels } 供第二遍建边
 
   const getNode = db.prepare("INSERT INTO nodes(kind, name, file, line) VALUES(?,?,?,?)");
   const insertEdge = db.prepare("INSERT INTO edges(type, src, dst, file) VALUES(?,?,?,?)");
@@ -178,17 +179,18 @@ export async function buildGraph(targetPath) {
     return row ? row.id : null;
   };
 
+  // —— 第一遍：读文件、抽实体、注册 file/实体节点（顺序无关） ——
   for (const f of files) {
     let text;
     try { text = await fs.readFile(f.abs, "utf8"); } catch (e) { continue; }
     const { entities, rels } = extractEntities(text, f.ext);
+    parsed.push({ f, rels });
 
     let fileId = fileNodeId.get(f.rel);
     if (!fileId) {
       fileId = Number(getNode.run("file", f.rel, f.rel, 0).lastInsertRowid);
       fileNodeId.set(f.rel, fileId);
     }
-
     for (const e of entities) {
       const key = `${e.kind}|${e.name}`;
       if (!nodeById.has(key)) {
@@ -196,6 +198,11 @@ export async function buildGraph(targetPath) {
         nodeById.set(key, id);
       }
     }
+  }
+
+  // —— 第二遍：解析关系（此时所有类/接口节点已注册） ——
+  for (const { f, rels } of parsed) {
+    const fileId = fileNodeId.get(f.rel);
 
     for (const r of rels) {
       if (r.type === "import") {
@@ -303,10 +310,10 @@ export async function queryGraph(targetPath, { node = null, kind = null, depth =
     const ids = frontier.splice(0);
     for (const id of ids) {
       const rows = db.prepare(
-        "SELECT e.type, e.src, e.dst, n.kind k, n.name, n.file FROM edges e JOIN nodes n ON n.id = CASE WHEN e.src = ? THEN e.dst ELSE e.src END WHERE e.src = ? OR e.dst = ? LIMIT ?"
+        "SELECT e.type, e.src, e.dst, n.kind k, n.name, n.file, n.line FROM edges e JOIN nodes n ON n.id = CASE WHEN e.src = ? THEN e.dst ELSE e.src END WHERE e.src = ? OR e.dst = ? LIMIT ?"
       ).all(id, id, id, 200);
       for (const r of rows) {
-        links.push({ type: r.type, kind: r.k, name: r.name, file: r.file });
+        links.push({ type: r.type, kind: r.k, name: r.name, file: r.file, line: r.line });
         if (!visited.has(r.src) && !visited.has(r.dst)) {
           visited.add(r.src); visited.add(r.dst); frontier.push(r.src, r.dst);
         }
