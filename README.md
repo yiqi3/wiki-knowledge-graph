@@ -81,7 +81,7 @@ WIKI_MCP_PORT=9112 node index.js    # 监听 http://127.0.0.1:9112/mcp
 | `kb_write_card` | 写入知识卡片（front matter + 密度校验） |
 | `kb_write_module_yaml` | 写入模块元数据 `_module.yaml` |
 | `kb_write_index_yaml` | 写入模块树索引 `_index.yaml` |
-| `kb_memory_write` | 写入长期记忆（按主题去重合并；project/global 两级） |
+| `kb_memory_write` | 写入长期记忆（topic 归一化归并 + 结论冲突划线废弃 + 时间戳；project/global 两级） |
 | `kb_memory_read` | 读取长期记忆（PROJECT.md + GLOBAL.md） |
 | `kb_read_knowledge` | 读取知识库某一页/某张卡的完整内容 |
 | `kb_search` | 混合检索知识库与源码（scope 可限定 wiki/knowledge/memory/source） |

@@ -328,7 +328,7 @@ const TOOLS = [
     },
     {
       name: "kb_memory_write",
-      description: "写入长期记忆。自动按主题去重合并（同主题更新结论而非重复追加）。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好。",
+      description: "写入长期记忆。topic 归一化自动归并同义异写；同主题更新带时间戳，结论差异大时旧结论划线废弃并提示冲突。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好。",
       inputSchema: {
         type: "object",
         properties: {
@@ -551,17 +551,37 @@ async function executeTool(name, args) {
       let content = "";
       try { content = await fs.readFile(filePath, "utf8"); } catch (e) { }
 
-      const sectionRegex = new RegExp(`^## ${escapeRegExp(topic)}\\n([\\s\\S]*?)(?=^## |\\Z)`, "m");
-      const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}`;
-      let updated;
-      if (sectionRegex.test(content)) {
-        updated = content.replace(sectionRegex, newEntry + "\n");
+      const today = new Date().toISOString().slice(0, 10);
+      const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}- **更新**：${today}\n`;
+      const norm = normalizeTopic(topic);
+
+      let updated = content, warn = "";
+      // 按归一化 topic 定位已有节：同义异写（如「配置 系统」vs「配置系统」）自动归并
+      let m = null, start = -1;
+      const re = /^## (.+)$/gm;
+      while ((m = re.exec(content)) !== null) {
+        if (normalizeTopic(m[1]) === norm) { start = m.index; break; }
+      }
+      if (start >= 0) {
+        const rest = content.slice(start);
+        const next = rest.search(/\n(?=## )/);
+        const oldSection = next === -1 ? rest : rest.slice(0, next);
+        const oldConclusion = (oldSection.match(/[*-]\s*\*\*结论\*\*[：:]\s*(.+)/) || [])[1];
+        const alreadyDeprecated = (oldSection.match(/[*-]\s*\*\*已废弃\*\*[：:]/) || [])[0];
+        if (oldConclusion && !alreadyDeprecated && overlapRatio(oldConclusion, conclusion) < 0.35) {
+          // 结论冲突：旧结论划线废弃保留痕迹（可追溯、读时不打架），写入新结论
+          warn = `⚠️ 结论冲突：旧「${oldConclusion}」与新的「${conclusion}」差异较大，旧结论已划线废弃并替换（若不应覆盖，请更换 topic 措辞）`;
+          updated = content.slice(0, start) + newEntry.trimEnd() + `\n- **已废弃**：~~${oldConclusion}~~（${today} 被新结论替换）\n` + content.slice(start + oldSection.length);
+        } else {
+          // 常规更新（或旧结论已废弃）：直接替换
+          updated = content.slice(0, start) + newEntry + content.slice(start + oldSection.length);
+        }
       } else {
-        updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry + "\n";
+        updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry;
       }
       await fs.writeFile(filePath, updated, "utf8");
       await autoRefresh(targetPath);
-      return ok(`✅ 记忆已写入 ${filePath}（${scope === "global" ? "用户级" : "项目级"}，主题: ${topic}）`);
+      return ok(`✅ 记忆已写入 ${filePath}（${scope === "global" ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${warn ? "\n" + warn : ""}`);
     }
 
     if (name === "kb_read_knowledge") {
@@ -649,6 +669,35 @@ function globToRegExp(pat) {
   const esc = pat.replace(/[.+^${}()|[\]\\]/g, "\\$&");
   const re = esc.replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]").replace(/\u0000/g, ".*");
   return new RegExp("^" + re + "$");
+}
+
+// 记忆 topic 归一化：全角→半角、去空白/常见标点（含半角 !?，因全角标点已先转半角）、小写（同义异写可归并到同一节）
+function normalizeTopic(topic) {
+  return String(topic)
+    .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/\u3000/g, " ")
+    .toLowerCase()
+    .replace(/[\s，。、；：！？!?.,;:""''（）()\[\]【】·…—\-_]/g, "");
+}
+
+// 结论关键词重叠率，用于冲突检测：越低越可能「结论变了」
+// 粒度 = CJK 二元组 + ASCII 整词（避免把 YAML 拆成 YA/AM/ML 三个单元虚增重叠）
+function overlapRatio(a, b) {
+  if (!a || !b) return 0;
+  const grams = (s) => {
+    const set = [];
+    for (const seg of (s.match(/[\u4e00-\u9fff]+/g) || [])) {
+      for (let i = 0; i < seg.length - 1; i++) set.push(seg.slice(i, i + 2));
+    }
+    for (const w of (s.match(/[a-z0-9_]+/gi) || [])) if (w.length >= 2) set.push("w:" + w.toLowerCase());
+    return set;
+  };
+  const ga = grams(a), gb = grams(b);
+  if (ga.length === 0 || gb.length === 0) return 0;
+  const sa = new Set(ga);
+  let hit = 0;
+  for (const g of gb) if (sa.has(g)) hit++;
+  return hit / ga.length;
 }
 
 // ---------- HTTP 模式（仿 phone-control 的远程 MCP，供 MiMo 以 remote URL 连接） ----------
