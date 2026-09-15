@@ -10,8 +10,9 @@ import path from "path";
 import http from "http";
 import fg from "fast-glob";
 import * as yaml from "js-yaml";
-import { search as vectorSearch, ensureFresh as vectorEnsureFresh } from "./vector.js";
-import { buildGraph, queryGraph } from "./graph.js";
+import { DatabaseSync } from "node:sqlite";
+import { search as vectorSearch, ensureFresh as vectorEnsureFresh, indexPath as vectorIndexPath } from "./vector.js";
+import { buildGraph, queryGraph, graphDbPath } from "./graph.js";
 import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeline.js";
 
 process.on("warning", (w) => {
@@ -447,6 +448,17 @@ const TOOLS = [
       },
     },
     {
+      name: "kb_stats",
+      description: "统计视图：知识库规模（页面/卡片/记忆条数）、索引状态（向量 chunks/图谱节点边）、源码覆盖率（被知识产物引用的源码比例）。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
       name: "kb_init",
       description: "一键初始化知识库。检测目标路径的知识库状态：若不存在则提示生成流程；若已存在则返回统计信息。",
       inputSchema: {
@@ -731,6 +743,45 @@ async function executeTool(name, args) {
       await writeProtected(abs, content);
       await autoRefresh(targetPath);
       return ok(`✅ 已从备份恢复 ${relPath}（恢复前版本已存为 .bak）`);
+    }
+
+    if (name === "kb_stats") {
+      const { targetPath } = args;
+      const wikiRoot = path.join(targetPath, "wiki");
+      const pages = await fg(["zh/content/**/*.md", "en/content/**/*.md"], { cwd: wikiRoot, onlyFiles: true, unique: true });
+      const cards = await fg(["knowledge/**/*.md"], { cwd: wikiRoot, onlyFiles: true, unique: true });
+      const secCount = (p) => { try { return fs.readFile(p, "utf8").then((c) => c.split("\n").filter((l) => l.startsWith("## ")).length); } catch (e) { return 0; } };
+      const [memProject, memGlobal] = await Promise.all([
+        secCount(path.join(wikiRoot, "memory", "PROJECT.md")),
+        secCount(path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md")),
+      ]);
+      // 索引状态：向量 chunks / 图谱节点边
+      let chunks = 0, nodes = 0, edges = 0;
+      try {
+        const vdb = new DatabaseSync(vectorIndexPath(targetPath));
+        chunks = vdb.prepare("SELECT COUNT(*) c FROM chunks").get().c;
+        vdb.close();
+      } catch (e) { /* 索引未构建 */ }
+      try {
+        const gdb = new DatabaseSync(await graphDbPath(targetPath));
+        nodes = gdb.prepare("SELECT COUNT(*) c FROM nodes").get().c;
+        edges = gdb.prepare("SELECT COUNT(*) c FROM edges").get().c;
+        gdb.close();
+      } catch (e) { /* 图谱未构建 */ }
+      // 源码覆盖率：被知识产物引用的源码文件比例
+      const srcFiles = await collectSourceFiles(targetPath);
+      const srcMap = await buildSourceMap(targetPath);
+      const referenced = new Set();
+      for (const [ref] of srcMap) {
+        for (const sf of srcFiles) if (sf === ref || sf.endsWith("/" + ref)) { referenced.add(sf); break; }
+      }
+      const cov = srcFiles.length ? (referenced.size / srcFiles.length) * 100 : 0;
+      return ok(JSON.stringify({
+        ok: true,
+        wiki: { pages: pages.length, cards: cards.length, memory: { project: memProject, global: memGlobal } },
+        index: { chunks, graph: { nodes, edges } },
+        source: { total: srcFiles.length, referenced: referenced.size, coverage: cov.toFixed(1) + "%" },
+      }, null, 2));
     }
 
     if (name === "kb_init") {
