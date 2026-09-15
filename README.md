@@ -75,6 +75,7 @@ WIKI_MCP_PORT=9112 node index.js    # 监听 http://127.0.0.1:9112/mcp
 | 工具 | 说明 |
 |------|------|
 | `kb_init` | 一键初始化：检测知识库状态，不存在则提示生成流程，已存在则返回统计 |
+| `kb_cleanup` | 知识清理：识别「引用源码已不存在」的空壳卡片/页面；dryRun 清单或归档到 `.meta/trash/` |
 | `kb_scan_project` | 扫描源码结构树，供规划模块划分 |
 | `kb_check_changes` | 检测源码变更，返回 `changed/added/removed` + `affected`（变更源码 → 受影响卡片/页面） |
 | `kb_write_wiki` | 写入 Repo Wiki 页面（质量校验：字数/cite/mermaid/章节） |

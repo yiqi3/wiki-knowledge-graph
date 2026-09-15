@@ -166,6 +166,45 @@ function mapAffected(files, srcMap) {
   return out;
 }
 
+// ---------- 知识清理（kb_cleanup） ----------
+
+// 产物 → 源码引用（正向扫描）：用于检测「引用源码已不存在」的空壳卡片/页面
+async function scanProducts(targetPath) {
+  const wikiRoot = path.join(targetPath, "wiki");
+  const files = await fg(["knowledge/**/*.md", "zh/content/**/*.md", "en/content/**/*.md"], {
+    cwd: wikiRoot, onlyFiles: true, unique: true,
+  });
+  const out = [];
+  for (const f of files) {
+    let content;
+    try { content = await fs.readFile(path.join(wikiRoot, f), "utf8"); } catch (e) { continue; }
+    const refs = new Set();
+    if (f.startsWith("knowledge/")) {
+      const fm = content.match(/^---\n([\s\S]*?)\n---/);
+      if (fm) {
+        let doc;
+        try { doc = yaml.load(fm[1]) || {}; } catch (e) { doc = {}; }
+        for (const s of doc.source_files || []) refs.add(String(s).replace(/^\.\//, "").replace(/\\/g, "/"));
+      }
+    }
+    const cite = content.match(/<cite>([\s\S]*?)<\/cite>/);
+    if (cite) {
+      for (const m of cite[1].matchAll(/file:\/\/([^\s)\]]+)/g)) refs.add(decodeURIComponent(m[1]).replace(/^\.\//, "").replace(/\\/g, "/"));
+    }
+    out.push({ product: f, refs: [...refs] });
+  }
+  return out;
+}
+
+// 源码文件集（不含 wiki/），供空壳判定
+async function collectSourceFiles(targetPath) {
+  return fg(["**/*"], {
+    cwd: targetPath,
+    ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]),
+    onlyFiles: true, dot: true, unique: true,
+  });
+}
+
 // ---------- 通用写入 ----------
 
 async function ensureDir(p) { await fs.mkdir(p, { recursive: true }); }
@@ -375,6 +414,18 @@ const TOOLS = [
         properties: {
           targetPath: { type: "string", description: "仓库根绝对路径" },
           scope: { type: "string", enum: ["all", "vector", "graph"], description: "默认 all" },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_cleanup",
+      description: "知识清理：扫描知识库产物（卡片 source_files / 页面 cite），找出引用的源码已全部不存在的空壳卡片/页面。dryRun=true（默认）只返回清单；dryRun=false 将空壳产物归档到 wiki/.meta/trash/ 并刷新索引（归档可恢复，不硬删）。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          dryRun: { type: "boolean", description: "仅检测返回清单（默认 true）；false 执行归档" },
         },
         required: ["targetPath"],
       },
@@ -620,6 +671,33 @@ async function executeTool(name, args) {
       const res = await queryGraph(targetPath, { node, kind, depth });
       if (!res.ok) return fail(res.error);
       return ok(JSON.stringify(res, null, 2));
+    }
+
+    if (name === "kb_cleanup") {
+      const { targetPath, dryRun = true } = args;
+      const products = await scanProducts(targetPath);
+      const srcFiles = new Set(await collectSourceFiles(targetPath));
+      const exists = (ref) => srcFiles.has(ref) || [...srcFiles].some((f) => f.endsWith("/" + ref));
+      const candidates = [];
+      for (const p of products) {
+        // 有引用且引用全部不存在 → 空壳产物（无从溯源，知识库已发霉）
+        if (p.refs.length > 0 && !p.refs.some(exists)) candidates.push({ product: p.product, refs: p.refs });
+      }
+      const moved = [];
+      if (!dryRun && candidates.length > 0) {
+        const trashDir = path.join(getRepowikiRoot(targetPath), ".meta", "trash", new Date().toISOString().slice(0, 10));
+        for (const c of candidates) {
+          const abs = path.join(path.join(targetPath, "wiki"), c.product);
+          try {
+            await ensureDir(trashDir);
+            const dest = path.join(trashDir, path.basename(c.product));
+            await fs.rename(abs, dest);
+            moved.push({ product: c.product, archived: path.relative(targetPath, dest) });
+          } catch (e) { /* 单个失败不影响其余 */ }
+        }
+        await autoRefresh(targetPath);
+      }
+      return ok(JSON.stringify({ ok: true, dryRun, total: products.length, candidates, archived: moved.length, moved }, null, 2));
     }
 
     if (name === "kb_init") {
