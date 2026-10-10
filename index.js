@@ -14,6 +14,8 @@ import { DatabaseSync } from "node:sqlite";
 import { search as vectorSearch, ensureFresh as vectorEnsureFresh, indexPath as vectorIndexPath } from "./vector.js";
 import { buildGraph, queryGraph, graphDbPath } from "./graph.js";
 import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeline.js";
+// 长期记忆的精确行编辑引擎（kb_memory_write 的 edits 通道）：只改命中行 + 原子写 + 变更清单
+import { editMemoryFile, atomicWrite, MemoryEditError } from "./memory-edit.js";
 // Web UI（IMPROVEMENTS.md #5）：向 HTTP server 挂载 GET / 可视化页面，不依赖前端框架
 import { mountWebUI } from "./wiki-web.js";
 
@@ -63,7 +65,8 @@ const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
 const IGNORE_DIRS = [
   "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
   ".opencode", ".mimocode", ".reasonix", ".claude", "wiki", "storage", "cache",
-  "uploads", "tmp", "temp", "logs", "coverage", ".next", ".nuxt", "bower_components"
+  "uploads", "tmp", "temp", "logs", "coverage", ".next", ".nuxt", "bower_components",
+  "archive"  // 归档区（APK/逆向材料/老工作区快照）：非源码。扫进来会让覆盖率分母与索引被上万二进制文件灌水
 ];
 
 async function hashFile(filePath) {
@@ -374,18 +377,31 @@ const TOOLS = [
     },
     {
       name: "kb_memory_write",
-      description: "写入长期记忆。topic 归一化自动归并同义异写；同主题更新带时间戳，结论差异大时旧结论划线废弃并提示冲突。GLOBAL 支持多项目命名空间：同主题按项目并存不覆盖。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好（按项目命名空间共享）。",
+      description: "写入长期记忆。两条通道：① 精确修改（推荐，冲突整合/删过期内容用它）传 edits —— 像改文档一样只动指定的整行（replace/delete/insertBefore/insertAfter/append），未命中的内容逐字节不动，不整份重写；find 必须整行完全一致且唯一命中，否则整批拒绝不改文件，并返回候选行。② 简单写入传 topic+conclusion —— 同主题覆盖更新，结论差异大时旧结论划线废弃。GLOBAL 支持多项目命名空间：同主题按项目并存不覆盖。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好（按项目命名空间共享）。",
       inputSchema: {
         type: "object",
         properties: {
           targetPath: { type: "string", description: "仓库根绝对路径" },
-          topic: { type: "string", description: "主题标题，如 配置系统" },
-          conclusion: { type: "string", description: "一句话可复用结论" },
+          topic: { type: "string", description: "主题标题，如 配置系统（简单写入通道必填）" },
+          conclusion: { type: "string", description: "一句话可复用结论（简单写入通道必填）" },
           basis: { type: "string", description: "依据（代码位置或上下文，可选）" },
           scope: { type: "string", enum: ["project", "global"], description: "project=项目级(默认)，global=用户级" },
           project: { type: "string", description: "global 记忆的项目归属，默认取仓库目录名" },
+          edits: {
+            type: "array",
+            description: "精确修改指令（传了它就走精确通道，topic/conclusion 被忽略）。改哪几行就说哪几行，一次给全、一遍过；任一 op 不满足「整行唯一命中」则整批不落盘。",
+            items: {
+              type: "object",
+              properties: {
+                op: { type: "string", enum: ["replace", "delete", "insertBefore", "insertAfter", "append"], description: "replace=替换命中行；delete=删命中行；insertBefore/insertAfter=在命中行前/后插入；append=追加到文件末尾（新增主题用）" },
+                find: { type: "string", description: "要匹配的整行原文（必须与文件里该行完全一致；append 不需要）" },
+                text: { type: "string", description: "写入内容，可含多行（delete 不需要）" },
+              },
+              required: ["op"],
+            },
+          },
         },
-        required: ["targetPath", "topic", "conclusion"],
+        required: ["targetPath"],
       },
     },
     {
@@ -638,13 +654,43 @@ async function executeTool(name, args) {
     }
 
     if (name === "kb_memory_write") {
-      const { targetPath, topic, conclusion, basis = "", scope = "project", project } = args;
+      const { targetPath, topic, conclusion, basis = "", scope = "project", project, edits } = args;
       const memDir = getMemoryDir(targetPath);
       const isGlobal = scope === "global";
       const filePath = isGlobal
         ? path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md")
         : path.join(memDir, "PROJECT.md");
       await ensureDir(path.dirname(filePath));
+
+      // ① 精确修改通道（推荐）：只改命中的行，其余内容逐字节不动；find 必须唯一命中，否则整批拒绝
+      if (edits !== undefined) {
+        if (!Array.isArray(edits) || edits.length === 0) {
+          return fail("edits 必须是非空数组；不用精确修改时请改传 topic + conclusion");
+        }
+        try {
+          const r = await editMemoryFile(filePath, edits);
+          await autoRefresh(targetPath);
+          return ok(`✅ 记忆已精确修改 ${filePath}（${isGlobal ? "用户级" : "项目级"}）${r.noop ? "，无实际变更（未写盘）" : r.backup ? "，旧版已备份为 .bak" : ""}\n${r.summary}`);
+        } catch (e) {
+          if (e instanceof MemoryEditError) {
+            const d = e.details || {};
+            let hint = "";
+            if (e.code === "NOT_FOUND" && Array.isArray(d.candidates) && d.candidates.length) {
+              hint = `\n候选（按相似度，请照着改 find 为完整整行）：\n${d.candidates.map((c) => `  第 ${c.line} 行：${c.text}`).join("\n")}`;
+            }
+            if (e.code === "AMBIGUOUS" && Array.isArray(d.lines)) {
+              hint = `\n命中行号：${d.lines.join("、")}——请把 find 补长到全文唯一`;
+            }
+            return fail(`精确修改未生效（${e.code}）：${e.message}${hint}\n（文件未被改动，修正 edits 后重试）`);
+          }
+          throw e;
+        }
+      }
+
+      // ② 简单写入通道：topic + conclusion（同主题覆盖更新，结论差异大时旧结论划线废弃）
+      if (!topic || !conclusion) {
+        return fail("缺少 topic/conclusion；做精确修改请改传 edits");
+      }
 
       let content = "";
       try { content = await fs.readFile(filePath, "utf8"); } catch (e) { }
@@ -744,9 +790,10 @@ async function executeTool(name, args) {
           updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry;
         }
       }
-      await fs.writeFile(filePath, updated, "utf8");
+      // 落盘一律走原子写（.bak 备份 + 临时文件 rename）：避免写一半把记忆文件截断
+      const { backup } = await atomicWrite(filePath, updated);
       await autoRefresh(targetPath);
-      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${warn ? "\n" + warn : ""}`);
+      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${warn ? "\n" + warn : ""}`);
     }
 
     if (name === "kb_read_knowledge") {

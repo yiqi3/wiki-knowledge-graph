@@ -35,7 +35,7 @@ description: 用 opencode 自己为当前代码仓库生成 Repo Wiki 知识中�
    - 代码里也没有 → 不凭空创建，询问用户确认
 5. **增量纪律**：单轮对单个关键词最多检索/拓展一次（MCP 有成本）；先 `kb_scan_project` 规划模块树再写入，避免碎片化；只沉淀值得复用的结论（`kb_memory_write` 去重合并），不写对话日志；以增量为主，避免每轮全量重建 `kb_index`
 6. **不触发**：闲聊、纯样式微调等不涉及项目理解的任务
-7. **沉淀**：产出重要架构结论/踩坑/约定 → `kb_memory_write`，供下次复用
+7. **沉淀**：产出重要架构结论/踩坑/约定 → `kb_memory_write`，供下次复用。**新旧结论冲突时走 `edits` 精确修改通道**：自己判断旧内容里哪些仍成立（留下）、哪些被推翻（删掉），用 `replace`/`delete`/`insertBefore`/`insertAfter`/`append` 一次给全、一遍过；只动命中的整行，未命中内容逐字节不动。`find` 必须与文件里该行完全一致且全文唯一，否则整批拒绝不改文件（会返回候选行让你改 find）——严禁整段/整份重写记忆文件
 8. **位置定位**：图谱命中为**文件/概念级**（`kb_search` 返回 path/kind/score，不含行号）；用户追问「哪个文件哪一行」时，基于命中文件用 `grep`/`read` 定位函数与行号回填——图谱是索引，源码是事实
 
 ---
@@ -56,17 +56,21 @@ description: 用 opencode 自己为当前代码仓库生成 Repo Wiki 知识中�
 
 知识库生成/更新完成后，可用全局 CLI `wiki` 启动可视化页面查看图谱、统计与文档（数据源即本仓库 `wiki/`，无需额外依赖）：
 
+- **端口约定**：MCP 端口固定 `9112`（DSH 连接不变，由常驻服务或 `wiki web` 本进程提供）；**Web UI 独立端口，缺省 `9113`**，被占时自动顺延
 - **前台启动**（开发/临时查看，依赖终端，Ctrl+C 停止、关终端即退出、不留常驻进程）：
   ```bash
-  wiki web                    # 在仓库根执行；缺省端口 9112，全地址监听 0.0.0.0
-  wiki web --port 8080        # 自定义端口；--target <仓库根> 指定展示项目
+  wiki web                          # 在仓库根执行；Web 端口缺省 9113，被占自动顺延
+  wiki web --web-port 8081          # 自定义 Web 端口
+  wiki web --port 8080              # 自定义 MCP 端口（一般不需要，9112 是 DSH 固定连接）
+  wiki web --target <仓库根>        # 指定展示的仓库（缺省当前目录）
   ```
 - **开机自启**（常驻服务，需显式安装，systemd 管理资源与重启）：
   ```bash
-  wiki service install        # 注册 systemd 服务并启动（Restart=always）
-  wiki service uninstall      # 移除
+  wiki service install              # 注册 systemd 服务并启动（Restart=always）
+  wiki service uninstall            # 移除
+  wiki service status               # 查看服务状态
   ```
-- **访问**：本机 `http://127.0.0.1:9112/`，局域网 `http://<本机IP>:9112/`
+- **访问**：Web UI 本机 `http://127.0.0.1:<Web端口>/`（缺省 9113），局域网 `http://<本机IP>:<Web端口>/`
 - **前提**：全局命令未注册时，先在仓库根执行一次 `npm link`
 - **注意**：`wiki web` 启动前会检查当前目录是否存在 `wiki/`，未生成知识库会拒绝启动——先用本 skill 的生成流程产出 `wiki/` 再启动
 

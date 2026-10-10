@@ -107,7 +107,7 @@ wiki service install     # 注册开机自启（该项目），局域网 http://
 | `kb_write_card` | 写入知识卡片（front matter + 密度校验） |
 | `kb_write_module_yaml` | 写入模块元数据 `_module.yaml` |
 | `kb_write_index_yaml` | 写入模块树索引 `_index.yaml` |
-| `kb_memory_write` | 写入长期记忆（topic 归一化归并 + 结论冲突划线废弃 + 时间戳；project/global 两级） |
+| `kb_memory_write` | 写入长期记忆，两条通道：**`edits` 精确修改**（像改文档一样只动命中的整行 —— 改/删/前插/后插/末尾追加，未命中内容逐字节不动；`find` 必须整行完全一致且唯一命中，否则整批拒绝不改文件并返回候选行；原子写 + 写前 `.bak` + 返回改了哪几行的清单；**冲突整合用它**）/ topic+conclusion 简单写入（归一化归并 + 结论冲突划线废弃 + 时间戳）；project/global 两级 |
 | `kb_memory_read` | 读取长期记忆（PROJECT.md + GLOBAL.md） |
 | `kb_rollback` | 版本回滚：列出写入自动生成的 `.bak` 备份，或恢复指定文件的上一版 |
 | `kb_read_knowledge` | 读取知识库某一页/某张卡的完整内容 |
