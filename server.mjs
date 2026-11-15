@@ -24,6 +24,8 @@ import {
   getMetaDir, getMemoryDir, getSnapshotPath, getGlobalMemoryDir,
 } from "./lib/paths.mjs";
 import { ignoreGlobs } from "./lib/ignore.mjs";
+// 长期记忆目录层：kb_memory_read 默认只返回目录，正在改的正文读取也走这里
+import { splitSections, sectionUpdated, sectionSummary, sectionProjects } from "./lib/memory-index.mjs";
 
 process.on("warning", (w) => {
   if (w.name === "ExperimentalWarning" && String(w.message).includes("SQLite")) return;
@@ -37,6 +39,69 @@ const server = new Server(
 
 // 全局记忆（用户级）目录：仓库外统一存放，与 vector.js 的 GLOBAL_MEMORY_DIR 同源（lib/paths.mjs）
 const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
+
+// ---------- 长期记忆分层读取（kb_memory_read） ----------
+// 为什么分层：PROJECT.md 会随项目积累越来越长，而「会话开始加载记忆」是强制动作。
+// 一次性返回全文 = 强制把历史结论灌进上下文，条目一多就爆。
+// 读法：
+//   层1 目录  无 query                → 每节 {topic, updated, bytes, lines, summary}
+//   层2 检索  有 query                → 只返回命中的节条目（仍不带正文）
+//   层3 正文  有 query + topic（或 full）→ 命中节返回 body 全文
+// 写侧不变：kb_memory_write 仍按节整份写；读取按需，二者互不影响。
+function memoryFiles(targetPath, scope) {
+  const files = {};
+  if (scope === "project" || scope === "all") files.project = path.join(getMemoryDir(targetPath), "PROJECT.md");
+  if (scope === "global" || scope === "all") files.global = path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md");
+  return files;
+}
+
+function indexEntryOf(sec, scene) {
+  const entry = {
+    scope: scene,
+    topic: sec.topic,
+    updated: sectionUpdated(sec.body) || null,
+    bytes: Buffer.byteLength(sec.body),
+    lines: sec.body.split("\n").length,
+  };
+  if (scene === "global") {
+    const projects = sectionProjects(sec.body);
+    if (projects.length) entry.projects = projects;
+  }
+  const summary = sectionSummary(sec.body, 60);
+  if (summary) entry.summary = summary;
+  return entry;
+}
+
+// 返回 {ok:true, out} 或 {ok:false, error}
+async function readMemory(targetPath, { scope, query, topic, full }) {
+  const out = {};
+  for (const [scene, file] of Object.entries(memoryFiles(targetPath, scope))) {
+    let text = null;
+    try { text = await fs.readFile(file, "utf8"); } catch (e) { text = null; }
+    if (text === null) { out[scene] = null; continue; }
+    const secs = splitSections(text);
+    // 层1：目录
+    if (!query) { out[scene] = secs.map((s) => indexEntryOf(s, scene)); continue; }
+
+    const q = String(query).toLowerCase();
+    const hits = secs.filter((s) => s.body.toLowerCase().includes(q)
+      || (topic && normalizeTopic(s.topic) === normalizeTopic(String(topic))));
+    // 层3：指定 topic（精确）或 full（批量）才展开正文
+    if (topic) {
+      const picked = hits.filter((s) => normalizeTopic(s.topic) === normalizeTopic(String(topic)));
+      if (!picked.length) {
+        return { ok: false, error: `未找到主题「${topic}」${hits.length ? "；相近: " + hits.map((s) => s.topic).join(" / ") : ""}` };
+      }
+      out[scene] = picked.map((s) => ({ ...indexEntryOf(s, scene), body: s.body }));
+    } else if (full) {
+      out[scene] = hits.map((s) => ({ ...indexEntryOf(s, scene), body: s.body }));
+    } else {
+      // 层2：只给条目，不正文
+      out[scene] = hits.map((s) => indexEntryOf(s, scene));
+    }
+  }
+  return { ok: true, out };
+}
 
 // ---------- 快照/变更检测 ----------
 // 快照 = { 文件: { size, mtime, hash } }
@@ -616,16 +681,9 @@ async function executeTool(name, args) {
     }
 
     if (name === "kb_memory_read") {
-      const { targetPath, scope = "all" } = args;
-      const memDir = getMemoryDir(targetPath);
-      const out = {};
-      if (scope === "project" || scope === "all") {
-        try { out.project = await fs.readFile(path.join(memDir, "PROJECT.md"), "utf8"); } catch (e) { out.project = null; }
-      }
-      if (scope === "global" || scope === "all") {
-        try { out.global = await fs.readFile(path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md"), "utf8"); } catch (e) { out.global = null; }
-      }
-      return ok(JSON.stringify(out, null, 2));
+      const { targetPath, scope = "all", query, topic, full = false } = args;
+      const res = await readMemory(targetPath, { scope, query, topic, full });
+      return res.ok ? ok(JSON.stringify(res.out, null, 2)) : fail(res.error);
     }
 
     if (name === "kb_memory_write") {
@@ -933,6 +991,7 @@ async function executeTool(name, args) {
 }
 
 function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
 
 // 迷你 glob → 正则：仅支持 **、*、?（kb_check_changes 的 scope 过滤够用）
 function globToRegExp(pat) {
