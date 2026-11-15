@@ -32,6 +32,18 @@ const TEXT_EXT = [
   "php", "js", "mjs", "cjs", "ts", "jsx", "tsx", "java", "py", "go",
   "md", "markdown", "yaml", "yml", "json", "sql", "html", "css", "vue", "xml", "txt",
 ];
+// 含凭据、不应进索引的文件（按 basename 精确匹配）
+const SENSITIVE_FILES = new Set([
+  "config.yaml", "config.yml", "sub_url.txt", ".env", ".env.local", ".env.production",
+  "enc.key", "id_rsa", "id_ed25519", ".htpasswd", "credentials.json", "secrets.json",
+  "auth.json", "storage.json", "state.vscdb", "relay-device.json",
+]);
+// 按路径片段匹配（目录级敏感）
+const SENSITIVE_PATH_PATTERNS = [
+  /(^|\/)\.keys\//, /(^|\/)\.ssh\//, /(^|\/)runtime\//,
+  /(^|\/)proxy\/config\.yaml$/, /(^|\/)proxy\/sub_url\.txt$/,
+];
+
 const IGNORE = [
   "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
   ".opencode", ".mimocode", ".reasonix", ".claude", "wiki",
@@ -108,6 +120,13 @@ async function collectFiles(targetPath) {
     for (const f of files) {
       const ext = path.extname(f).slice(1).toLowerCase();
       if (!TEXT_EXT.includes(ext)) continue;
+      // 敏感文件黑名单：这些文件含真实凭据（订阅 token、节点密码、加密主密钥等），
+      // 绝不能进检索索引——索引库内容会被检索工具读出。与各项目 .gitignore 对齐，
+      // 但需独立维护：索引器不读 .gitignore。
+      const base = path.basename(f).toLowerCase();
+      const norm = f.replace(/\\/g, '/').toLowerCase();
+      if (SENSITIVE_FILES.has(base)) continue;
+      if (SENSITIVE_PATH_PATTERNS.some((re) => re.test(norm))) continue;
       const abs = path.join(absDir, f);
       try {
         const st = await fs.stat(abs);
