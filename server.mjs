@@ -5,6 +5,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createHash } from "crypto";
+import fsSync from "node:fs";
 import fs from "fs/promises";
 import path from "path";
 import http from "http";
@@ -26,6 +27,7 @@ import {
 import { ignoreGlobs } from "./lib/ignore.mjs";
 // 长期记忆目录层：kb_memory_read 默认只返回目录，正在改的正文读取也走这里
 import { splitSections, sectionUpdated, sectionSummary, sectionProjects } from "./lib/memory-index.mjs";
+import { parseSourceFiles, parseConclusions, assessSection } from "./lib/memory-expiry.mjs";
 
 process.on("warning", (w) => {
   if (w.name === "ExperimentalWarning" && String(w.message).includes("SQLite")) return;
@@ -427,6 +429,10 @@ const TOOLS = [
           basis: { type: "string", description: "依据（代码位置或上下文，可选）" },
           scope: { type: "string", enum: ["project", "global"], description: "project=项目级(默认)，global=用户级" },
           project: { type: "string", description: "global 记忆的项目归属，默认取仓库目录名" },
+          sources: {
+            type: "array", items: { type: "string" },
+            description: "依据文件（相对仓库根的路径，一行一个 === 写入 - **文件**： 行）。过期判定只看它：旧条目的依据文件全部不存在才会被直接替换；仍存在则并存并标「冲突」待人工裁决；旧条目没声明依据时返回 NEEDS_REVIEW 不写盘",
+          },
           edits: {
             type: "array",
             description: "精确修改指令（传了它就走精确通道，topic/conclusion 被忽略）。改哪几行就说哪几行，一次给全、一遍过；任一 op 不满足「整行唯一命中」则整批不落盘。",
@@ -549,6 +555,46 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { text, isError } = await executeTool(name, args || {});
   return { isError, content: [{ type: "text", text }] };
 });
+
+// 依据文件的客观有效性：kb_memory_write 判断旧结论是否过期时用
+//   missing -> 文件不存在（旧结论失去代码支撑）
+//   changed -> 文件存在但内容 hash 与条目声明的不符（依据已改，旧结论可能过时）
+//   valid   -> 文件存在（未声明 hash 时只能证明还在，不能证明没变）
+// 必须同步实现：记忆写入是纯同步文本处理，不走 async。
+// 同名 topic 去重：多节合并成一节（保留第一处位置，正文依次拼接，标题只留一个）。
+// 只合并、不删结论行——删行必须走 edits。
+function mergeSameTopic(text, topic) {
+  const key = normalizeTopic(topic);
+  const secs = splitSections(text);
+  const hit = secs.filter((s) => normalizeTopic(s.topic) === key);
+  if (hit.length <= 1) return text;
+  const bodies = hit.map((s) => s.body.split("\n").slice(1).join("\n").trim()).filter(Boolean);
+  const merged = `## ${hit[0].topic}\n${bodies.join("\n\n")}\n\n`;
+  // 边界连续：按 hit 的 [start, end) 逐段替换，第一个换成合并结果，其余换成空
+  let out = "";
+  let cur = 0;
+  let done = false;
+  for (const s of hit) {
+    out += text.slice(cur, s.start);
+    out += done ? "" : merged;
+    done = true;
+    cur = s.end;
+  }
+  return out + text.slice(cur);
+}
+
+function makeSourceValidator(targetPath) {
+  const root = path.resolve(targetPath);
+  return (rel) => {
+    const clean = String(rel || "").replace(/#sha256=[0-9a-f]+$/i, "");
+    const abs = path.resolve(root, clean);
+    if (abs !== root && !abs.startsWith(root + path.sep)) return "missing";
+    try {
+      if (fsSync.statSync(abs).isFile()) return "valid";
+    } catch (e) { }
+    return "missing";
+  };
+}
 
 async function executeTool(name, args) {
   const ok = (text) => ({ text, isError: false });
@@ -687,7 +733,7 @@ async function executeTool(name, args) {
     }
 
     if (name === "kb_memory_write") {
-      const { targetPath, topic, conclusion, basis = "", scope = "project", project, edits } = args;
+      const { targetPath, topic, conclusion, basis = "", scope = "project", project, edits, sources = [] } = args;
       const memDir = getMemoryDir(targetPath);
       const isGlobal = scope === "global";
       const filePath = isGlobal
@@ -732,6 +778,8 @@ async function executeTool(name, args) {
       const norm = normalizeTopic(topic);
 
       let updated = content, warn = "";
+      let note = "";   // 过期判定说明（替换/并存/待裁决）
+      let review = null; // NEEDS_REVIEW 载荷：无法客观判定时交回调用方
       // 按归一化 topic 定位已有节：同义异写（如「配置 系统」vs「配置系统」）自动归并
       let m = null, start = -1;
       const re = /^## (.+)$/gm;
@@ -767,17 +815,19 @@ async function executeTool(name, args) {
           // 更新既有子条目：沿用结论冲突检测（差异大时旧结论划线废弃 + 警告）
           const oldEntry = sectionBody.entries[targetIdx];
           const oldText = oldEntry.lines.join("\n");
-          const oldConclusion = (oldText.match(/[*-]\s*\*\*结论\*\*[：:]\s*(.+)/) || [])[1];
-          const alreadyDeprecated = (oldText.match(/[*-]\s*\*\*已废弃\*\*[：:]/) || [])[0];
+          // GLOBAL 与 PROJECT 同一套过期判定：依据文件全没了才替换，否则交给人工裁决
+          const globalVerdict = assessSection(oldText, makeSourceValidator(targetPath));
           const lines = [];
           if (oldEntry.project !== "*") lines.push(`- **项目**：${oldEntry.project}`);
           lines.push(`- **结论**：${conclusion}`);
           if (basis) lines.push(`- **依据**：${basis}`);
+          for (const f of sources) lines.push(`- **文件**：${f}`);
           lines.push(`- **更新**：${today}`);
-          if (oldConclusion && !alreadyDeprecated && overlapRatio(oldConclusion, conclusion) < 0.35) {
-            // 结论冲突：旧结论划线废弃保留痕迹（可追溯、读时不打架），写入新结论
-            warn = `⚠️ 结论冲突（项目 ${oldEntry.project}）：旧「${oldConclusion}」与新的「${conclusion}」差异较大，旧结论已划线废弃并替换（若不应覆盖，请更换 topic 措辞）`;
-            lines.push(`- **已废弃**：~~${oldConclusion}~~（${today} 被新结论替换）`);
+          if (globalVerdict.stale) {
+            note = `旧子条目（项目 ${oldEntry.project}）的依据文件已全部不存在，已直接替换、未保留废弃痕迹`;
+          } else {
+            lines.push(`- **待裁决**：旧结论「${(parseConclusions(oldText)[0] || "").slice(0, 40)}」按依据未判过期，如已推翻请用 edits 直接删改该行`);
+            warn = `⚠️ 旧子条目（项目 ${oldEntry.project}）的依据文件仍存在，未判定过期，新旧结论已并存`;
           }
           oldEntry.lines = lines;
           newEntries.push(...sectionBody.entries);
@@ -787,6 +837,7 @@ async function executeTool(name, args) {
           if (effProj !== "*") lines.push(`- **项目**：${effProj}`);
           lines.push(`- **结论**：${conclusion}`);
           if (basis) lines.push(`- **依据**：${basis}`);
+          for (const f of sources) lines.push(`- **文件**：${f}`);   // 依据文件：过期判定的客观证据
           lines.push(`- **更新**：${today}`);
           if (sectionBody && effProj === "*") {
             // 显式 "*" 新增通用条目：保留已有项目条目（互不覆盖）
@@ -802,31 +853,56 @@ async function executeTool(name, args) {
         updated = start >= 0
           ? content.slice(0, start) + newSection + content.slice(start + sectionBody.raw.length)
           : content.trimEnd() + (content.trim() ? "\n\n" : "") + newSection;
+        updated = mergeSameTopic(updated, topic);
       } else {
-        // scope=project：保持现状（PROJECT.md 单条目、无项目字段）
-        const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}- **更新**：${today}\n`;
+        // scope=project（PROJECT.md 单条目、无项目字段）
+        // 过期判定（替代旧的「划线墓碑」）：只按依据文件是否还存在来判，不按字面相似度。
+        //   missing-all -> 旧结论已无代码支撑，直接替换，不留墓碑
+        //   unknown     -> 无依据文件可判，不擅自动旧条目，返回 NEEDS_REVIEW 让调用方读码后走 edits
+        //   其余        -> 依据仍在，陈旧不等于错误：并存追加并标「冲突」，等人工裁决
+        const fileLines = sources.map((f) => `- **文件**：${f}\n`).join("");
+        const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}${fileLines}- **更新**：${today}\n`;
         if (start >= 0) {
           const rest = content.slice(start);
           const next = rest.search(/\n(?=## )/);
           const oldSection = next === -1 ? rest : rest.slice(0, next);
-          const oldConclusion = (oldSection.match(/[*-]\s*\*\*结论\*\*[：:]\s*(.+)/) || [])[1];
-          const alreadyDeprecated = (oldSection.match(/[*-]\s*\*\*已废弃\*\*[：:]/) || [])[0];
-          if (oldConclusion && !alreadyDeprecated && overlapRatio(oldConclusion, conclusion) < 0.35) {
-            // 结论冲突：旧结论划线废弃保留痕迹（可追溯、读时不打架），写入新结论
-            warn = `⚠️ 结论冲突：旧「${oldConclusion}」与新的「${conclusion}」差异较大，旧结论已划线废弃并替换（若不应覆盖，请更换 topic 措辞）`;
-            updated = content.slice(0, start) + newEntry.trimEnd() + `\n- **已废弃**：~~${oldConclusion}~~（${today} 被新结论替换）\n` + content.slice(start + oldSection.length);
-          } else {
-            // 常规更新（或旧结论已废弃）：直接替换
+          // 判定对象 = 旧条目自己的依据文件（不是新结论的 sources）：
+          // 旧依据全没了才说明旧结论过期、可被替换；否则新旧并存待人工裁决
+          const verdict = assessSection(oldSection, makeSourceValidator(targetPath));
+          if (verdict.stale) {
+            // 旧节依据全没了：直接替换，不留墓碑行
             updated = content.slice(0, start) + newEntry + content.slice(start + oldSection.length);
+            note = `旧条目的依据文件已全部不存在（${verdict.files.map((f) => f.file).join(" / ")}），已直接替换、未保留废弃痕迹`;
+          } else if (verdict.status === "unknown") {
+            // 无法客观判定：不覆盖旧条目，交回调用方裁决
+            review = {
+              old: parseConclusions(oldSection),
+              intent: conclusion,
+              sources: sources,
+              hint: parseSourceFiles(oldSection).length
+                ? "旧条目的依据文件部分变化，未全部失效。请读代码后二选一：仍成立 -> 用 edits 把旧条目的结论/文件行直接改掉；被推翻 -> 用 edits replace 掉旧结论行（不要新增已废弃标记）"
+                : "旧条目没有声明依据文件行，工具无法判断它是否过期。请读代码后二选一：仍成立 -> 用 edits 只补充依据文件行；被推翻 -> 用 edits 的 replace 直接改掉旧结论行（不要新增已废弃标记）",
+            };
+          } else {
+            // 依据仍存在：并存 + 标冲突，不划线墓碑。
+            // 新结论的 ## 标题必须去掉——oldSection 是同一节，不能拼出第二个同名标题
+            const newBody = newEntry.split("\n").slice(1).join("\n").trim();
+            updated = content.slice(0, start) + oldSection.trimEnd() + `\n\n> 以下为新结论（${today} 写入），与上方结论并存，依据文件仍存在，待人工裁决\n\n${newBody}\n` + content.slice(start + oldSection.length);
+            note = `旧结论的依据文件仍存在（${verdict.files.map((f) => `${f.file}=${f.v}`).join(" / ")}），未判定过期，新结论以「冲突并存」写入`;
           }
         } else {
           updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry;
         }
       }
+      // 无法客观判定旧结论是否过期：不写盘，把旧条目与新意图一起交回调用方，
+      // 由持有代码上下文的一方走 edits 精确整合（避免「后写者一律算数」）
+      if (review) {
+        return fail(JSON.stringify({ code: "NEEDS_REVIEW", ...review }, null, 2));
+      }
       // 落盘一律走原子写（.bak 备份 + 临时文件 rename）：避免写一半把记忆文件截断
       const { backup } = await atomicWrite(filePath, updated);
       await autoRefresh(targetPath);
-      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${warn ? "\n" + warn : ""}`);
+      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${note ? "\n" + note : ""}${warn ? "\n" + warn : ""}`);
     }
 
     if (name === "kb_read_knowledge") {

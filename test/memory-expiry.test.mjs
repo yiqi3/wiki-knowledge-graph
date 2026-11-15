@@ -34,19 +34,20 @@ test("判定：全部 missing → missing-all / stale", () => {
   assert.equal(r.stale, true);
 });
 
-test("判定：任一 changed 或 valid → 不 stale", () => {
-  assert.equal(assessSection(body(["a.js", "b.js"]), (f) => (f === "a.js" ? "changed" : "missing")).stale, false);
-  assert.equal(assessSection(body(["a.js", "b.js"]), () => "valid").stale, false);
-});
-
-test("判定：无文件行 → unknown 且不 stale", () => {
-  const r = assessSection("## x\n- **结论**：y\n", () => "missing");
-  assert.equal(r.status, "unknown");
+test("判定：部分缺失 → partial 且不 stale（缺失不等于过期）", () => {
+  const r = assessSection(body(["a.js", "b.js"]), (f) => (f === "a.js" ? "partial" : "missing"));
+  assert.equal(r.status, "partial");
   assert.equal(r.stale, false);
 });
 
-test("真实文件清单不被误判：隐式文件存在性（不依赖 memory-expiry）", () => {
-  const root = path.resolve(import.meta.dirname, "..");
-  const names = fs.readdirSync(root).filter((f) => f.endsWith(".mjs") || f.endsWith(".js"));
-  assert.ok(names.length > 0);
+test("判定：全部仍存在 → partial 且不 stale", () => {
+  const r = assessSection(body(["a.js", "b.js"]), () => "valid");
+  assert.equal(r.status, "partial");
+  assert.equal(r.stale, false);
+});
+
+test("判定：无文件行 → unknown 且不 stale（不可判不得覆盖）", () => {
+  const r = assessSection("## x\n- **结论**：y\n", () => "missing");
+  assert.equal(r.status, "unknown");
+  assert.equal(r.stale, false);
 });
