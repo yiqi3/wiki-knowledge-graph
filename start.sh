@@ -9,7 +9,7 @@
 #   2) 注册全局命令: 只把 bin/wiki.mjs 软链为全局 wiki 命令（npm prefix -g 与
 #      /usr/local/bin 兜底），安装流程本身不调用它
 #   3) 自动识别 wiki 项目所在（不硬编码）: REPO_DIR 由脚本自身位置推导，
-#      用于设置开机自启（ExecStart 指向本项目的 index.js）与注册指向（软链到本项目的 bin/wiki.mjs）
+#      用于设置开机自启（ExecStart 指向本项目的 server.mjs）与注册指向（软链到本项目的 bin/wiki.mjs）
 #
 # 用法:
 #   ./start.sh                                    # 直接完成：开机自启动 + 命令注册（本项目，推荐）
@@ -22,7 +22,7 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"   # 自动识别本项目根，不硬编码
 WIKI_BIN="$REPO_DIR/bin/wiki.mjs"
-INDEX_JS="$REPO_DIR/index.js"
+SERVER_ENTRY="$REPO_DIR/server.mjs"
 PORT="${WIKI_PORT:-9112}"                                  # MCP 端口（DSH 连接固定用）
 SERVICE="wiki-web"
 UNIT="/etc/systemd/system/${SERVICE}.service"
@@ -82,7 +82,7 @@ WorkingDirectory=${REPO_DIR}
 Environment=WIKI_MCP_PORT=${PORT}
 Environment=WIKI_DISABLE_WEB=1
 ${mem_env}
-ExecStart=$(command -v node) ${INDEX_JS}
+ExecStart=$(command -v node) ${SERVER_ENTRY}
 Restart=always
 RestartSec=3
 
@@ -106,7 +106,7 @@ service_uninstall() {
   rm -f "$UNIT"
   systemctl daemon-reload 2>/dev/null || true
   # ② 杀掉所有仍在运行的 wiki 进程（systemd 停掉后，前台 wiki web / 手动启动的残留一并清理）
-  pkill -f "${REPO_DIR}/index.js" 2>/dev/null || true
+  pkill -f "${REPO_DIR}/server.mjs" 2>/dev/null || true
   sleep 0.5
   # ③ 清理命令注册：移除全局命令软链
   local npm_bin

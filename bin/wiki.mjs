@@ -18,8 +18,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_DIR = path.resolve(__dirname, "..");          // 本仓库（index.js 所在）
-const INDEX_JS = path.join(REPO_DIR, "index.js");
+const REPO_DIR = path.resolve(__dirname, "..");          // 本仓库（server.mjs 所在）
+const SERVER_ENTRY = path.join(REPO_DIR, "server.mjs");
 const HOST = "0.0.0.0";                                    // 全地址监听
 const DEFAULT_PORT = 9112;                                 // MCP 端口（DSH 连接固定用）
 const DEFAULT_WEB_PORT = 9113;                             // Web UI 独立端口（与 MCP 分离）
@@ -170,12 +170,12 @@ async function cmdWeb(opts) {
 
   const env = {
     ...process.env,
-    WIKI_MCP_PORT: String(port),                 // 始终设置：让 index.js 走 HTTP 模式（webOnly 时仅用于触发）
+    WIKI_MCP_PORT: String(port),                 // 始终设置：让 server.mjs 走 HTTP 模式（webOnly 时仅用于触发）
     WIKI_WEB_PORT: String(webPort),
     WIKI_WEB_TARGET: target,
   };
   if (mcpBusy) env.WIKI_WEB_ONLY = "1";          // MCP 由常驻服务提供，本进程只挂 Web UI
-  const child = spawn(process.execPath, [INDEX_JS], { env, stdio: "inherit" });
+  const child = spawn(process.execPath, [SERVER_ENTRY], { env, stdio: "inherit" });
   child.on("exit", (code) => process.exit(code ?? 0));
 }
 
@@ -200,7 +200,7 @@ Type=simple
 WorkingDirectory=${REPO_DIR}
 Environment=WIKI_MCP_PORT=${port}
 Environment=WIKI_DISABLE_WEB=1
-${memEnv}ExecStart=${process.execPath} ${INDEX_JS}
+${memEnv}ExecStart=${process.execPath} ${SERVER_ENTRY}
 Restart=always
 RestartSec=3
 
@@ -221,7 +221,7 @@ WantedBy=multi-user.target
     try { fs.unlinkSync(UNIT_PATH); } catch (e) { }
     systemctl("daemon-reload");
     // 清理残留 wiki 进程（与 start.sh uninstall 一致）
-    spawnSync("pkill", ["-f", `${REPO_DIR}/index.js`], { stdio: "ignore" });
+    spawnSync("pkill", ["-f", `${REPO_DIR}/server.mjs`], { stdio: "ignore" });
     console.log("✓ 已清理：开机自启服务（wiki-web）、残留 wiki 进程");
   } else if (sub2 === "status") {
     spawnSync("systemctl", ["status", SERVICE, "--no-pager", "-l"], { stdio: "inherit" });

@@ -16,12 +16,13 @@ import path from "path";
 import fg from "fast-glob";
 import { DatabaseSync } from "node:sqlite";
 import { getEmbedder } from "./embedding.js";
+import { getGlobalMemoryDir } from "./lib/paths.mjs";
 
 export const VECTOR_DIR = path.join("wiki", "index", "vector", "v5");
 export const VECTOR_DB = path.join(VECTOR_DIR, "index.db");
 
-// 全局记忆（用户级）目录：仓库外统一存放，可用 WIKI_MEMORY_DIR 覆盖（与 index.js 的 kb_memory_* 同源）
-export const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
+// 全局记忆（用户级）目录：仓库外统一存放，可用 WIKI_MEMORY_DIR 覆盖（与 server.mjs 的 kb_memory_* 同源，定义在 lib/paths.mjs）
+export const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
 // 记忆检索权重分层（仅影响记忆类文档，wiki/源码保持中性 ×1）：
 //   项目记忆最高 —— 当前仓库的约定/结论优先命中
 //   全局记忆最低 —— 跨项目通用偏好只作兜底，避免多项目内容打架挤占结果
@@ -219,7 +220,7 @@ export async function ensureFresh(targetPath, { force = false } = {}) {
 //   查询词项过泛（如常见停用词）时候选会接近全库，退化为全量打分，正确性同样不受影响。
 export async function search(targetPath, query, { topN = 5, kind = null } = {}) {
   // 语义 embedding 可选增强：仅探测并上报状态（见文件头注释的取舍），
-  // 检索主流程仍是哈希向量，返回结构兼容 index.js 现有调用
+  // 检索主流程仍是哈希向量，返回结构兼容 server.mjs 现有调用
   const embedding = await embeddingStatus();
   const dbPath = indexPath(targetPath);
   let db;

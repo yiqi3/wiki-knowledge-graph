@@ -18,6 +18,12 @@ import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeli
 import { editMemoryFile, atomicWrite, MemoryEditError } from "./memory-edit.js";
 // Web UI（IMPROVEMENTS.md #5）：向 HTTP server 挂载 GET / 可视化页面，不依赖前端框架
 import { mountWebUI } from "./wiki-web.js";
+// 知识库目录布局与「扫描忽略目录」的单一来源（拆出的库模块，见 lib/）
+import {
+  getRepowikiRoot, getLangDir, getContentDir, getKnowledgeDir,
+  getMetaDir, getMemoryDir, getSnapshotPath, getGlobalMemoryDir,
+} from "./lib/paths.mjs";
+import { ignoreGlobs } from "./lib/ignore.mjs";
 
 process.on("warning", (w) => {
   if (w.name === "ExperimentalWarning" && String(w.message).includes("SQLite")) return;
@@ -29,45 +35,14 @@ const server = new Server(
   { capabilities: { tools: {} } }
 );
 
-// ---------- 路径解析 ----------
-
-// 知识库根：targetPath 下优先 wiki/repowiki，否则新建
-function getRepowikiRoot(targetPath) {
-  return path.join(targetPath, "wiki");
-}
-function getLangDir(targetPath, lang = "zh") {
-  return path.join(getRepowikiRoot(targetPath), lang);
-}
-function getContentDir(targetPath, lang = "zh") {
-  return path.join(getLangDir(targetPath, lang), "content");
-}
-function getKnowledgeDir(targetPath, lang = "zh") {
-  return path.join(getRepowikiRoot(targetPath), "knowledge", lang);
-}
-function getMetaDir(targetPath) {
-  return path.join(getRepowikiRoot(targetPath), "zh", "meta");
-}
-function getMemoryDir(targetPath) {
-  return path.join(targetPath, "wiki", "memory");
-}
-function getSnapshotPath(targetPath) {
-  return path.join(getRepowikiRoot(targetPath), ".meta", "file-snapshot.json");
-}
-
-// 全局记忆（用户级）目录：仓库外统一存放，与 vector.js 的 GLOBAL_MEMORY_DIR 同源，可用 WIKI_MEMORY_DIR 覆盖
-const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
+// 全局记忆（用户级）目录：仓库外统一存放，与 vector.js 的 GLOBAL_MEMORY_DIR 同源（lib/paths.mjs）
+const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
 
 // ---------- 快照/变更检测 ----------
 // 快照 = { 文件: { size, mtime, hash } }
 //   hash 用于内容级复核：mtime/size 变化时排除 touch/checkout 等抖动误报，
 //   也能捕获「内容变了但 size 未变」的修改。首轮建基线全量算 hash，旧快照无 hash 时平滑迁移。
-
-const IGNORE_DIRS = [
-  "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
-  ".opencode", ".mimocode", ".reasonix", ".claude", "wiki", "storage", "cache",
-  "uploads", "tmp", "temp", "logs", "coverage", ".next", ".nuxt", "bower_components",
-  "archive"  // 归档区（APK/逆向材料/老工作区快照）：非源码。扫进来会让覆盖率分母与索引被上万二进制文件灌水
-];
+// 忽略的扫描目录（node_modules/dist/wiki/...)统一来自 lib/ignore.mjs，本文件不再维护本地副本。
 
 async function hashFile(filePath) {
   const buf = await fs.readFile(filePath);
@@ -78,7 +53,7 @@ async function buildSnapshot(targetPath, scope = null, oldSnap = null) {
   const include = scope && scope.length ? scope : ["**/*"];
   const files = await fg(include, {
     cwd: targetPath,
-    ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]),
+    ignore: ignoreGlobs(["**/.git/**"]),
     onlyFiles: true,
     dot: true,
     unique: true,
@@ -206,7 +181,7 @@ async function scanProducts(targetPath) {
 async function collectSourceFiles(targetPath) {
   return fg(["**/*"], {
     cwd: targetPath,
-    ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]),
+    ignore: ignoreGlobs(["**/.git/**"]),
     onlyFiles: true, dot: true, unique: true,
   });
 }
@@ -526,7 +501,7 @@ async function executeTool(name, args) {
       const { targetPath, include, exclude } = args;
       const files = await fg(include && include.length ? include : ["**/*"], {
         cwd: targetPath,
-        ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]).concat(exclude || []),
+        ignore: ignoreGlobs(["**/.git/**"].concat(exclude || [])),
         onlyFiles: true,
         dot: true,
         unique: true,

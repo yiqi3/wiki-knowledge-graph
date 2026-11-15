@@ -1,12 +1,12 @@
 // wiki-web.js —— 知识库可视化 Web UI（IMPROVEMENTS.md #5 的 MVP）
 // 职责：向现有 HTTP server 注册 GET / 路由，渲染单页 HTML（不依赖外部前端框架，CSS/JS 全部内联）：
-//   ① 统计摘要：页面数/卡片数/记忆条数/源码覆盖率（取数方式与 index.js 的 kb_stats 一致，逻辑内聚在本模块）
+//   ① 统计摘要：页面数/卡片数/记忆条数/源码覆盖率（取数方式与 server.mjs 的 kb_stats 一致，逻辑内聚在本模块）
 //   ② 图谱可视化：服务端把 nodes/edges 序列化为 JSON 内联到 HTML，前端用原生 JS 画 SVG
 //      （按类型 class/interface/function/file 同心圆环布局 + 边连线，悬停/点击显示 file/line/kind 详情）
 //   ③ 知识库文件列表：wiki 页面（zh/en content）、知识卡片（knowledge/**/*.md）、记忆（PROJECT/GLOBAL）
 // 数据读取全部在本模块内完成：node:sqlite 打开图谱/向量 db、fast-glob 扫文件列表。
 // 挂载方式：prependListener("request") 把 GET / 的处理插到 MCP 的 request 监听之前，
-//           其余请求（含 POST /mcp）原样放行给 index.js 原有 handler，不破坏 MCP endpoint。
+//           其余请求（含 POST /mcp）原样放行给 server.mjs 原有 handler，不破坏 MCP endpoint。
 import fs from "fs/promises";
 import path from "path";
 import fg from "fast-glob";
@@ -14,26 +14,26 @@ import * as yaml from "js-yaml";
 import { DatabaseSync } from "node:sqlite";
 import { graphDbPath } from "./graph.js";
 import { indexPath as vectorIndexPath } from "./vector.js";
+import { IGNORE_DIRS as IGNORE_DIRS_ALL } from "./lib/ignore.mjs";
+import { getGlobalMemoryDir } from "./lib/paths.mjs";
 
-// 与 index.js 保持一致的忽略目录（扫描源码与覆盖率时使用）
-const IGNORE_DIRS = [
-  "node_modules", ".git", ".svn", "dist", "build", "vendor", ".idea", ".vscode",
-  ".opencode", ".mimocode", ".reasonix", ".claude", "wiki", "storage", "cache",
-  "uploads", "tmp", "temp", "logs", "coverage", ".next", ".nuxt", "bower_components",
-];
+// 与 server.mjs / vector.js 共用同一份忽略目录（lib/ignore.mjs，单一来源）
+// 展示仓库的「源码覆盖率」把 wiki 本身排除在外：它是知识本体，不是被它统计的源码
+const IGNORE_DIRS = IGNORE_DIRS_ALL.filter((d) => d !== "wiki");
 
-// 全局记忆目录：与 index.js/vector.js 同源，可用 WIKI_MEMORY_DIR 覆盖
-const GLOBAL_MEMORY_DIR = process.env.WIKI_MEMORY_DIR || "/root/wiki-memory";
+// 全局记忆目录：与 server.mjs/vector.js 同源（lib/paths.mjs），可用 WIKI_MEMORY_DIR 覆盖
+const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
 
 // 图谱大图截断阈值：节点超过该数量时只保留连接度最高的节点（避免 SVG 渲染卡顿）
 const MAX_GRAPH_NODES = 200;
 
-// ---------- 统计（与 index.js kb_stats 取数方式一致，内部函数） ----------
+// ---------- 统计（与 server.mjs kb_stats 取数方式一致，内部函数） ----------
 
 // 源码文件集（不含 wiki/ 等忽略目录）
 async function collectSourceFiles(targetPath) {
   return fg(["**/*"], {
     cwd: targetPath,
+    // 覆盖率分母必须排除 wiki/ 本身（见上方 IGNORE_DIRS 过滤），不能直接用 ignoreGlobs
     ignore: IGNORE_DIRS.map((d) => `**/${d}/**`).concat(["**/.git/**"]),
     onlyFiles: true, dot: true, unique: true,
   });
@@ -79,7 +79,7 @@ async function computeStats(targetPath) {
   const wikiRoot = path.join(targetPath, "wiki");
   const pages = await fg(["zh/content/**/*.md", "en/content/**/*.md"], { cwd: wikiRoot, onlyFiles: true, unique: true });
   const cards = await fg(["knowledge/**/*.md"], { cwd: wikiRoot, onlyFiles: true, unique: true });
-  // 记忆条数 = 各记忆文件内 "## " 章节数（与 index.js kb_stats 相同口径）
+  // 记忆条数 = 各记忆文件内 "## " 章节数（与 server.mjs kb_stats 相同口径）
   const secCount = async (p) => {
     try { return (await fs.readFile(p, "utf8")).split("\n").filter((l) => l.startsWith("## ")).length; } catch (e) { return 0; }
   };

@@ -4,7 +4,7 @@
 // 安全闸：每个 find 必须在文件里**恰好命中 1 行** —— 命中 0 行（找不到）或 ≥2 行（歧义）一律整批拒绝，
 //   不猜、不模糊匹配；返回值给出候选行号供调用方（AI）改写 find 后重试。
 // 落盘：写前备份 <file>.bak，再写临时文件 + rename 原子替换（避免写一半把记忆文件截断）。
-// 调用方：index.js 的 kb_memory_write（edits 通道）；本文件不依赖 index.js，可独立测试。
+// 调用方：server.mjs 的 kb_memory_write（edits 通道）；本文件不依赖 server.mjs，可独立测试。
 
 import fs from "fs/promises";
 import path from "path";

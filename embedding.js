@@ -18,7 +18,7 @@
 //
 // 接入说明：vector.js 的 ensureFresh / search 中调用 getEmbedder()，见 vector.js
 // 对应注释。本模块不依赖任何第三方包——所有可选依赖均用动态 import 探测，
-// 缺失时静默降级，不影响 index.js / vector.js 现有主流程。
+// 缺失时静默降级，不影响 server.mjs / vector.js 现有主流程。
 
 // 模块级缓存：进程内只探测一次，避免每次检索重复探测（force=true 可强制重探）
 let cachedEmbedder = undefined; // undefined=未探测；null=已探测但无可用方案；对象=可用
