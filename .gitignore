@@ -5,3 +5,4 @@ node_modules/
 # 派生产物：可重建的向量/图谱索引，以及写入时的 .bak 回滚副本（wiki/ 内容本体必须跟踪）
 wiki/index/
 *.bak
+wiki/.meta/

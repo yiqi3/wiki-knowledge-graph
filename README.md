@@ -41,13 +41,13 @@ Repo Wiki 是一个运行在本地的 MCP 服务器。它扫描你的代码仓�
 git clone git@gitee.com:yiqirq/wiki-knowledge-graph.git
 cd wiki-knowledge-graph
 npm install
-node index.js          # stdio 模式，供 MCP 客户端连接
+node server.mjs        # stdio 模式，供 MCP 客户端连接
 ```
 
 远程 HTTP 模式（供以 remote URL 连接）：
 
 ```bash
-WIKI_MCP_PORT=9112 node index.js    # 全地址监听 0.0.0.0:9112（本机/局域网均可访问：/mcp 为 MCP endpoint，/ 为可视化 Web UI）
+WIKI_MCP_PORT=9112 node server.mjs    # 全地址监听 0.0.0.0:9112（本机/局域网均可访问：/mcp 为 MCP endpoint，/ 为可视化 Web UI）
 ```
 
 ### MCP 客户端配置
@@ -57,7 +57,7 @@ WIKI_MCP_PORT=9112 node index.js    # 全地址监听 0.0.0.0:9112（本机/局�
   "mcpServers": {
     "wiki": {
       "command": "node",
-      "args": ["/path/to/wiki-knowledge-graph/index.js"]
+      "args": ["/path/to/wiki-knowledge-graph/server.mjs"]
     }
   }
 }
@@ -144,7 +144,8 @@ flowchart LR
 
 ```
 <repo>/
-├── index.js              # MCP 服务器主入口（工具注册/校验/变更检测/记忆）
+├── server.mjs            # MCP 服务入口（工具注册与分派）
+├── lib/                  # 可导入模块：paths/ignore/snapshot/products/memory/memory-index/memory-expiry
 ├── graph.js              # 知识图谱构建与查询
 ├── vector.js             # 本地混合检索（CJK 分词 + TF-IDF + 记忆权重）
 ├── pipeline.js           # 索引维护编排（懒刷新/限频/重建）

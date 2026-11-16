@@ -4,8 +4,6 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { createHash } from "crypto";
-import fsSync from "node:fs";
 import fs from "fs/promises";
 import path from "path";
 import http from "http";
@@ -21,13 +19,17 @@ import { editMemoryFile, atomicWrite, MemoryEditError } from "./memory-edit.js";
 import { mountWebUI } from "./wiki-web.js";
 // 知识库目录布局与「扫描忽略目录」的单一来源（拆出的库模块，见 lib/）
 import {
-  getRepowikiRoot, getLangDir, getContentDir, getKnowledgeDir,
-  getMetaDir, getMemoryDir, getSnapshotPath, getGlobalMemoryDir,
+  getRepowikiRoot, getContentDir, getKnowledgeDir,
+  getMemoryDir, getSnapshotPath,
 } from "./lib/paths.mjs";
 import { ignoreGlobs } from "./lib/ignore.mjs";
-// 长期记忆目录层：kb_memory_read 默认只返回目录，正在改的正文读取也走这里
-import { splitSections, sectionUpdated, sectionSummary, sectionProjects } from "./lib/memory-index.mjs";
-import { parseSourceFiles, parseConclusions, assessSection } from "./lib/memory-expiry.mjs";
+// 拆出的库模块：快照 / 产物反向映射 / 记忆读写 各自的职责与实现都在 lib/ 下，本文件只做工具注册与分派。
+import { hashFile, buildSnapshot, hashAll, compareSnapshots } from "./lib/snapshot.mjs";
+import { buildSourceMap, mapAffected, scanProducts, collectSourceFiles } from "./lib/products.mjs";
+import {
+  readMemory, normalizeTopic, mergeSameTopic, parseGlobalSection, makeSourceValidator,
+  planProjectWrite, planGlobalWrite, GLOBAL_MEMORY_DIR,
+} from "./lib/memory.mjs";
 
 process.on("warning", (w) => {
   if (w.name === "ExperimentalWarning" && String(w.message).includes("SQLite")) return;
@@ -39,219 +41,13 @@ const server = new Server(
   { capabilities: { tools: {} } }
 );
 
-// 全局记忆（用户级）目录：仓库外统一存放，与 vector.js 的 GLOBAL_MEMORY_DIR 同源（lib/paths.mjs）
-const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
+// 全局记忆目录与无项目记忆的公共工具都由 lib/memory.mjs 提供。
 
-// ---------- 长期记忆分层读取（kb_memory_read） ----------
-// 为什么分层：PROJECT.md 会随项目积累越来越长，而「会话开始加载记忆」是强制动作。
-// 一次性返回全文 = 强制把历史结论灌进上下文，条目一多就爆。
-// 读法：
-//   层1 目录  无 query                → 每节 {topic, updated, bytes, lines, summary}
-//   层2 检索  有 query                → 只返回命中的节条目（仍不带正文）
-//   层3 正文  有 query + topic（或 full）→ 命中节返回 body 全文
-// 写侧不变：kb_memory_write 仍按节整份写；读取按需，二者互不影响。
-function memoryFiles(targetPath, scope) {
-  const files = {};
-  if (scope === "project" || scope === "all") files.project = path.join(getMemoryDir(targetPath), "PROJECT.md");
-  if (scope === "global" || scope === "all") files.global = path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md");
-  return files;
-}
+// 记忆分层读取/过期判定/写入：memoryFiles / indexEntryOf / readMemory 等来自 lib/memory.mjs。
 
-function indexEntryOf(sec, scene) {
-  const entry = {
-    scope: scene,
-    topic: sec.topic,
-    updated: sectionUpdated(sec.body) || null,
-    bytes: Buffer.byteLength(sec.body),
-    lines: sec.body.split("\n").length,
-  };
-  if (scene === "global") {
-    const projects = sectionProjects(sec.body);
-    if (projects.length) entry.projects = projects;
-  }
-  const summary = sectionSummary(sec.body, 60);
-  if (summary) entry.summary = summary;
-  return entry;
-}
+// 快照/变更检测：hashFile / buildSnapshot / hashAll / compareSnapshots 统一来自 lib/snapshot.mjs。
 
-// 返回 {ok:true, out} 或 {ok:false, error}
-async function readMemory(targetPath, { scope, query, topic, full }) {
-  const out = {};
-  for (const [scene, file] of Object.entries(memoryFiles(targetPath, scope))) {
-    let text = null;
-    try { text = await fs.readFile(file, "utf8"); } catch (e) { text = null; }
-    if (text === null) { out[scene] = null; continue; }
-    const secs = splitSections(text);
-    // 层1：目录
-    if (!query) { out[scene] = secs.map((s) => indexEntryOf(s, scene)); continue; }
-
-    const q = String(query).toLowerCase();
-    const hits = secs.filter((s) => s.body.toLowerCase().includes(q)
-      || (topic && normalizeTopic(s.topic) === normalizeTopic(String(topic))));
-    // 层3：指定 topic（精确）或 full（批量）才展开正文
-    if (topic) {
-      const picked = hits.filter((s) => normalizeTopic(s.topic) === normalizeTopic(String(topic)));
-      if (!picked.length) {
-        return { ok: false, error: `未找到主题「${topic}」${hits.length ? "；相近: " + hits.map((s) => s.topic).join(" / ") : ""}` };
-      }
-      out[scene] = picked.map((s) => ({ ...indexEntryOf(s, scene), body: s.body }));
-    } else if (full) {
-      out[scene] = hits.map((s) => ({ ...indexEntryOf(s, scene), body: s.body }));
-    } else {
-      // 层2：只给条目，不正文
-      out[scene] = hits.map((s) => indexEntryOf(s, scene));
-    }
-  }
-  return { ok: true, out };
-}
-
-// ---------- 快照/变更检测 ----------
-// 快照 = { 文件: { size, mtime, hash } }
-//   hash 用于内容级复核：mtime/size 变化时排除 touch/checkout 等抖动误报，
-//   也能捕获「内容变了但 size 未变」的修改。首轮建基线全量算 hash，旧快照无 hash 时平滑迁移。
-// 忽略的扫描目录（node_modules/dist/wiki/...)统一来自 lib/ignore.mjs，本文件不再维护本地副本。
-
-async function hashFile(filePath) {
-  const buf = await fs.readFile(filePath);
-  return createHash("sha256").update(buf).digest("hex");
-}
-
-async function buildSnapshot(targetPath, scope = null, oldSnap = null) {
-  const include = scope && scope.length ? scope : ["**/*"];
-  const files = await fg(include, {
-    cwd: targetPath,
-    ignore: ignoreGlobs(["**/.git/**"]),
-    onlyFiles: true,
-    dot: true,
-    unique: true,
-  });
-  const snapshot = {};
-  for (const f of files) {
-    const abs = path.join(targetPath, f);
-    try {
-      const st = await fs.stat(abs);
-      // 从旧快照继承 hash：未变文件直接沿用，变更文件在 compareSnapshots 复核时重算写回，保证写盘快照 hash 不丢失
-      snapshot[f] = { size: st.size, mtime: st.mtimeMs, hash: oldSnap?.[f]?.hash ?? null };
-    } catch (e) { /* 忽略消失文件 */ }
-  }
-  return snapshot;
-}
-
-// 为快照全部文件补算内容 hash（首轮建基线时调用，让后续检测具备内容级复核能力）
-async function hashAll(snapshot, targetPath) {
-  for (const [f, meta] of Object.entries(snapshot)) {
-    try { meta.hash = await hashFile(path.join(targetPath, f)); } catch (e) { meta.hash = null; }
-  }
-}
-
-async function compareSnapshots(oldSnap, newSnap, targetPath) {
-  const changed = [], added = [], removed = [];
-  for (const [f, meta] of Object.entries(newSnap)) {
-    const old = oldSnap[f];
-    if (!old) { added.push(f); continue; }
-    if (old.size !== meta.size || Math.abs(old.mtime - meta.mtime) > 1) {
-      // 内容级复核：无条件重算 hash 并写回（快照保持新鲜；旧快照无 hash 时迁移期自动补 hash）
-      let h = null;
-      try { h = await hashFile(path.join(targetPath, f)); meta.hash = h; } catch (e) { }
-      // 有旧 hash 且内容相同 → 只是 touch/checkout 抖动；size 变化必为真变更，不豁免
-      if (old.hash && h && h === old.hash && old.size === meta.size) continue;
-      changed.push(f);
-    }
-  }
-  for (const f of Object.keys(oldSnap)) {
-    if (!newSnap[f]) removed.push(f);
-  }
-  return { changed, added, removed };
-}
-
-// ---------- 变更 → 知识产物 反向映射 ----------
-// 解析知识库内所有产物对源码的引用：
-//   知识卡片 front matter 的 source_files 字段
-//   wiki 页面 <cite> 区块的 file:// 引用
-// 返回 Map: 源码相对路径(归一) -> Set(产物相对 wiki/ 的路径)
-async function buildSourceMap(targetPath) {
-  const map = new Map();
-  const wikiRoot = path.join(targetPath, "wiki");
-  const files = await fg(["knowledge/**/*.md", "zh/content/**/*.md", "en/content/**/*.md"], {
-    cwd: wikiRoot, onlyFiles: true, unique: true,
-  });
-  const add = (source, product) => {
-    if (!source) return;
-    const key = source.replace(/^\.\//, "").replace(/\\/g, "/");
-    if (!map.has(key)) map.set(key, new Set());
-    map.get(key).add(product);
-  };
-  for (const f of files) {
-    let content;
-    try { content = await fs.readFile(path.join(wikiRoot, f), "utf8"); } catch (e) { continue; }
-    if (f.startsWith("knowledge/")) {
-      const fm = content.match(/^---\n([\s\S]*?)\n---/);
-      if (fm) {
-        let doc;
-        try { doc = yaml.load(fm[1]) || {}; } catch (e) { doc = {}; }
-        for (const s of doc.source_files || []) add(String(s), f);
-      }
-    }
-    const cite = content.match(/<cite>([\s\S]*?)<\/cite>/);
-    if (cite) {
-      for (const m of cite[1].matchAll(/file:\/\/([^\s)\]]+)/g)) add(decodeURIComponent(m[1]), f);
-    }
-  }
-  return map;
-}
-
-// 变更文件列表 → 受影响产物（source_files 支持纯文件名/相对路径，双向后缀匹配；同一变更文件命中的多个产物合并）
-function mapAffected(files, srcMap) {
-  const out = {};
-  for (const [src, prods] of srcMap) {
-    const hit = files.find((f) => f === src || f.endsWith("/" + src) || src.endsWith("/" + f));
-    if (hit) {
-      if (!out[hit]) out[hit] = new Set();
-      for (const p of prods) out[hit].add(p);
-    }
-  }
-  for (const k of Object.keys(out)) out[k] = [...out[k]].sort();
-  return out;
-}
-
-// ---------- 知识清理（kb_cleanup） ----------
-
-// 产物 → 源码引用（正向扫描）：用于检测「引用源码已不存在」的空壳卡片/页面
-async function scanProducts(targetPath) {
-  const wikiRoot = path.join(targetPath, "wiki");
-  const files = await fg(["knowledge/**/*.md", "zh/content/**/*.md", "en/content/**/*.md"], {
-    cwd: wikiRoot, onlyFiles: true, unique: true,
-  });
-  const out = [];
-  for (const f of files) {
-    let content;
-    try { content = await fs.readFile(path.join(wikiRoot, f), "utf8"); } catch (e) { continue; }
-    const refs = new Set();
-    if (f.startsWith("knowledge/")) {
-      const fm = content.match(/^---\n([\s\S]*?)\n---/);
-      if (fm) {
-        let doc;
-        try { doc = yaml.load(fm[1]) || {}; } catch (e) { doc = {}; }
-        for (const s of doc.source_files || []) refs.add(String(s).replace(/^\.\//, "").replace(/\\/g, "/"));
-      }
-    }
-    const cite = content.match(/<cite>([\s\S]*?)<\/cite>/);
-    if (cite) {
-      for (const m of cite[1].matchAll(/file:\/\/([^\s)\]]+)/g)) refs.add(decodeURIComponent(m[1]).replace(/^\.\//, "").replace(/\\/g, "/"));
-    }
-    out.push({ product: f, refs: [...refs] });
-  }
-  return out;
-}
-
-// 源码文件集（不含 wiki/），供空壳判定
-async function collectSourceFiles(targetPath) {
-  return fg(["**/*"], {
-    cwd: targetPath,
-    ignore: ignoreGlobs(["**/.git/**"]),
-    onlyFiles: true, dot: true, unique: true,
-  });
-}
+// 变更→产物反向映射、知识清理扫描：buildSourceMap / mapAffected / scanProducts / collectSourceFiles 统一来自 lib/products.mjs。
 
 // ---------- 通用写入 ----------
 
@@ -556,46 +352,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   return { isError, content: [{ type: "text", text }] };
 });
 
-// 依据文件的客观有效性：kb_memory_write 判断旧结论是否过期时用
-//   missing -> 文件不存在（旧结论失去代码支撑）
-//   changed -> 文件存在但内容 hash 与条目声明的不符（依据已改，旧结论可能过时）
-//   valid   -> 文件存在（未声明 hash 时只能证明还在，不能证明没变）
-// 必须同步实现：记忆写入是纯同步文本处理，不走 async。
-// 同名 topic 去重：多节合并成一节（保留第一处位置，正文依次拼接，标题只留一个）。
-// 只合并、不删结论行——删行必须走 edits。
-function mergeSameTopic(text, topic) {
-  const key = normalizeTopic(topic);
-  const secs = splitSections(text);
-  const hit = secs.filter((s) => normalizeTopic(s.topic) === key);
-  if (hit.length <= 1) return text;
-  const bodies = hit.map((s) => s.body.split("\n").slice(1).join("\n").trim()).filter(Boolean);
-  const merged = `## ${hit[0].topic}\n${bodies.join("\n\n")}\n\n`;
-  // 边界连续：按 hit 的 [start, end) 逐段替换，第一个换成合并结果，其余换成空
-  let out = "";
-  let cur = 0;
-  let done = false;
-  for (const s of hit) {
-    out += text.slice(cur, s.start);
-    out += done ? "" : merged;
-    done = true;
-    cur = s.end;
-  }
-  return out + text.slice(cur);
-}
-
-function makeSourceValidator(targetPath) {
-  const root = path.resolve(targetPath);
-  return (rel) => {
-    const clean = String(rel || "").replace(/#sha256=[0-9a-f]+$/i, "");
-    const abs = path.resolve(root, clean);
-    if (abs !== root && !abs.startsWith(root + path.sep)) return "missing";
-    try {
-      if (fsSync.statSync(abs).isFile()) return "valid";
-    } catch (e) { }
-    return "missing";
-  };
-}
-
 async function executeTool(name, args) {
   const ok = (text) => ({ text, isError: false });
   const fail = (text) => ({ text, isError: true });
@@ -777,132 +533,20 @@ async function executeTool(name, args) {
       const today = new Date().toISOString().slice(0, 10);
       const norm = normalizeTopic(topic);
 
-      let updated = content, warn = "";
-      let note = "";   // 过期判定说明（替换/并存/待裁决）
-      let review = null; // NEEDS_REVIEW 载荷：无法客观判定时交回调用方
-      // 按归一化 topic 定位已有节：同义异写（如「配置 系统」vs「配置系统」）自动归并
-      let m = null, start = -1;
-      const re = /^## (.+)$/gm;
-      while ((m = re.exec(content)) !== null) {
-        if (normalizeTopic(m[1]) === norm) { start = m.index; break; }
+      // 过期判定走 lib/memory.mjs 的纯函数（带单测），这里只负责读写盘与回包
+      const validity = makeSourceValidator(targetPath);
+      const plan = isGlobal
+        ? planGlobalWrite(content, { targetPath, topic, conclusion, basis, sources, today, project, validity })
+        : planProjectWrite(content, { topic, conclusion, basis, sources, today, validity });
+      if (!plan.ok) {
+        // 无法客观判定旧结论是否过期：不写盘，把旧条目与新意图交回调用方裁决
+        return fail(JSON.stringify({ code: plan.error, ...plan.review }, null, 2));
       }
-      if (isGlobal) {
-        // GLOBAL 多项目命名空间（需求 #10）：同一 topic 节内按「- **项目**：<name>」子条目并存，
-        // 不同项目互不覆盖；旧格式节内无「- **项目**」行视为通用偏好（project="*"）兼容保留。
-        // project 未显式传时默认取仓库目录名；显式 "*" 表示写入通用偏好（不带项目行）。
-        const hasProject = project !== undefined;
-        const rawProject = hasProject ? String(project).trim() : undefined;
-        const sectionBody = start >= 0 ? parseGlobalSection(content.slice(start)) : null;
-        // effProj：实际写入的项目名；"*" 表示通用偏好（无项目行）
-        let effProj = hasProject ? rawProject : path.basename(targetPath);
-        let targetIdx = -1;
-        if (sectionBody && sectionBody.entries.length > 0) {
-          if (!hasProject || rawProject === "*") {
-            // 通用语义：优先更新节内通用条目（旧格式兼容，保持无项目行）
-            targetIdx = sectionBody.entries.findIndex((e) => e.project === "*");
-            if (targetIdx === -1 && !hasProject) {
-              // 节内全是项目条目且未显式传 project → 按默认仓库目录名落位对应项目条目
-              effProj = path.basename(targetPath);
-              targetIdx = sectionBody.entries.findIndex((e) => e.project === effProj);
-            }
-            // 显式 "*" 且节内无通用条目 → targetIdx 保持 -1，走新增通用条目分支
-          } else {
-            targetIdx = sectionBody.entries.findIndex((e) => e.project === effProj);
-          }
-        }
-        const newEntries = [];
-        if (targetIdx >= 0) {
-          // 更新既有子条目：沿用结论冲突检测（差异大时旧结论划线废弃 + 警告）
-          const oldEntry = sectionBody.entries[targetIdx];
-          const oldText = oldEntry.lines.join("\n");
-          // GLOBAL 与 PROJECT 同一套过期判定：依据文件全没了才替换，否则交给人工裁决
-          const globalVerdict = assessSection(oldText, makeSourceValidator(targetPath));
-          const lines = [];
-          if (oldEntry.project !== "*") lines.push(`- **项目**：${oldEntry.project}`);
-          lines.push(`- **结论**：${conclusion}`);
-          if (basis) lines.push(`- **依据**：${basis}`);
-          for (const f of sources) lines.push(`- **文件**：${f}`);
-          lines.push(`- **更新**：${today}`);
-          if (globalVerdict.stale) {
-            note = `旧子条目（项目 ${oldEntry.project}）的依据文件已全部不存在，已直接替换、未保留废弃痕迹`;
-          } else {
-            lines.push(`- **待裁决**：旧结论「${(parseConclusions(oldText)[0] || "").slice(0, 40)}」按依据未判过期，如已推翻请用 edits 直接删改该行`);
-            warn = `⚠️ 旧子条目（项目 ${oldEntry.project}）的依据文件仍存在，未判定过期，新旧结论已并存`;
-          }
-          oldEntry.lines = lines;
-          newEntries.push(...sectionBody.entries);
-        } else {
-          // 新增子条目（新节首条目 / 同 topic 不同 project 并存 / 通用条目新增）
-          const lines = [];
-          if (effProj !== "*") lines.push(`- **项目**：${effProj}`);
-          lines.push(`- **结论**：${conclusion}`);
-          if (basis) lines.push(`- **依据**：${basis}`);
-          for (const f of sources) lines.push(`- **文件**：${f}`);   // 依据文件：过期判定的客观证据
-          lines.push(`- **更新**：${today}`);
-          if (sectionBody && effProj === "*") {
-            // 显式 "*" 新增通用条目：保留已有项目条目（互不覆盖）
-            newEntries.push(...sectionBody.entries.filter((e) => e.project !== "*"));
-          } else if (sectionBody) {
-            // 不同 project 并存：保留既有全部子条目，追加新项目条目
-            newEntries.push(...sectionBody.entries);
-          }
-          newEntries.push({ project: effProj, lines });
-        }
-        // 节内子条目间空一行分隔；节尾不留尾随换行（拼接时由节后内容自然衔接）
-        const newSection = `## ${topic}\n` + newEntries.map((e) => e.lines.join("\n")).join("\n\n");
-        updated = start >= 0
-          ? content.slice(0, start) + newSection + content.slice(start + sectionBody.raw.length)
-          : content.trimEnd() + (content.trim() ? "\n\n" : "") + newSection;
-        updated = mergeSameTopic(updated, topic);
-      } else {
-        // scope=project（PROJECT.md 单条目、无项目字段）
-        // 过期判定（替代旧的「划线墓碑」）：只按依据文件是否还存在来判，不按字面相似度。
-        //   missing-all -> 旧结论已无代码支撑，直接替换，不留墓碑
-        //   unknown     -> 无依据文件可判，不擅自动旧条目，返回 NEEDS_REVIEW 让调用方读码后走 edits
-        //   其余        -> 依据仍在，陈旧不等于错误：并存追加并标「冲突」，等人工裁决
-        const fileLines = sources.map((f) => `- **文件**：${f}\n`).join("");
-        const newEntry = `## ${topic}\n- **结论**：${conclusion}\n${basis ? `- **依据**：${basis}\n` : ""}${fileLines}- **更新**：${today}\n`;
-        if (start >= 0) {
-          const rest = content.slice(start);
-          const next = rest.search(/\n(?=## )/);
-          const oldSection = next === -1 ? rest : rest.slice(0, next);
-          // 判定对象 = 旧条目自己的依据文件（不是新结论的 sources）：
-          // 旧依据全没了才说明旧结论过期、可被替换；否则新旧并存待人工裁决
-          const verdict = assessSection(oldSection, makeSourceValidator(targetPath));
-          if (verdict.stale) {
-            // 旧节依据全没了：直接替换，不留墓碑行
-            updated = content.slice(0, start) + newEntry + content.slice(start + oldSection.length);
-            note = `旧条目的依据文件已全部不存在（${verdict.files.map((f) => f.file).join(" / ")}），已直接替换、未保留废弃痕迹`;
-          } else if (verdict.status === "unknown") {
-            // 无法客观判定：不覆盖旧条目，交回调用方裁决
-            review = {
-              old: parseConclusions(oldSection),
-              intent: conclusion,
-              sources: sources,
-              hint: parseSourceFiles(oldSection).length
-                ? "旧条目的依据文件部分变化，未全部失效。请读代码后二选一：仍成立 -> 用 edits 把旧条目的结论/文件行直接改掉；被推翻 -> 用 edits replace 掉旧结论行（不要新增已废弃标记）"
-                : "旧条目没有声明依据文件行，工具无法判断它是否过期。请读代码后二选一：仍成立 -> 用 edits 只补充依据文件行；被推翻 -> 用 edits 的 replace 直接改掉旧结论行（不要新增已废弃标记）",
-            };
-          } else {
-            // 依据仍存在：并存 + 标冲突，不划线墓碑。
-            // 新结论的 ## 标题必须去掉——oldSection 是同一节，不能拼出第二个同名标题
-            const newBody = newEntry.split("\n").slice(1).join("\n").trim();
-            updated = content.slice(0, start) + oldSection.trimEnd() + `\n\n> 以下为新结论（${today} 写入），与上方结论并存，依据文件仍存在，待人工裁决\n\n${newBody}\n` + content.slice(start + oldSection.length);
-            note = `旧结论的依据文件仍存在（${verdict.files.map((f) => `${f.file}=${f.v}`).join(" / ")}），未判定过期，新结论以「冲突并存」写入`;
-          }
-        } else {
-          updated = content.trimEnd() + (content.trim() ? "\n\n" : "") + newEntry;
-        }
-      }
-      // 无法客观判定旧结论是否过期：不写盘，把旧条目与新意图一起交回调用方，
-      // 由持有代码上下文的一方走 edits 精确整合（避免「后写者一律算数」）
-      if (review) {
-        return fail(JSON.stringify({ code: "NEEDS_REVIEW", ...review }, null, 2));
-      }
+      const updated = plan.text;
       // 落盘一律走原子写（.bak 备份 + 临时文件 rename）：避免写一半把记忆文件截断
       const { backup } = await atomicWrite(filePath, updated);
       await autoRefresh(targetPath);
-      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${note ? "\n" + note : ""}${warn ? "\n" + warn : ""}`);
+      return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${plan.note ? "\n" + plan.note : ""}`);
     }
 
     if (name === "kb_read_knowledge") {
@@ -1076,67 +720,7 @@ function globToRegExp(pat) {
   return new RegExp("^" + re + "$");
 }
 
-// 记忆 topic 归一化：全角→半角、去空白/常见标点（含半角 !?，因全角标点已先转半角）、小写（同义异写可归并到同一节）
-function normalizeTopic(topic) {
-  return String(topic)
-    .replace(/[\uFF01-\uFF5E]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
-    .replace(/\u3000/g, " ")
-    .toLowerCase()
-    .replace(/[\s，。、；：！？!?.,;:""''（）()\[\]【】·…—\-_]/g, "");
-}
-
-// 结论关键词重叠率，用于冲突检测：越低越可能「结论变了」
-// 粒度 = CJK 二元组 + ASCII 整词（避免把 YAML 拆成 YA/AM/ML 三个单元虚增重叠）
-function overlapRatio(a, b) {
-  if (!a || !b) return 0;
-  const grams = (s) => {
-    const set = [];
-    for (const seg of (s.match(/[\u4e00-\u9fff]+/g) || [])) {
-      for (let i = 0; i < seg.length - 1; i++) set.push(seg.slice(i, i + 2));
-    }
-    for (const w of (s.match(/[a-z0-9_]+/gi) || [])) if (w.length >= 2) set.push("w:" + w.toLowerCase());
-    return set;
-  };
-  const ga = grams(a), gb = grams(b);
-  if (ga.length === 0 || gb.length === 0) return 0;
-  const sa = new Set(ga);
-  let hit = 0;
-  for (const g of gb) if (sa.has(g)) hit++;
-  return hit / ga.length;
-}
-
 // ---------- HTTP 模式（仿 phone-control 的远程 MCP，供 MiMo 以 remote URL 连接） ----------
-
-// 解析 GLOBAL.md 某节内的子条目（多项目命名空间，需求 #10）：
-// 以「- **项目**：」或「- **结论**：」开头的行是子条目起点，其后行（依据/更新/已废弃）归属该条目；
-// 无「- **项目**：」行的旧格式条目视为通用偏好（project="*"），写入时兼容保留、不互相覆盖。
-function parseGlobalSection(section) {
-  const entries = [];
-  let cur = null;
-  for (const line of section.split("\n")) {
-    const startProj = line.match(/^[*-]\s*\*\*项目\*\*[：:]\s*(.*)$/);
-    const startConc = line.match(/^[*-]\s*\*\*结论\*\*[：:]/);
-    if (startProj) {
-      // 带项目行的新子条目起点
-      cur = { project: startProj[1].trim() || "*", lines: [line], hasConclusion: false };
-      entries.push(cur);
-    } else if (startConc) {
-      if (cur && !cur.hasConclusion) {
-        // 项目条目或通用条目自身的结论行（紧随条目前导行）
-        cur.lines.push(line);
-        cur.hasConclusion = true;
-      } else {
-        // 旧格式通用条目（无项目行）的起点
-        cur = { project: "*", lines: [line], hasConclusion: true };
-        entries.push(cur);
-      }
-    } else if (cur) {
-      // 子条目的附属行（依据/更新/已废弃等）
-      cur.lines.push(line);
-    }
-  }
-  return { raw: section, entries };
-}
 
 async function startHttp() {
   const port = parseInt(process.env.WIKI_MCP_PORT || "9112", 10);
