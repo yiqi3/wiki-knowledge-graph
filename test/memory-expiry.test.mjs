@@ -13,10 +13,10 @@ const body = (files) =>
   files.map((f) => "- **文件**：" + f).join("\n") +
   "\n- **更新**：2026-11-16\n";
 
-test("解析：逗号/空格多文件、./ 前缀、反斜杠统一", () => {
+test("解析：路径内空格不被截断、./ 前缀去除、反斜杠归一化", () => {
   assert.deepEqual(
-    parseSourceFiles(body(["src/a.js, ./src/b.js", "c\\d\\e.js"])),
-    ["src/a.js", "src/b.js", "c/d/e.js"],
+    parseSourceFiles(body(["my dir/a b.js", "./src/c.js", "src\\d\\e.js"])).map((x) => x.path),
+    ["my dir/a b.js", "src/c.js", "src/d/e.js"],
   );
 });
 

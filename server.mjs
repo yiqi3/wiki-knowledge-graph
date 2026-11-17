@@ -17,6 +17,8 @@ import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeli
 import { editMemoryFile, atomicWrite, MemoryEditError } from "./memory-edit.js";
 // Web UI（IMPROVEMENTS.md #5）：向 HTTP server 挂载 GET / 可视化页面，不依赖前端框架
 import { mountWebUI } from "./wiki-web.js";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 // 知识库目录布局与「扫描忽略目录」的单一来源（拆出的库模块，见 lib/）
 import {
   getRepowikiRoot, getContentDir, getKnowledgeDir,
@@ -29,6 +31,7 @@ import { buildSourceMap, mapAffected, scanProducts, collectSourceFiles } from ".
 import {
   readMemory, normalizeTopic, mergeSameTopic, parseGlobalSection, makeSourceValidator,
   planProjectWrite, planGlobalWrite, GLOBAL_MEMORY_DIR,
+  domainFilePath, buildDomainIndex, inferDomain,
 } from "./lib/memory.mjs";
 
 process.on("warning", (w) => {
@@ -483,13 +486,13 @@ async function executeTool(name, args) {
     }
 
     if (name === "kb_memory_read") {
-      const { targetPath, scope = "all", query, topic, full = false } = args;
-      const res = await readMemory(targetPath, { scope, query, topic, full });
+      const { targetPath, scope = "all", query, topic, full = false, domain } = args;
+      const res = await readMemory(targetPath, { scope, query, topic, full, domain });
       return res.ok ? ok(JSON.stringify(res.out, null, 2)) : fail(res.error);
     }
 
     if (name === "kb_memory_write") {
-      const { targetPath, topic, conclusion, basis = "", scope = "project", project, edits, sources = [] } = args;
+      const { targetPath, topic, conclusion, basis = "", scope = "project", project, edits, sources = [], domain } = args;
       const memDir = getMemoryDir(targetPath);
       const isGlobal = scope === "global";
       const filePath = isGlobal
@@ -545,6 +548,21 @@ async function executeTool(name, args) {
       const updated = plan.text;
       // 落盘一律走原子写（.bak 备份 + 临时文件 rename）：避免写一半把记忆文件截断
       const { backup } = await atomicWrite(filePath, updated);
+      // #5 域分片：项目记忆同时落到 domains/<domain>.md，
+      // 命中 domain 的会话只需读该小文件，不必全量加载越来越长的 PROJECT.md
+      if (!isGlobal) {
+        const dom = domain || inferDomain(topic);
+        const domFile = domainFilePath(targetPath, dom);
+        // 必须先建目录再读/写：atomicWrite 的 tmp 文件落在同目录，
+        // 目录不存在时 writeFile(tmp) 会以 ENOENT/ENOTDIR 失败（曾因此在首次写入时抛错）
+        await ensureDir(path.dirname(domFile));
+        let oldDom = "";
+        try { oldDom = await fs.readFile(domFile, "utf8"); } catch (e) { oldDom = ""; }
+        const domPlan = planProjectWrite(oldDom, { topic, conclusion, basis, sources, today, validity });
+        if (domPlan.ok && domPlan.text !== oldDom) {
+          await atomicWrite(domFile, domPlan.text);
+        }
+      }
       await autoRefresh(targetPath);
       return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${plan.note ? "\n" + plan.note : ""}`);
     }
@@ -818,4 +836,13 @@ async function main() {
     console.error("Wiki Knowledge MCP Server running on stdio");
   }
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+// #9 只在「直接由 node 执行本文件」时启动服务；被 import 时模块加载不得有副作用
+const isEntry = (() => {
+  try {
+    const entry = process.argv[1] ? realpathSync(path.resolve(process.argv[1])) : "";
+    return entry !== "" && entry === realpathSync(fileURLToPath(import.meta.url));
+  } catch (e) {
+    return false;
+  }
+})();
+if (isEntry) main().catch((e) => { console.error(e); process.exit(1); });

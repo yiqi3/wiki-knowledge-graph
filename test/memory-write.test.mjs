@@ -99,7 +99,7 @@ test("topic 归一化：全角标点与空格不影响匹配", () => {
 });
 
 test("写入后读回：多次冲突写入，旧结论仍可被当前节识别（不丢语义）", async () => {
-  const { splitSections } = await import("../lib/memory-index.mjs");
+  const { splitSections } = await import("../lib/memory-expiry.mjs");
   let text = "## 配置系统\n- **结论**：用 YAML\n- **文件**：a.js\n- **更新**：2026-09-01\n";
   for (const c of ["用 TOML", "用 JSON5"]) {
     const r = planProjectWrite(text, opts(() => "valid", { conclusion: c }));
@@ -110,4 +110,13 @@ test("写入后读回：多次冲突写入，旧结论仍可被当前节识别�
   assert.equal(secs.length, 1, "同名节必须合并为一节");
   const body = secs[0].body;
   for (const c of ["用 YAML", "用 TOML", "用 JSON5"]) assert.ok(body.includes(c), `丢失 ${c}`);
+});
+
+test("幂等：同结论同依据重复写入不追加、不产生新节", () => {
+  const once = planProjectWrite("", opts(() => "valid"));
+  assert.equal(once.ok, true);
+  const twice = planProjectWrite(once.text, opts(() => "valid"));
+  assert.equal(twice.ok, true);
+  assert.equal(twice.text, once.text);
+  assert.equal((twice.text.match(/^## 配置系统$/gm) || []).length, 1);
 });

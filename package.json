@@ -2,7 +2,7 @@
   "name": "wiki-knowledge-mcp",
   "version": "1.0.0",
   "description": "Repo Wiki 知识中心生成器：Repo Wiki/知识卡片/长期记忆 + 变更检测与检索",
-  "main": "server.mjs",  "bin": {
+  "bin": {
     "wiki": "bin/wiki.mjs"
   },
   "scripts": {
@@ -23,5 +23,19 @@
     "fast-glob": "^3.3.3",
     "js-yaml": "^5.2.3"
   },
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": "./server.mjs",
+    "./paths": "./lib/paths.mjs",
+    "./ignore": "./lib/ignore.mjs",
+    "./snapshot": "./lib/snapshot.mjs",
+    "./products": "./lib/products.mjs",
+    "./memory": "./lib/memory.mjs",
+    "./memory-expiry": "./lib/memory-expiry.mjs",
+    "./vector": "./vector.js",
+    "./graph": "./graph.js",
+    "./embedding": "./embedding.js",
+    "./memory-edit": "./memory-edit.js",
+    "./web": "./wiki-web.js"
+  }
 }

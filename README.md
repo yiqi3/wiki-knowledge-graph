@@ -107,8 +107,8 @@ wiki service install     # 注册开机自启（该项目），局域网 http://
 | `kb_write_card` | 写入知识卡片（front matter + 密度校验） |
 | `kb_write_module_yaml` | 写入模块元数据 `_module.yaml` |
 | `kb_write_index_yaml` | 写入模块树索引 `_index.yaml` |
-| `kb_memory_write` | 写入长期记忆，两条通道：**`edits` 精确修改**（像改文档一样只动命中的整行 —— 改/删/前插/后插/末尾追加，未命中内容逐字节不动；`find` 必须整行完全一致且唯一命中，否则整批拒绝不改文件并返回候选行；原子写 + 写前 `.bak` + 返回改了哪几行的清单；**冲突整合用它**）/ topic+conclusion 简单写入（归一化归并 + 结论冲突划线废弃 + 时间戳）；project/global 两级 |
-| `kb_memory_read` | 读取长期记忆（PROJECT.md + GLOBAL.md） |
+| `kb_memory_write` | 写入长期记忆，两条通道：**`edits` 精确修改**（像改文档一样只动命中的整行 —— 改/删/前插/后插/末尾追加，未命中内容逐字节不动；`find` 必须整行完全一致且唯一命中，否则整批拒绝不改文件并返回候选行；原子写 + 写前 `.bak` + 返回改了哪几行的清单；**冲突整合用它**）/ topic+conclusion 简单写入（归一化归并 + 时间戳；**按 `sources` 依据判定过期**：依据全不存在 → 直接替换不留墓碑，仍存在 → 冲突并存待人工裁决，旧条目无依据声明 → 返回 `NEEDS_REVIEW` 不写盘；同结论重复写入幂等）；project/global 两级。project 级同时写入 `wiki/memory/domains/<domain>.md` 分片 |
+| `kb_memory_read` | **分层**读取长期记忆：无 `query` → 目录（主题/日期/体量/摘要）；`query` → 命中条目；`query`+`topic` → 该节正文。`domain` 只读某域分片 |
 | `kb_rollback` | 版本回滚：列出写入自动生成的 `.bak` 备份，或恢复指定文件的上一版 |
 | `kb_read_knowledge` | 读取知识库某一页/某张卡的完整内容 |
 | `kb_search` | 混合检索知识库与源码（scope 可限定 wiki/knowledge/memory/source） |
@@ -153,7 +153,7 @@ flowchart LR
 └── wiki/                 # 生成的知识库
     ├── zh/content/       #   Repo Wiki 页面
     ├── knowledge/        #   知识卡片 + 模块索引
-    ├── memory/           #   项目记忆 PROJECT.md
+    ├── memory/           #   项目记忆 PROJECT.md（+ domains/ 域分片）
     ├── index/            #   向量索引 / 图谱数据库
     └── .meta/            #   变更检测快照
 ```
