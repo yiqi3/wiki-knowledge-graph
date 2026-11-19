@@ -51,7 +51,7 @@ function openDb(dbPath) {
   return db;
 }
 
-const SOURCE_EXT = ["php", "js", "mjs", "cjs", "ts", "jsx", "tsx", "java", "py"];
+const SOURCE_EXT = ["php", "js", "mjs", "cjs", "ts", "jsx", "tsx", "java", "py", "go"];
 
 async function collectFiles(targetPath) {
   const files = await fg(["**/*", "**/.*"], {
@@ -131,6 +131,34 @@ function extractEntities(text, ext) {
       for (const n of m[1].split(",")) rels.push({ type: "implements", src: "", dst: n.trim().split(/\s+/)[0], line: lineOf(text, m.index) });
     }
     for (const m of text.matchAll(newRe)) rels.push({ type: "uses", src: "", dst: m[1], line: lineOf(text, m.index) });
+  } else if (ext === "go") {
+    // Go：类型（struct/interface）+ 函数/方法 + import（含跨包相对路径）
+    // 说明：
+    //   - type Foo struct / type Foo interface → 节点 kind 分别为 class / interface
+    //   - func Name( → function；func (r *T) Name( → 方法，也记为 function（带接收者类型名便于检索）
+    //   - import "a/b/c" → 记录包路径；单 import 与 import (...) 块都要覆盖
+    const typeRe = /^type\s+([A-Za-z_]\w*)\s+(struct|interface)\b/gm;
+    const funcRe = /^func\s+([A-Za-z_]\w*)\s*\(/gm;
+    const methodRe = /^func\s*\(\s*\w+\s*\*?\s*([A-Za-z_]\w*)\s*\)\s*([A-Za-z_]\w*)\s*\(/gm;
+    const importBlockRe = /^import\s*\(([\s\S]*?)\)/gm;
+    const importOneRe = /^import\s+(?:\w+\s+)?["`]([^"`]+)["`]/gm;
+    const importLineRe = /^\s*(?:\w+\s+)?["`]([^"`]+)["`]\s*$/gm;
+    for (const m of text.matchAll(typeRe)) {
+      entities.push({ kind: m[2] === "interface" ? "interface" : "class", name: m[1], line: lineOf(text, m.index) });
+    }
+    for (const m of text.matchAll(funcRe)) entities.push({ kind: "function", name: m[1], line: lineOf(text, m.index) });
+    for (const m of text.matchAll(methodRe)) {
+      // 方法记为 function，名字用 "Receiver.Method" 以便区分同名方法
+      entities.push({ kind: "function", name: m[1] + "." + m[2], line: lineOf(text, m.index) });
+    }
+    for (const m of text.matchAll(importBlockRe)) {
+      for (const im of m[1].matchAll(importLineRe)) {
+        rels.push({ type: "import", src: "", dst: im[1], line: lineOf(text, m.index) });
+      }
+    }
+    for (const m of text.matchAll(importOneRe)) {
+      rels.push({ type: "import", src: "", dst: m[1], line: lineOf(text, m.index) });
+    }
   } else if (ext === "java") {
     const classRe = /\b(?:public|private|protected|final|abstract|static)?\s*(class|interface|enum)\s+([A-Za-z_]\w*)/g;
     const importRe = /^\s*import\s+([A-Za-z_][\w.]*);/gm;
@@ -162,6 +190,18 @@ function lineOf(text, index) {
 function shortName(fqcn) {
   const parts = fqcn.split(/[\\]/);
   return parts[parts.length - 1];
+}
+
+
+// readGoModule 读 go.mod 里的 module 名（Go 的 import 前缀）
+async function readGoModule(targetPath) {
+  try {
+    const txt = await fs.readFile(path.join(targetPath, "go.mod"), "utf8");
+    const m = txt.match(/^module\s+(\S+)/m);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
 }
 
 // 建图：全量重建（两遍处理：先注册全部节点，再解析关系，避免跨文件引用依赖文件处理顺序）
@@ -234,6 +274,22 @@ export async function buildGraph(targetPath) {
     }
   }
 
+  // Go 的 import 是模块路径（如 aiapigo/internal/app），需先建「包路径 → 文件列表」映射。
+  // 模块名取自 go.mod 的 module 行；缺 go.mod 时退回「按目录后缀匹配」。
+  const goModule = await readGoModule(targetPath);
+  const goPkgDirs = new Map(); // "aiapigo/internal/app" -> ["internal/app/upstream.go", ...]
+  const goPkgOfFile = new Map(); // "internal/app/upstream.go" -> "aiapigo/internal/app"
+  if (goModule) {
+    for (const f of files) {
+      if (f.ext !== "go") continue;
+      const dir = path.posix.dirname(f.rel);
+      const pkgPath = dir === "." ? goModule : goModule + "/" + dir;
+      if (!goPkgDirs.has(pkgPath)) goPkgDirs.set(pkgPath, []);
+      goPkgDirs.get(pkgPath).push(f.rel);
+      goPkgOfFile.set(f.rel, pkgPath);
+    }
+  }
+
   // —— 第二遍：解析关系（此时所有类/接口节点已注册） ——
   for (const { f, rels } of parsed) {
     const fileId = fileNodeId.get(f.rel);
@@ -247,6 +303,20 @@ export async function buildGraph(targetPath) {
             if (!targetId) {
               targetId = Number(getNode.run("file", resolved, resolved, 0).lastInsertRowid);
               fileNodeId.set(resolved, targetId);
+            }
+            edges.add(`import|${fileId}|${targetId}`);
+          }
+        } else if (f.ext === "go" && goPkgDirs.has(r.dst)) {
+          // Go 的 import 是「模块路径」而不是相对路径。
+          // 关键：Go 的**同包文件之间不写 import**（共享同一命名空间），所以这里只连
+          // 跨包依赖；若把当前文件连到自己所在包的每个文件，会产生 O(n²) 的虚假边，
+          // 让「被引用最多」的排行被包大小主导而不是真实耦合度。
+          if (goPkgOfFile.get(f.rel) === r.dst) continue;
+          for (const targetRel of goPkgDirs.get(r.dst)) {
+            let targetId = fileNodeId.get(targetRel);
+            if (!targetId) {
+              targetId = Number(getNode.run("file", targetRel, targetRel, 0).lastInsertRowid);
+              fileNodeId.set(targetRel, targetId);
             }
             edges.add(`import|${fileId}|${targetId}`);
           }
@@ -297,7 +367,7 @@ function resolveRelative(targetPath, fromFile, spec, ext) {
   if (path.extname(spec)) {
     candidates.push(path.resolve(dir, spec));
   } else {
-    for (const e of ["js", "mjs", "ts", "jsx", "tsx", "php", "java", "py"]) {
+    for (const e of ["js", "mjs", "ts", "jsx", "tsx", "php", "java", "py", "go"]) {
       candidates.push(path.resolve(dir, spec + "." + e));
     }
     candidates.push(path.resolve(dir, spec, "index.js"));
