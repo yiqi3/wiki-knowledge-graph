@@ -107,7 +107,9 @@ wiki service install     # 注册开机自启（该项目），局域网 http://
 | `kb_write_card` | 写入知识卡片（front matter + 密度校验） |
 | `kb_write_module_yaml` | 写入模块元数据 `_module.yaml` |
 | `kb_write_index_yaml` | 写入模块树索引 `_index.yaml` |
-| `kb_memory_write` | 写入长期记忆，两条通道：**`edits` 精确修改**（像改文档一样只动命中的整行 —— 改/删/前插/后插/末尾追加，未命中内容逐字节不动；`find` 必须整行完全一致且唯一命中，否则整批拒绝不改文件并返回候选行；原子写 + 写前 `.bak` + 返回改了哪几行的清单；**冲突整合用它**）/ topic+conclusion 简单写入（归一化归并 + 时间戳；**按 `sources` 依据判定过期**：依据全不存在 → 直接替换不留墓碑，仍存在 → 冲突并存待人工裁决，旧条目无依据声明 → 返回 `NEEDS_REVIEW` 不写盘；同结论重复写入幂等）；project/global 两级。project 级同时写入 `wiki/memory/domains/<domain>.md` 分片 |
+| `kb_memory_write` | 写入长期记忆，两条通道：**`edits` 精确修改**（只动命中的整行，未命中内容逐字节不动；`find` 必须唯一命中否则整批拒绝并返回候选行；原子写 + `.bak`）/ **topic+conclusion 简单写入**（按 `sources` 依据判过期：依据全消失 → 直接替换不留墓碑；依据仍在但已变/未声明哈希 → **拒写并返回 `NEEDS_REVIEW`** 交由调用方裁决；同结论重复写入幂等）。project 级同时写入 `wiki/memory/domains/<domain>.md` 分片 |
+| `kb_memory_conflicts` | 列出疑似同类/矛盾的记忆条目（same-topic / similar-conclusion），带日期与依据，供智能体裁决；只报告不改文件 |
+| `kb_memory_merge` | 把同主题（含 `drop` 点名的近义主题）多条记忆收成一条，并返回被覆盖的旧结论清单 |
 | `kb_memory_read` | **分层**读取长期记忆：无 `query` → 目录（主题/日期/体量/摘要）；`query` → 命中条目；`query`+`topic` → 该节正文。`domain` 只读某域分片 |
 | `kb_rollback` | 版本回滚：列出写入自动生成的 `.bak` 备份，或恢复指定文件的上一版 |
 | `kb_read_knowledge` | 读取知识库某一页/某张卡的完整内容 |

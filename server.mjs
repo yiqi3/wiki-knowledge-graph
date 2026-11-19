@@ -17,6 +17,7 @@ import { refresh as pipelineRefresh, rebuild as pipelineRebuild } from "./pipeli
 import { editMemoryFile, atomicWrite, MemoryEditError } from "./memory-edit.js";
 // Web UI（IMPROVEMENTS.md #5）：向 HTTP server 挂载 GET / 可视化页面，不依赖前端框架
 import { mountWebUI } from "./wiki-web.js";
+import { findMemoryConflicts } from "./lib/memory-conflicts.mjs";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 // 知识库目录布局与「扫描忽略目录」的单一来源（拆出的库模块，见 lib/）
@@ -31,7 +32,7 @@ import { buildSourceMap, mapAffected, scanProducts, collectSourceFiles } from ".
 import {
   readMemory, normalizeTopic, mergeSameTopic, parseGlobalSection, makeSourceValidator,
   planProjectWrite, planGlobalWrite, GLOBAL_MEMORY_DIR,
-  domainFilePath, buildDomainIndex, inferDomain,
+  domainFilePath, buildDomainIndex, inferDomain, planMerge, memoryFiles,
 } from "./lib/memory.mjs";
 
 process.on("warning", (w) => {
@@ -206,19 +207,23 @@ const TOOLS = [
     },
     {
       name: "kb_memory_read",
-      description: "读取长期记忆。返回 wiki/memory/PROJECT.md（项目级）与 GLOBAL.md（用户级）内容。会话开始时应调用一次以加载既有知识。",
+      description: "分层读取长期记忆（默认只返回目录，不灌正文）。层1 目录：不带 query 返回节列表（topic+updated+bytes+一行 summary），会话开始调它即可；层2 检索：带 query 只返回命中的节条目；层3 正文：query+topic（或 full=true）才返回整节正文。domain 指定时只读 wiki/memory/domains/<domain>.md 分片。",
       inputSchema: {
         type: "object",
         properties: {
           targetPath: { type: "string", description: "仓库根绝对路径" },
           scope: { type: "string", enum: ["project", "global", "all"], description: "读取范围，默认 all" },
+          query: { type: "string", description: "关键词，只返回命中的节（层2）；缺省返回目录" },
+          topic: { type: "string", description: "精确主题名，命中时返回该节完整正文（层3）；需配合 query" },
+          full: { type: "boolean", description: "返回所有命中节的完整正文（层3 批量）；默认 false" },
+          domain: { type: "string", description: "只读该域分片文件（wiki/memory/domains/<domain>.md），如 build / test / deploy / ui / data / api / process" },
         },
         required: ["targetPath"],
       },
     },
     {
       name: "kb_memory_write",
-      description: "写入长期记忆。两条通道：① 精确修改（推荐，冲突整合/删过期内容用它）传 edits —— 像改文档一样只动指定的整行（replace/delete/insertBefore/insertAfter/append），未命中的内容逐字节不动，不整份重写；find 必须整行完全一致且唯一命中，否则整批拒绝不改文件，并返回候选行。② 简单写入传 topic+conclusion —— 同主题覆盖更新，结论差异大时旧结论划线废弃。GLOBAL 支持多项目命名空间：同主题按项目并存不覆盖。PROJECT.md 存项目级约定/架构事实；GLOBAL.md 存用户跨项目偏好（按项目命名空间共享）。",
+      description: "写入长期记忆。① 精确修改（推荐）：传 edits，只动命中的整行，未命中内容逐字节不动；find 必须整行唯一命中，否则整批拒绝并返回候选行。② 简单写入：传 topic+conclusion。同主题已有不同结论时**不再自动并存或划线**——依据文件全部消失则直接替换；依据仍在但无法证明旧结论仍成立（已变或未声明哈希）则拒写并返回 NEEDS_REVIEW，由调用方读代码后裁决。同一结论重复写入为幂等。PROJECT.md 存项目级约定；GLOBAL.md 存用户跨项目偏好（按项目命名空间）。",
       inputSchema: {
         type: "object",
         properties: {
@@ -230,7 +235,7 @@ const TOOLS = [
           project: { type: "string", description: "global 记忆的项目归属，默认取仓库目录名" },
           sources: {
             type: "array", items: { type: "string" },
-            description: "依据文件（相对仓库根的路径，一行一个 === 写入 - **文件**： 行）。过期判定只看它：旧条目的依据文件全部不存在才会被直接替换；仍存在则并存并标「冲突」待人工裁决；旧条目没声明依据时返回 NEEDS_REVIEW 不写盘",
+            description: "依据文件（相对仓库根的路径，一条一行，写进 - **文件**： 行）。可带 #sha256=<hex> 做内容级校验：重新写入时据此判断旧结论的依据是否已变。旧依据全部消失 -> 直接替换；依据仍在但已变/未声明哈希 -> 拒写并返回 NEEDS_REVIEW 让调用方裁决",
           },
           edits: {
             type: "array",
@@ -245,6 +250,37 @@ const TOOLS = [
               required: ["op"],
             },
           },
+        },
+        required: ["targetPath"],
+      },
+    },
+    {
+      name: "kb_memory_merge",
+      description: "把同一主题的多条记忆收成一条（含近义主题：用 drop 点名要一并收掉的标题）。判断『留哪句』必须先由你读代码完成——本工具只执行你的裁决，不做猜测。执行后会返回被覆盖的旧结论清单，便于核对。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          topic: { type: "string", description: "合并后的主题（同名节与同义异写都会被收进来）" },
+          conclusion: { type: "string", description: "合并后的唯一结论（应当是你读代码后确认的最新说法）" },
+          basis: { type: "string", description: "依据说明（可选）" },
+          sources: { type: "array", items: { type: "string" }, description: "合并后的依据文件列表" },
+          drop: { type: "array", items: { type: "string" }, description: "额外要删掉的主题标题（近义标题，如『打包方案』）；拼错会被拒绝" },
+          scope: { type: "string", enum: ["project", "global"], description: "默认 project" },
+          domain: { type: "string", description: "project 级可选：同时写入该域分片" },
+        },
+        required: ["targetPath", "topic", "conclusion"],
+      },
+    },
+    {
+      name: "kb_memory_conflicts",
+      description: "列出记忆里『疑似同类』的条目供你裁决（只报告，不改文件）：同主题归一化相同（kind=same-topic，如两条『构建工具』说法矛盾），或结论字面相似（kind=similar-conclusion）。每条都会带更新日期与依据文件，用来判断哪条该改、哪条该删。裁决后用 kb_memory_merge 或 kb_memory_write 的 edits 通道落地。",
+      inputSchema: {
+        type: "object",
+        properties: {
+          targetPath: { type: "string", description: "仓库根绝对路径" },
+          scope: { type: "string", enum: ["project", "global", "all"], description: "检查范围，默认 all" },
+          threshold: { type: "number", description: "结论字面相似度阈值，默认 0.15（只作提示，不是矛盾判定）" },
         },
         required: ["targetPath"],
       },
@@ -565,6 +601,45 @@ async function executeTool(name, args) {
       }
       await autoRefresh(targetPath);
       return ok(`✅ 记忆已写入 ${filePath}（${isGlobal ? "用户级" : "项目级"}，主题: ${topic}，更新: ${today}）${backup ? "，旧版已备份为 .bak" : ""}${plan.note ? "\n" + plan.note : ""}`);
+    }
+
+    if (name === "kb_memory_conflicts") {
+      const { targetPath, scope = "all", threshold = 0.15 } = args;
+      const out = {};
+      for (const [scene, file] of Object.entries(memoryFiles(targetPath, scope))) {
+        let text = null;
+        try { text = await fs.readFile(file, "utf8"); } catch (e) { text = null; }
+        if (text === null) { out[scene] = null; continue; }
+        const groups = findMemoryConflicts(text, { threshold });
+        out[scene] = { total: groups.length, groups };
+      }
+      return ok(JSON.stringify(out, null, 2));
+    }
+
+    if (name === "kb_memory_merge") {
+      const { targetPath, topic, conclusion, basis = "", sources = [], drop = [], scope = "project", domain } = args;
+      const isGlobal = scope === "global";
+      const filePath = isGlobal
+        ? path.join(GLOBAL_MEMORY_DIR, "GLOBAL.md")
+        : path.join(getMemoryDir(targetPath), "PROJECT.md");
+      let content = "";
+      try { content = await fs.readFile(filePath, "utf8"); } catch (e) { content = ""; }
+      const today = new Date().toISOString().slice(0, 10);
+      const plan = planMerge(content, { topic, conclusion, basis, sources, today, drop, validity: makeSourceValidator(targetPath) });
+      if (!plan.ok) return fail(JSON.stringify({ code: plan.error, ...plan.review }, null, 2));
+      if (plan.text === content) return ok("无需变更：合并结果与现状一致");
+      await atomicWrite(filePath, plan.text);
+      if (!isGlobal) {
+        const dom = domain || inferDomain(topic);
+        const domFile = domainFilePath(targetPath, dom);
+        await ensureDir(path.dirname(domFile));
+        let oldDom = "";
+        try { oldDom = await fs.readFile(domFile, "utf8"); } catch (e) { oldDom = ""; }
+        const domPlan = planMerge(oldDom, { topic, conclusion, basis, sources, today, drop, validity: makeSourceValidator(targetPath) });
+        if (domPlan.ok && domPlan.text !== oldDom) await atomicWrite(domFile, domPlan.text);
+      }
+      await autoRefresh(targetPath);
+      return ok(`✅ 已合并记忆 ${filePath}\n${plan.note}`);
     }
 
     if (name === "kb_read_knowledge") {

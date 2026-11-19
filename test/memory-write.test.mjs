@@ -35,13 +35,22 @@ test("依据全不存在 -> 直接替换，不留墓碑", () => {
   assert.doesNotMatch(r.text, /用 YAML/);
 });
 
-test("依据仍存在 -> 冲突并存，旧结论保留且只有一个 ## 标题", () => {
+test("依据仍存在但无法证明旧结论仍成立 -> 拒写，交回裁决（不再并存）", () => {
   const r = planProjectWrite(BASE, opts(() => "valid"));
-  assert.equal(r.ok, true);
-  assert.match(r.text, /用 YAML/);
-  assert.match(r.text, /改用 JSON/);
-  assert.match(r.text, /待人工裁决/);
-  assert.equal((r.text.match(/^## 配置系统$/gm) || []).length, 1);
+  assert.equal(r.ok, false);
+  assert.equal(r.error, "NEEDS_REVIEW");
+  assert.equal(r.review.old[0], "用 YAML");
+  assert.equal(r.review.intent, "改用 JSON");
+  assert.ok(r.review.hint.includes("禁止"));
+  // 关键：不得返回任何可直接写盘、含两条矛盾结论的文本
+  assert.equal(r.text, undefined);
+});
+
+test("依据内容已变（changed）-> 拒写并指出哪个文件变了", () => {
+  const r = planProjectWrite(BASE, opts(() => "changed"));
+  assert.equal(r.ok, false);
+  assert.equal(r.error, "NEEDS_REVIEW");
+  assert.match(JSON.stringify(r.review), /内容已变/);
 });
 
 test("旧条目无依据文件 -> NEEDS_REVIEW 且不给文本", () => {
@@ -67,7 +76,9 @@ test("空文件写入不产生前导空行", () => {
 });
 
 test("sources 展开为多行 - **文件**：", () => {
-  const r = planProjectWrite(BASE, opts(() => "valid", { sources: ["a.js", "b.js"] }));
+  // 用全新 topic 避开冲突判定，只验证格式展开
+  const r = planProjectWrite(BASE, opts(() => "valid", { topic: "新主题", sources: ["a.js", "b.js"] }));
+  assert.equal(r.ok, true);
   assert.match(r.text, /- \*\*文件\*\*：a\.js\n- \*\*文件\*\*：b\.js/);
 });
 
@@ -98,18 +109,23 @@ test("topic 归一化：全角标点与空格不影响匹配", () => {
   assert.equal(normalizeTopic("配置，系统！"), normalizeTopic("配置系统"));
 });
 
-test("写入后读回：多次冲突写入，旧结论仍可被当前节识别（不丢语义）", async () => {
+test("多次冲突写入已被拒绝：改用 kb_memory_merge 收口后只剩一条", async () => {
+  const { planMerge } = await import("../lib/memory.mjs");
   const { splitSections } = await import("../lib/memory-expiry.mjs");
-  let text = "## 配置系统\n- **结论**：用 YAML\n- **文件**：a.js\n- **更新**：2026-09-01\n";
-  for (const c of ["用 TOML", "用 JSON5"]) {
-    const r = planProjectWrite(text, opts(() => "valid", { conclusion: c }));
-    assert.equal(r.ok, true);
-    text = r.text;
-  }
-  const secs = splitSections(text);
-  assert.equal(secs.length, 1, "同名节必须合并为一节");
-  const body = secs[0].body;
-  for (const c of ["用 YAML", "用 TOML", "用 JSON5"]) assert.ok(body.includes(c), `丢失 ${c}`);
+  const messy = [
+    "## 构建工具", "- **结论**：用 Vite", "- **文件**：a.js", "- **更新**：2026-10-01", "",
+    "## 构建工具", "- **结论**：改用 Rollup", "- **文件**：a.js", "- **更新**：2026-11-01", "",
+    "## 打包方案", "- **结论**：用 Webpack", "- **文件**：a.js", "- **更新**：2026-09-01", "",
+  ].join("\n");
+  const r = planMerge(messy, {
+    topic: "构建工具", conclusion: "用 Vite（Rollup 内核）", basis: "", sources: ["a.js"],
+    today: "2026-11-19", drop: ["打包方案"], validity: () => "valid",
+  });
+  assert.equal(r.ok, true);
+  const secs = splitSections(r.text);
+  assert.equal(secs.length, 1, "合并后只应剩一个节");
+  assert.ok(r.text.includes("用 Vite（Rollup 内核）"));
+  assert.ok(!r.text.includes("用 Webpack"), "近义主题应被 drop");
 });
 
 test("幂等：同结论同依据重复写入不追加、不产生新节", () => {
