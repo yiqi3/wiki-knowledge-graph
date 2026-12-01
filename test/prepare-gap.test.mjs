@@ -99,9 +99,14 @@ test("T-G8 budget_exhausted：omitted 的四种预算 reason 都计入，superse
     budget: BUDGET,
   });
   assert.equal(g.reason, "budget_exhausted");
-  assert.equal(g.items.length, 4, "superseded 不进 items");
-  assert.ok(!g.items.some((i) => i.path === "dup.md"));
-  for (const i of g.items) assert.equal(i.reason, "budget_exhausted");
+  // 去重淘汰的条目现在**进** items（可追溯），但标成独立 reason 而不是 budget_exhausted——
+  // 它没被预算卡住，是「同主题已给了另一份」。混成 budget_exhausted 会误导调用方去提预算。
+  const dup = g.items.find((i) => i.path === "dup.md");
+  assert.ok(dup, "被去重淘汰的条目必须可追溯（P1-DESIGN §4.2 D3）");
+  assert.equal(dup.reason, "superseded_by_topic_duplicate");
+  const budgeted = g.items.filter((i) => i.reason === "budget_exhausted");
+  assert.equal(budgeted.length, 4, "其余 4 条仍是 budget_exhausted");
+  assert.ok(!budgeted.some((i) => i.path === "dup.md"), "去重条目不能混进预算条目");
 });
 
 test("T-G9 reason 优先级：index_unavailable > stale_or_unverified > budget_exhausted", () => {
@@ -110,7 +115,13 @@ test("T-G9 reason 优先级：index_unavailable > stale_or_unverified > budget_e
   assert.equal(stale.reason, "stale_or_unverified");
   const idx = buildGap({ ...base, staleUnits: [UNIT_A], indexError: { code: "index_unavailable" } });
   assert.equal(idx.reason, "index_unavailable", "索引不可用高于过期");
-  assert.deepEqual(ITEM_PRIORITY, ["index_unavailable", "stale_or_unverified", "budget_exhausted"]);
+  // 只断言相对顺序，不断言完整列表——新增良性状态（如 superseded）不该让这条测试失败。
+  // 真正要守的是「索引不可用 > 过期 > 预算」这个次序。
+  const idxOf = (r) => ITEM_PRIORITY.indexOf(r);
+  assert.ok(idxOf("index_unavailable") < idxOf("stale_or_unverified"));
+  assert.ok(idxOf("stale_or_unverified") < idxOf("budget_exhausted"));
+  assert.ok(idxOf("budget_exhausted") < idxOf("superseded_by_topic_duplicate"),
+    "去重淘汰应排最后：它是最良性的未提供原因");
 });
 
 test("T-G10 同一单元同时预算跳过 + 过期 → 取优先级更高的 stale", () => {
