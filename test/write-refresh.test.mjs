@@ -35,10 +35,16 @@ function makeProject() {
 test("限频确实存在（先确认问题真实）", async () => {
   const base = makeProject();
   try {
-    await refresh(base, { force: true });
-    const second = await refresh(base); // 无 force，紧接上一次
+    // 显式传大窗口（60s），不依赖机器速度。
+    // 原实现用默认 5000ms，全量并发跑测时 CPU 争抢会让首次 refresh 耗时接近或超过
+    // 5 秒，第二次调用时窗口已过 → 断言偶发失败。
+    // 这条测试要验证的是「限频机制存在」，不是「5 秒这个数字」，
+    // 所以窗口大小应显式指定，避免把测试绑死在机器性能上。
+    const WINDOW = 60000;
+    await refresh(base, { force: true, minIntervalMs: WINDOW });
+    const second = await refresh(base, { minIntervalMs: WINDOW }); // 无 force，紧接上一次
     assert.equal(second.skipped, true,
-      "5 秒限频内无 force 的 refresh 应被跳过——这是问题 1 的根因");
+      "限频窗口内无 force 的 refresh 应被跳过——这是问题 1 的根因");
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 

@@ -138,18 +138,24 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   } else {
     scored = preFiltered;
   }
-  // exact 必须透出：调用方（以及排查问题的人）要能看出「这条是标识符精确命中」
-  // 还是「词袋碰巧相似」。不暴露的话，精确通道是否生效无法从返回结果判断。
-  const filtered = applyScoreFloor(scored, topN);
-  const hits = filtered.kept.slice(0, topN).map((h) => {
+  // ⚠ 这里**不能**再调一次 applyScoreFloor。
+  // 上面已经过滤过了；语义融合后分数整体抬到 0.6 量级，若用新最高分再算一次阈值，
+  // 会把原本通过词袋过滤的条目二次剔除（实测：3 条存活被剪成 1 条，
+  // 且 semantic 字段全丢，表现为「语义好像没生效」）。
+  // 下限只负责「词袋相关性判定」这一次，之后只做排序。
+  const hits = scored.slice(0, topN).map((h) => {
+    // exact 与 semantic 都必须透出：调用方（以及排查问题的人）要能看出
+    // 「这条是标识符精确命中」「这条是同义词语义命中」还是「词袋碰巧相似」。
+    // 不透出的话，语义通道是否真的起作用无法从返回结果判断。
     const o = { path: h.path, kind: h.kind, score: +h.score.toFixed(4) };
     if (h.exact > 0) o.exact = h.exact;
+    if (h.semantic !== undefined) o.semantic = h.semantic;
     return o;
   });
   const out = { ok: true, total: scored.length, hits, embedding };
-  // semantic 必须透出：否则无法从返回判断「这次到底用没用上语义通道」
   if (semanticUsed) out.semantic = true;
   // 被下限剔除的条数必须透出：否则调用方看到「只回 2 条」会以为库里只有 2 条。
-  if (filtered.dropped > 0) out.droppedLowScore = filtered.dropped;
+  const preDropped = applyScoreFloor(rankRows(rows, query, algorithm, memWeight) || [], topN).dropped;
+  if (preDropped > 0) out.droppedLowScore = preDropped;
   return out;
 }
