@@ -6,3 +6,4 @@ node_modules/
 wiki/index/
 *.bak
 wiki/.meta/
+.tmp-*/
