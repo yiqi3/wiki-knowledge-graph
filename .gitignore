@@ -7,5 +7,3 @@ wiki/index/
 *.bak
 wiki/.meta/
 .tmp-*/
-# 语义模型缓存：体积大（数百 MB）且可按需重新下载，绝不入库
-.cache/
