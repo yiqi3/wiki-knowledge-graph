@@ -19,18 +19,39 @@
 | 8 | `1d94171` | BM25 + RRF 混合检索（实验通道） | feat |
 | 9 | `6e04771` | 增量索引 + 影响分析 + 移动检测 + 一致性校验 | feat |
 | 10 | `f836d91` | 移动检测的 hash 补齐时机 | fix |
+| 11 | `5b8f565` | 越界引用不得回显 + 测试拆分 + 四份交付报告 | fix |
+| 12 | `aea6961` | 不相关任务不得供给无关知识 | fix |
 
-**统计**：32 个文件变更，5146 行新增 / 154 行删除，其中 20 个新增文件。
+**统计**：36 个文件变更，约 5600 行新增，其中 24 个新增文件。
+
+**10 类真实任务验收（yiqi-panel，最终状态）**：
+
+| # | 任务 | 供给 | 利用率 | HIGH | 源码抢占 | gap.reason |
+|---|---|---|---|---|---|---|
+| 1 | 精确文件 config.go | 4 篇 | 94% | 2 | 0 | budget_exhausted |
+| 2 | 指定模块 | 4 篇 | 94% | 2 | 0 | budget_exhausted |
+| 3 | 跨模块鉴权 | 2 篇 | 66% | 1 | 0 | budget_exhausted |
+| 4 | 模糊自然语言 | 4 篇 | 99% | 2 | 0 | budget_exhausted |
+| 5 | 文件上传+安全 | 4 篇 | 99% | 2 | 0 | budget_exhausted |
+| 6 | 未映射源码 | 4 篇 | 97% | 2 | 0 | mapping_missing |
+| 7 | 预算不足 600 | 1 篇 | 76% | 1 | 0 | budget_exhausted |
+| 8 | 无法定位 | **0 篇** | 0% | 0 | 0 | **not_found** |
+| 9 | language:en | 0 篇 | 0% | 0 | 0 | language_unavailable |
+| 10 | 横切主题 安全 | 2 篇 | 79% | 1 | 0 | 无缺口 |
+
+**源码抢占合计 0**（知识产物供给链路上，源码不得占名额）。
+案例 8 从「5 篇无关知识 + 谎报 budget_exhausted」修正为「0 篇 + not_found」，
+这是最后一次修复（`aea6961`），也是「不看测试数量、看真实供给结果」才发现的。
 
 ---
 
 ## 2. 测试
 
 ```
-npm test  →  209 passed / 0 failed
+npm test  →  217 passed / 0 failed
 ```
 
-基线 159 项 → 交付 209 项，**净增 50 项**，未删除任何原有测试。
+基线 159 项 → 交付 217 项，**净增 58 项**，未删除任何原有测试。
 
 新增测试文件 9 个：
 
@@ -44,6 +65,9 @@ npm test  →  209 passed / 0 failed
 | `test/vector-bm25.test.mjs` | 10 | BM25 / RRF |
 | `test/changes-analyze.test.mjs` | 12 | 影响分析 / 移动检测 |
 | `test/index-incremental.test.mjs` | 9 | 增量索引 / verify |
+| `test/changes-moves.test.mjs` | 6 | 移动检测 |
+| `test/changes-traversal.test.mjs` | 3 | 越界引用防护 |
+| `test/prepare-relevance.test.mjs` | 3 | 相关性判定 |
 
 **并发与串行模式均验证**（`--test-concurrency=1` 与默认并发），两次全绿。
 
