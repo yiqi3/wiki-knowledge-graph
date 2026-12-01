@@ -186,7 +186,7 @@ flowchart LR
 ## 质量验证
 
 ```bash
-npm test        # 272 项
+npm test        # 273 项
 ```
 
 检索质量有量化基准（`test/retrieval-eval.test.mjs` + `test/fixtures/eval-queries.json`）：
