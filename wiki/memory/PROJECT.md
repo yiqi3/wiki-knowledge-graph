@@ -38,3 +38,12 @@
 - **依据**：eval-queries.json 长期留在索引致 MRR 0.767→0.658，清后恢复。
 - **文件**：lib/vector-index.mjs
 - **更新**：2026-12-01
+
+## 写文件必须保持属主
+- **结论**：服务以 root 运行而项目目录属主是 www 时，任何写路径（writeProtected / atomicWrite / writeSnapshot）都必须在落盘时保持原属主，否则文件变 root:root，www 读不到也改不了；atomicWrite 必须在 rename 之前给 tmp 设属主，rename 后再 chown 是白做。
+- **依据**：2026-12-02 实测：kb_memory_write 后 api.yiqion.cn 的 wiki/memory/PROJECT.md 变 root:root 而 .bak 仍是 www，两条写路径各自为政。三条路径统一改走 lib/owner.mjs 后正文/bak/domains 全部保持 www:www。
+- **文件**：lib/owner.mjs
+- **文件**：lib/write.mjs
+- **文件**：memory-edit.js
+- **文件**：lib/snapshot-store.mjs
+- **更新**：2026-12-01
