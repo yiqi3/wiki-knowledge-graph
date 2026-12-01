@@ -188,6 +188,23 @@ test("移动检测：删除 + 新增不同内容 → 不出现在 moved（宁可
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
+test("移动检测：先新增、再改名，也能配对（新增时就把 hash 记进快照）", async () => {
+  const base = makeProject();
+  try {
+    await check(base);
+    // 第一次：纯新增（此时没有任何 removed）→ 快照里必须已带 hash
+    fs.writeFileSync(path.join(base, "src", "later.js"), "export const later = 7;\n");
+    await check(base);
+    // 第二次：把刚新增的文件改名
+    fs.renameSync(path.join(base, "src", "later.js"), path.join(base, "src", "later2.js"));
+    const { out } = await check(base);
+    assert.equal(out.moved.length, 1,
+      "新增时就该记下 hash，否则「新加的文件」被改名时永远配不上对");
+    assert.equal(out.moved[0].from, "src/later.js");
+    assert.equal(out.moved[0].to, "src/later2.js");
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
 test("移动检测：detectMoves=false 时不配对，退回 added/removed", async () => {
   const base = makeProject();
   try {
