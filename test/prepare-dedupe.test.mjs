@@ -69,6 +69,29 @@ test("去重后不应有「同模块同名」的重复", async () => {
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
+test("F6：页面比卡片多引 1 个源文件，仍应判定为同主题并去重", async () => {
+  // 判据不能用 every()。实测「安全设计」卡片（40 行提炼版）与页面（72 行展开版）
+  // 讲同一件事，但页面多引了一个 docs/SECURITY_DESIGN.md，
+  // every() 就为 false → 两张同名文件同时进供给，去重完全失效。
+  const base = makeFixture();
+  try {
+    const C = path.join(base, "wiki", "zh", "content", "模块A");
+    fs.mkdirSync(C, { recursive: true });
+    // 页面与卡片同名，引用卡片覆盖的 internal/a/a.go + 一个卡片没有的 docs/X.md
+    fs.writeFileSync(path.join(C, "概述.md"),
+      "# 模块A概述\n页面版正文。" + "内容".repeat(60) +
+      "\n<cite>\n- file://internal/a/a.go\n- file://docs/SECURITY_DESIGN.md\n</cite>");
+    const r = await prepare(base, { task: "模块A", budget: { maxTokens: 10000, maxItems: 20 } });
+    // 只断言「模块A 的卡片」与「模块A 的页面」这一对：
+    // 模块A/概述.md（卡片）与 zh/content/模块A/概述.md（页面）讲同一件事，只该留一个。
+    // 模块B/概述.md 是另一个模块的卡片，本来就不该被去重——不能一起断言。
+    const cardA = r.provided.filter((p) => p.path === "knowledge/zh/模块A/概述.md");
+    const pageA = r.provided.filter((p) => (p.path || "").includes("content/模块A/概述.md"));
+    assert.ok(cardA.length + pageA.length <= 1,
+      "模块A 的同名卡片与页面只应留一篇，实际：卡片 " + cardA.length + " 篇、页面 " + pageA.length + " 篇");
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
+});
+
 test("被去重淘汰的条目必须可追溯到取代者（superseded_by）", async () => {
   // 造一对同模块同名的卡片+页面，验证去重发生了且有追溯信息
   const base = makeFixture();
