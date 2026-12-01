@@ -22,26 +22,19 @@
 - **更新**：2026-11-17
 
 ## 源码集合的单一来源
-- **结论**：「什么算源码」只允许 lib/source-set.mjs 一处定义（目录忽略 + 扩展名白名单 + 敏感路径），snapshot 与 products 的 collectSourceFiles 都必须调 collectSourceSet；vector-collect 的 skipReason 是「能否进检索库」的额外规则，不可与「是否源码」合并。
-- **依据**：api.yiqion.cn 2026-12-01 实测：三处各维护一套口径，snapshot 与 products 缺扩展名/敏感过滤，runtime/.gocache 的 7857 个 Go 编译缓存进了基线与覆盖率分母（8804 条里真实源码 882 条），覆盖率 1.3% 而真实 12.6%。收成单一来源后两处逐位一致。
+- **结论**：「什么算源码」只在 lib/source-set.mjs 定义（目录忽略 + 扩展名 + 敏感路径）；snapshot/products 一律调 collectSourceSet；skipReason 是索引规则，不可与源码判定合并。
+- **依据**：三处各维护一套口径时，runtime/.gocache 的 7857 个 Go 缓存进了快照与分母，覆盖率 1.3% 而真实 12.6%。
 - **文件**：lib/source-set.mjs
-- **文件**：lib/snapshot.mjs
-- **文件**：lib/products.mjs
-- **文件**：lib/vector-collect.mjs
 - **更新**：2026-12-01
 
 ## 快照口径迁移不得报成删除
-- **结论**：过滤规则收紧后，旧快照里已有的非源码条目必须在比对前剔除（migrateSnapshot）并如实报出 snapshotMigrated，绝不能落进 removed；否则用户会看到一次「删了上万个文件」的假变更，且无法区分「真删了」与「口径变了」。
-- **依据**：实测：拿新口径 newSnap 直接比对旧口径 oldSnap 时 removed 达 8803 条（全部是 runtime/ 垃圾）。改为比对前迁移后 removed 为 0，snapshotMigrated 如实报出剔除数。
+- **结论**：过滤收紧后旧快照的非源码条目须在比对前剔除（migrateSnapshot）并报 snapshotMigrated，不得落进 removed，否则会报「删了上万个文件」的假变更。
+- **依据**：直接比对时 removed 达 8803 条；迁移后为 0。
 - **文件**：lib/snapshot-store.mjs
-- **文件**：lib/tools/changes.mjs
-- **文件**：test/snapshot-migration.test.mjs
 - **更新**：2026-12-01
 
 ## 过滤口径收紧必须清理存量索引
-- **结论**：skipReason/过滤规则收紧后，增量索引必须主动清理「已存在但按当前口径不该索引」的存量条目；只删「本次点名且已消失」会让未被点名的脏数据永久污染检索，且表现为指标假降（MRR 0.767→0.658）而非报错。
-- **依据**：test/fixtures/eval-queries.json 在 456690d 加 test_fixture 规则后仍留在索引里（增量只删点名且消失的条目）。删该 chunk 后 MRR 立刻从 0.658 恢复 0.767，证明指标失真源自存量脏数据。已在 vector-index.mjs 补幂等清理并单列 staleSkipped 计数。
+- **结论**：口径收紧后增量索引须主动清理「已存在但不该索引」的条目；只删「点名且消失」会让脏数据永久污染检索，表现为指标假降而非报错。
+- **依据**：eval-queries.json 长期留在索引致 MRR 0.767→0.658，清后恢复。
 - **文件**：lib/vector-index.mjs
-- **文件**：lib/vector-collect.mjs
-- **文件**：test/index-stale-cleanup.test.mjs
 - **更新**：2026-12-01
