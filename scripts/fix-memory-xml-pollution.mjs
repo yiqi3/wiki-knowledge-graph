@@ -39,7 +39,10 @@ function fixContent(content) {
     // 1. 去掉 </conclusion>（它紧跟结论末尾）
     let s = sec.replace(/<\/conclusion>/g, "");
     // 2. 把 <parameter name="sources">[...] 换成 - **文件**： 行
-    s = s.replace(/<parameter name="sources">(\[[^\]]*\])\s*(?:<\/parameter>)?/g, (m, arrText) => {
+    // 注意用 [ \t]* 而不是 \s*：\s 会吞掉换行符，
+    // 导致替换后「- **文件**：xxx」与下一行「- **更新**：xxx」粘成一行
+    // （实测踩过：阶段拆分/06-域名授权.md- **更新**：2026-11-26）。
+    s = s.replace(/<parameter name="sources">(\[[^\]]*\])[ \t]*(?:<\/parameter>)?/g, (m, arrText) => {
       let arr;
       try { arr = JSON.parse(arrText); } catch (e) {
         report.failed.push({ reason: "JSON 解析失败", text: arrText.slice(0, 120) });
