@@ -15,8 +15,9 @@ import fs from "fs/promises";
 import path from "path";
 import { getEmbedder } from "./embedding.js";
 import { getGlobalMemoryDir } from "./lib/paths.mjs";
-import { tokenize, termFreq } from "./lib/vector-text.mjs";
-import { collectFiles } from "./lib/vector-collect.mjs";
+import { tokenize } from "./lib/vector-text.mjs";
+import { collectFiles, skipReason, kindOfPath } from "./lib/vector-collect.mjs";
+import { rankRows } from "./lib/vector-rank.mjs";
 import { openDbForWrite, openDbReadOnly } from "./lib/vector-db.mjs";
 
 export const VECTOR_DIR = path.join("wiki", "index", "vector", "v5");
@@ -60,16 +61,54 @@ async function embeddingStatus() {
   }
 }
 
+// 增量模式的文件集：调用方点名要重建的文件（kb_index files:[...]）。
+// 三个必须处理的分支，全部来自 collectFiles 的过滤口径（skipReason 是它的单一来源）：
+//   路径本身不可索引（敏感文件/忽略目录/扩展名）→ 跳过并回报原因，绝不写库
+//   文件已不存在（删除）→ 删掉对应 chunk，这正是「增量」该做的事
+//   文件存在 → 按 rel 重新收集 kind/mtime，与全量模式同一条写入路径
+async function collectNamedFiles(targetPath, names) {
+  const out = [];
+  const skipped = [];
+  for (const raw of names) {
+    const rel = String(raw || "").replace(/\\/g, "/").replace(/^\.\//, "");
+    if (!rel) continue;
+    const reason = skipReason(rel);
+    if (reason) { skipped.push({ path: rel, reason }); continue; }
+    const abs = path.isAbsolute(rel) ? rel : path.join(targetPath, rel);
+    try {
+      const st = await fs.stat(abs);
+      if (!st.isFile()) { skipped.push({ path: rel, reason: "not_a_file" }); continue; }
+      out.push({ rel, kind: kindOfPath(rel), abs, mtime: st.mtimeMs, size: st.size });
+    } catch (e) {
+      // 文件不存在 = 增量语义里的「删除」：交给下面的「已消失则删 chunk」分支处理
+      out.push({ rel, kind: kindOfPath(rel), abs, mtime: null, gone: true });
+    }
+  }
+  return { files: out, skipped };
+}
+
 // 保证索引与磁盘一致（增量更新）：仅读变更文件内容，删除已消失的条目。
 // 这是索引维护的写路径，只有它使用 openDbForWrite（建表/去重/建唯一索引在此正当）。
-export async function ensureFresh(targetPath, { force = false } = {}) {
+//
+// files（可选）：只重建这些文件的 chunk，其余 chunk 原样不动。
+//   不传 = 全量（旧行为，向后兼容）。存储层本就幂等（path 唯一索引 + INSERT OR REPLACE），
+//   缺的只是「入口只喂变更文件」——这正是 kb_check_changes 的 added/changed 列表。
+export async function ensureFresh(targetPath, { force = false, files: named = null } = {}) {
   // 语义 embedding 可选增强：仅探测并上报状态（见文件头注释的取舍），不影响索引写入
   const embedding = await embeddingStatus();
   const dbPath = indexPath(targetPath);
   let db;
   try { db = openDbForWrite(dbPath); } catch (e) { return { ok: false, error: e.message }; }
-  const files = await collectFiles(targetPath);
-  const byRel = new Map(files.map((f) => [f.rel, f]));
+  const incremental = Array.isArray(named);
+  let files, skipped = [];
+  if (incremental) {
+    ({ files, skipped } = await collectNamedFiles(targetPath, named));
+  } else {
+    files = await collectFiles(targetPath);
+  }
+  // byRel 只用于「已消失则删」的判定：增量模式下它是「本次点名且仍存在」的集合，
+  // 因此不会误删未被点名的 chunk——这正是增量模式能保护其余条目的关键。
+  const byRel = new Map(files.filter((f) => !f.gone).map((f) => [f.rel, f]));
   const stored = db.prepare("SELECT id, path, mtime FROM chunks").all();
   const storedByPath = new Map(stored.map((r) => [r.path, r]));
 
@@ -81,85 +120,49 @@ export async function ensureFresh(targetPath, { force = false } = {}) {
 
   const batch = [];
   for (const f of files) {
+    if (f.gone) continue;
     const old = storedByPath.get(f.rel);
-    if (!force && old && Math.abs(old.mtime - f.mtime) < 1) continue;
+    // force 在增量模式下的语义：点名即重建（调用方明确要求重建这些文件）
+    if (!force && !incremental && old && Math.abs(old.mtime - f.mtime) < 1) continue;
     let text;
     try { text = await fs.readFile(f.abs, "utf8"); } catch (e) { continue; }
     const tokens = tokenize(text.slice(0, 60000));
     batch.push([f.rel, f.kind, f.mtime, JSON.stringify(tokens)]);
     if (!old) added++; else updated++;
   }
+  // 全量模式：索引里有、磁盘上没有 → 删除（原有的清理语义，不变）
+  // 增量模式：只清理「被点名且确实已消失」的条目
+  const goneSet = incremental ? new Set(files.filter((f) => f.gone).map((f) => f.rel)) : null;
   for (const [rel] of storedByPath) {
-    if (!byRel.has(rel)) { del.run(rel); removed++; }
+    const shouldDrop = incremental ? goneSet.has(rel) : !byRel.has(rel);
+    if (shouldDrop) { del.run(rel); removed++; }
   }
   db.exec("BEGIN");
   for (const b of batch) upsert.run(...b);
   db.exec("COMMIT");
   db.close();
-  return { ok: true, added, updated, removed, embedding };
+  const out = { ok: true, added, updated, removed, embedding };
+  // 增量模式额外回报范围与跳过原因：调用方要知道「我点名的文件有几个真的重建了」
+  if (incremental) {
+    out.incremental = true;
+    out.requested = named.length;
+    out.skipped = skipped;
+  }
+  return out;
 }
 
-// 打分：TF-IDF + 余弦，返回全量 scored（调用方再切 topN）。查询无有效词项或库为空 → null
+// 检索：默认 TF-IDF + 余弦，可用 algorithm 切换到 BM25 或 RRF 混合。返回按得分排序的命中。
 //
-// 性能优化（#13 性能边界）：词项预筛。
-//   IDF 是全局量，打分公式与 top-K 依赖「全库」文档频率，因此仍需一次性读取全表统计 df；
-//   但「余弦计算」只对与查询共享 ≥1 个词项/二元组的候选 chunk 进行——无共同词项的 chunk
-//   内积必为 0（dot === 0），原实现也会在打分循环里被 continue 跳过、不可能进 top-K，
-//   所以预筛不改变 top-K 结果：idf、归一化、记忆权重分层、kind 过滤全部保持不变。
-//   查询词项过泛（如常见停用词）时候选会接近全库，退化为全量打分，正确性同样不受影响。
-function rankRows(rows, query) {
-  const qTf = termFreq(tokenize(query)); // 查询词项 → 词频
-  const qSet = new Set(qTf.keys());       // 查询词项集合，用于候选预筛
-  if (qSet.size === 0) return null;
-
-  // 第一遍（全库）：统计词项文档频率 df（idf 依据，必须全量，打分语义才能与原实现一致）；
-  // 同时按「与查询共享 ≥1 词项」预筛候选 chunk，仅保留候选的 tf 供第二遍做余弦计算。
-  const cands = [];  // 候选：{path, kind, tf}
-  const df = new Map();
-  let N = 0;         // 有效文档数（parse 成功的行数，对应原实现 docs.length，供 idf 的 N）
-  for (const r of rows) {
-    let toks;
-    try { toks = JSON.parse(r.tokens); } catch (e) { continue; }
-    const tf = termFreq(toks);
-    N++;
-    for (const t of tf.keys()) df.set(t, (df.get(t) || 0) + 1);
-    // 预筛：查询任一词项出现在本文档 → 进入候选（无共享词项则内积必为 0，直接跳过余弦）
-    let shared = false;
-    for (const t of qSet) { if (tf.has(t)) { shared = true; break; } }
-    if (shared) cands.push({ path: r.path, kind: r.kind, tf });
-  }
-  if (N === 0) return null;
-
-  const idf = (t) => Math.log((N + 1) / ((df.get(t) || 0) + 1)) + 1;
-
-  const qWeight = new Map();
-  for (const [t, c] of qTf) qWeight.set(t, c * idf(t));
-  const qNorm = Math.sqrt([...qWeight.values()].reduce((s, w) => s + w * w, 0));
-  if (qNorm === 0) return null;
-
-  // 第二遍（仅候选）：余弦打分。候选集合外的 chunk 得分为 0，不会进入结果，语义与原全表实现一致。
-  const scored = [];
-  for (const d of cands) {
-    let dot = 0, dNorm2 = 0;
-    for (const [t, c] of d.tf) {
-      const w = c * idf(t);
-      dNorm2 += w * w;
-      const qw = qWeight.get(t);
-      if (qw) dot += w * qw;
-    }
-    if (dNorm2 === 0 || dot === 0) continue;
-    // 记忆权重分层：项目记忆 ×3 / 全局记忆 ×0.2，wiki/源码 ×1
-    scored.push({ path: d.path, kind: d.kind, score: (dot / (Math.sqrt(dNorm2) * qNorm)) * memWeight(d.path) });
-  }
-  scored.sort((a, b) => b.score - a.score);
-  return scored;
-}
-
-// 检索：TF-IDF + 余弦。返回按得分排序的命中。
+// algorithm 的三种取值（打分实现见 lib/vector-rank.mjs 与 lib/vector-bm25.mjs）：
+//   "tfidf"（默认）—— 现有实现，语义与改动前逐位一致，A/B 的基线
+//   "bm25"         —— 长度归一化，针对审计 §4.3 的「余弦偏好短文档」（corr = 0.899）
+//   "hybrid"       —— 两套各跑一遍再按排名做 RRF 融合，免疫两套分数的量纲差异
+// 默认值保持 tfidf：既有调用方（lib/prepare/candidates-levels.mjs）不受影响。
+//
 // 只读打开（openDbReadOnly）：检索不得写库，无写权限环境也能正常降级查询。
 // 打开失败返回结构化 error（index_unavailable / index_permission_denied /
 // index_schema_mismatch），由上层给出「建索引 / 修权限 / 重建索引」的具体指引。
-export async function search(targetPath, query, { topN = 5, kind = null } = {}) {
+export async function search(targetPath, query, { topN = 5, kind = null, algorithm = "tfidf" } = {}) {
   const embedding = await embeddingStatus();
   const opened = openDbReadOnly(indexPath(targetPath));
   if (!opened.ok) return opened;
@@ -177,8 +180,14 @@ export async function search(targetPath, query, { topN = 5, kind = null } = {}) 
     db.close();
   }
 
-  const scored = rankRows(rows, query);
+  const scored = rankRows(rows, query, algorithm, memWeight);
   if (!scored) return { ok: true, total: 0, hits: [] };
-  const hits = scored.slice(0, topN).map((h) => ({ path: h.path, kind: h.kind, score: +h.score.toFixed(4) }));
+  // exact 必须透出：调用方（以及排查问题的人）要能看出「这条是标识符精确命中」
+  // 还是「词袋碰巧相似」。不暴露的话，精确通道是否生效无法从返回结果判断。
+  const hits = scored.slice(0, topN).map((h) => {
+    const o = { path: h.path, kind: h.kind, score: +h.score.toFixed(4) };
+    if (h.exact > 0) o.exact = h.exact;
+    return o;
+  });
   return { ok: true, total: scored.length, hits, embedding };
 }
