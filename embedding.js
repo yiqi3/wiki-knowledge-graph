@@ -105,6 +105,22 @@ async function detectTransformersJs() {
   }
   const modelName = process.env.WIKI_EMBED_MODEL || "Xenova/bge-small-zh-v1.5";
   try {
+    // 镜像与缓存目录必须显式配置，否则在国内网络下必然 fetch failed。
+    // 注意 transformers.js **不认 HF_ENDPOINT**（那是 huggingface_hub 的环境变量），
+    // 只认 env.remoteHost —— 实测设置 HF_ENDPOINT 完全无效，报错是含糊的 "fetch failed"。
+    // 缓存目录默认在 ~/.cache 下，服务以 www 用户运行时往往不可写（EACCES mkdir），
+    // 所以默认放进仓库内 .cache/hf（随仓库走，换机器不用重新下载）。
+    const cacheDir = process.env.WIKI_EMBED_CACHE || new URL("./.cache/hf", import.meta.url).pathname;
+    try {
+      if (tf.env) {
+        if (process.env.WIKI_EMBED_HOST) tf.env.remoteHost = process.env.WIKI_EMBED_HOST;
+        else if (!tf.env.remoteHost || tf.env.remoteHost.includes("huggingface.co")) {
+          // 未显式指定时优先走镜像：国内直连 huggingface.co 基本不可用
+          tf.env.remoteHost = "https://hf-mirror.com/";
+        }
+        tf.env.cacheDir = cacheDir;
+      }
+    } catch (_) { /* env 结构变化时不影响主流程 */ }
     // feature-extraction pipeline：输出句子向量（mean pooling + L2 归一化）
     const extractor = await tf.pipeline("feature-extraction", modelName, { pooling: "mean", normalize: true });
     console.error(`[embedding] 已接入 transformers.js：${modelName}`);

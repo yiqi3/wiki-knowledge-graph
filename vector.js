@@ -19,6 +19,9 @@ import { tokenize } from "./lib/vector-text.mjs";
 import { collectFiles, skipReason, kindOfPath } from "./lib/vector-collect.mjs";
 import { rankRows } from "./lib/vector-rank.mjs";
 import { openDbForWrite, openDbReadOnly } from "./lib/vector-db.mjs";
+import { applyScoreFloor, mixSemantic } from "./lib/vector-semantic.mjs";
+// ensureFresh 的实现已拆到 lib/vector-index.mjs，此处转发导出保持既有引用不变
+export { ensureFresh } from "./lib/vector-index.mjs";
 
 export const VECTOR_DIR = path.join("wiki", "index", "vector", "v5");
 export const VECTOR_DB = path.join(VECTOR_DIR, "index.db");
@@ -67,90 +70,8 @@ async function embeddingStatus() {
 //   路径本身不可索引（敏感文件/忽略目录/扩展名）→ 跳过并回报原因，绝不写库
 //   文件已不存在（删除）→ 删掉对应 chunk，这正是「增量」该做的事
 //   文件存在 → 按 rel 重新收集 kind/mtime，与全量模式同一条写入路径
-async function collectNamedFiles(targetPath, names) {
-  const out = [];
-  const skipped = [];
-  for (const raw of names) {
-    const rel = String(raw || "").replace(/\\/g, "/").replace(/^\.\//, "");
-    if (!rel) continue;
-    const reason = skipReason(rel);
-    if (reason) { skipped.push({ path: rel, reason }); continue; }
-    const abs = path.isAbsolute(rel) ? rel : path.join(targetPath, rel);
-    try {
-      const st = await fs.stat(abs);
-      if (!st.isFile()) { skipped.push({ path: rel, reason: "not_a_file" }); continue; }
-      out.push({ rel, kind: kindOfPath(rel), abs, mtime: st.mtimeMs, size: st.size });
-    } catch (e) {
-      // 文件不存在 = 增量语义里的「删除」：交给下面的「已消失则删 chunk」分支处理
-      out.push({ rel, kind: kindOfPath(rel), abs, mtime: null, gone: true });
-    }
-  }
-  return { files: out, skipped };
-}
-
-// 保证索引与磁盘一致（增量更新）：仅读变更文件内容，删除已消失的条目。
-// 这是索引维护的写路径，只有它使用 openDbForWrite（建表/去重/建唯一索引在此正当）。
-//
-// files（可选）：只重建这些文件的 chunk，其余 chunk 原样不动。
-//   不传 = 全量（旧行为，向后兼容）。存储层本就幂等（path 唯一索引 + INSERT OR REPLACE），
-//   缺的只是「入口只喂变更文件」——这正是 kb_check_changes 的 added/changed 列表。
-export async function ensureFresh(targetPath, { force = false, files: named = null } = {}) {
-  // 语义 embedding 可选增强：仅探测并上报状态（见文件头注释的取舍），不影响索引写入
-  const embedding = await embeddingStatus();
-  const dbPath = indexPath(targetPath);
-  let db;
-  try { db = openDbForWrite(dbPath); } catch (e) { return { ok: false, error: e.message }; }
-  const incremental = Array.isArray(named);
-  let files, skipped = [];
-  if (incremental) {
-    ({ files, skipped } = await collectNamedFiles(targetPath, named));
-  } else {
-    files = await collectFiles(targetPath);
-  }
-  // byRel 只用于「已消失则删」的判定：增量模式下它是「本次点名且仍存在」的集合，
-  // 因此不会误删未被点名的 chunk——这正是增量模式能保护其余条目的关键。
-  const byRel = new Map(files.filter((f) => !f.gone).map((f) => [f.rel, f]));
-  const stored = db.prepare("SELECT id, path, mtime FROM chunks").all();
-  const storedByPath = new Map(stored.map((r) => [r.path, r]));
-
-  let added = 0, updated = 0, removed = 0;
-  const upsert = db.prepare(
-    "INSERT OR REPLACE INTO chunks(path, kind, mtime, tokens) VALUES(?, ?, ?, ?)"
-  );
-  const del = db.prepare("DELETE FROM chunks WHERE path = ?");
-
-  const batch = [];
-  for (const f of files) {
-    if (f.gone) continue;
-    const old = storedByPath.get(f.rel);
-    // force 在增量模式下的语义：点名即重建（调用方明确要求重建这些文件）
-    if (!force && !incremental && old && Math.abs(old.mtime - f.mtime) < 1) continue;
-    let text;
-    try { text = await fs.readFile(f.abs, "utf8"); } catch (e) { continue; }
-    const tokens = tokenize(text.slice(0, 60000));
-    batch.push([f.rel, f.kind, f.mtime, JSON.stringify(tokens)]);
-    if (!old) added++; else updated++;
-  }
-  // 全量模式：索引里有、磁盘上没有 → 删除（原有的清理语义，不变）
-  // 增量模式：只清理「被点名且确实已消失」的条目
-  const goneSet = incremental ? new Set(files.filter((f) => f.gone).map((f) => f.rel)) : null;
-  for (const [rel] of storedByPath) {
-    const shouldDrop = incremental ? goneSet.has(rel) : !byRel.has(rel);
-    if (shouldDrop) { del.run(rel); removed++; }
-  }
-  db.exec("BEGIN");
-  for (const b of batch) upsert.run(...b);
-  db.exec("COMMIT");
-  db.close();
-  const out = { ok: true, added, updated, removed, embedding };
-  // 增量模式额外回报范围与跳过原因：调用方要知道「我点名的文件有几个真的重建了」
-  if (incremental) {
-    out.incremental = true;
-    out.requested = named.length;
-    out.skipped = skipped;
-  }
-  return out;
-}
+// 索引维护（写路径）已拆到 lib/vector-index.mjs：ensureFresh 及其依赖的
+// collectNamedFiles / 语义向量入库都在那里。本文件只保留检索（只读）编排。
 
 // 检索：默认 TF-IDF + 余弦，可用 algorithm 切换到 BM25 或 RRF 混合。返回按得分排序的命中。
 //
@@ -163,37 +84,14 @@ export async function ensureFresh(targetPath, { force = false, files: named = nu
 // 只读打开（openDbReadOnly）：检索不得写库，无写权限环境也能正常降级查询。
 // 打开失败返回结构化 error（index_unavailable / index_permission_denied /
 // index_schema_mismatch），由上层给出「建索引 / 修权限 / 重建索引」的具体指引。
-// 相关度下限：按 topN 截断是**错误**的做法，项目越大越糟。
-//
-// 问题：chunk 总数随项目使用时间线性增长，但 topN 固定。
-// 项目用一年后 chunk 从 105 涨到 2000，topN=5 仍然取前 5 名，
-// 其中会混进大量「词袋碰巧共享一个二元组」的低分命中（实测能低到 0.05），
-// 而真正的强命中只有 1~2 条。agent 拿到 5 条里 3 条是噪声，
-// 主观感受就是「项目用越久 AI 越笨」。
-//
-// 解法：低于阈值的不返回。这样**项目越大，返回反而越干净**（信噪比反向改善）。
-//
-// 阈值取「相对最强命中」的比例而非绝对值：不同查询的绝对分数差异极大
-// （精确标识符 0.6+，模糊中文 0.1），固定绝对值必然一边误杀一边漏放。
-// 0.15 = 保留至少相当于最强命中 15% 的条目。依据：实测无关命中落在最强值的
-// 3%~8%，相关命中在 20% 以上，中间有空隙。
-//
-// 精确命中（exact>0）永不剔除：那是标识符/路径字面命中，是确定性证据，
-// 分数低只说明该 chunk 短，不代表不相关。
-const RELATIVE_SCORE_FLOOR = 0.15;
+// 语义增强与相关度下限的具体实现见 lib/vector-semantic.mjs：
+//   applyScoreFloor —— 相对相关度下限（项目越大返回越干净）
+//   mixSemantic     —— 语义余弦融合（解决同义词搜不到）
+//   fingerprint     —— 索引期的语义指纹提取
+// 顺序铁律：先 applyScoreFloor 过滤，再 mixSemantic 重排——反过来会让
+// 语义分把不相关条目放进来（见该文件头注释的实测回归）。
 
-function applyScoreFloor(scored, topN) {
-  if (!scored || scored.length === 0) return { kept: [], dropped: 0 };
-  // 只在前 topN 范围内判断：下限的作用是清理「本来要返回的那几条」，不是重排全库
-  const window = scored.slice(0, topN);
-  const best = window[0]?.score || 0;
-  if (best <= 0) return { kept: window, dropped: 0 };
-  const floor = best * RELATIVE_SCORE_FLOOR;
-  const kept = window.filter((h) => h.exact > 0 || h.score >= floor);
-  return { kept, dropped: window.length - kept.length };
-}
-
-export async function search(targetPath, query, { topN = 5, kind = null, algorithm = "tfidf" } = {}) {
+export async function search(targetPath, query, { topN = 5, kind = null, algorithm = "tfidf", semantic = true } = {}) {
   const embedding = await embeddingStatus();
   const opened = openDbReadOnly(indexPath(targetPath));
   if (!opened.ok) return opened;
@@ -201,9 +99,18 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
 
   let rows;
   try {
-    rows = kind
-      ? db.prepare("SELECT path, kind, tokens FROM chunks WHERE kind = ?").all(kind)
-      : db.prepare("SELECT path, kind, tokens FROM chunks").all();
+    // 必须选出 vec：语义融合要用它算余弦。漏掉这一列时 mixSemantic 找不到任何向量，
+    // 会静默返回 null → semantic:false，看起来像「语义没启用」，极难排查。
+    // 老库可能没有 vec 列（迁移失败），此时回退到原查询。
+    try {
+      rows = kind
+        ? db.prepare("SELECT path, kind, tokens, vec FROM chunks WHERE kind = ?").all(kind)
+        : db.prepare("SELECT path, kind, tokens, vec FROM chunks").all();
+    } catch (inner) {
+      rows = kind
+        ? db.prepare("SELECT path, kind, tokens FROM chunks WHERE kind = ?").all(kind)
+        : db.prepare("SELECT path, kind, tokens FROM chunks").all();
+    }
   } catch (e) {
     return { ok: false, error: { code: "index_schema_mismatch", message: "索引结构不匹配，请运行 kb_index 重建" } };
   } finally {
@@ -211,8 +118,26 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
     db.close();
   }
 
-  const scored = rankRows(rows, query, algorithm, memWeight);
+  let scored = rankRows(rows, query, algorithm, memWeight);
   if (!scored) return { ok: true, total: 0, hits: [] };
+
+  // ⚠ 顺序很重要：先按词袋做下限过滤，再在**存活条目**里用语义分重排。
+  //
+  // 为什么不能反过来：bge 模型对长文档的余弦天然偏高（不相关文档也能到 0.4+），
+  // 如果先用语义融合再过滤，「量子计算模块怎么实现的」这种完全不相关的查询
+  // 会因为某文档语义分偏高而通过阈值——实测回归 test/prepare-relevance（应 0 条变 1 条）。
+  //
+  // 正确设计：词袋负责「相关性判定」（哪些条目能进结果），语义负责「召回内排序」
+  // （把同义词命中的往前推）。语义不拥有否决权，也不拥有独立召回首权。
+  const preFiltered = applyScoreFloor(scored, topN).kept;
+  let semanticUsed = false;
+  if (semantic && embedding && embedding.enabled) {
+    const mixed = await mixSemantic(preFiltered, rows, query, kind);
+    if (mixed) { scored = mixed.scored; semanticUsed = true; }
+    else scored = preFiltered;
+  } else {
+    scored = preFiltered;
+  }
   // exact 必须透出：调用方（以及排查问题的人）要能看出「这条是标识符精确命中」
   // 还是「词袋碰巧相似」。不暴露的话，精确通道是否生效无法从返回结果判断。
   const filtered = applyScoreFloor(scored, topN);
@@ -222,6 +147,8 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
     return o;
   });
   const out = { ok: true, total: scored.length, hits, embedding };
+  // semantic 必须透出：否则无法从返回判断「这次到底用没用上语义通道」
+  if (semanticUsed) out.semantic = true;
   // 被下限剔除的条数必须透出：否则调用方看到「只回 2 条」会以为库里只有 2 条。
   if (filtered.dropped > 0) out.droppedLowScore = filtered.dropped;
   return out;
