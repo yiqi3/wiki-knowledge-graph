@@ -163,6 +163,36 @@ export async function ensureFresh(targetPath, { force = false, files: named = nu
 // 只读打开（openDbReadOnly）：检索不得写库，无写权限环境也能正常降级查询。
 // 打开失败返回结构化 error（index_unavailable / index_permission_denied /
 // index_schema_mismatch），由上层给出「建索引 / 修权限 / 重建索引」的具体指引。
+// 相关度下限：按 topN 截断是**错误**的做法，项目越大越糟。
+//
+// 问题：chunk 总数随项目使用时间线性增长，但 topN 固定。
+// 项目用一年后 chunk 从 105 涨到 2000，topN=5 仍然取前 5 名，
+// 其中会混进大量「词袋碰巧共享一个二元组」的低分命中（实测能低到 0.05），
+// 而真正的强命中只有 1~2 条。agent 拿到 5 条里 3 条是噪声，
+// 主观感受就是「项目用越久 AI 越笨」。
+//
+// 解法：低于阈值的不返回。这样**项目越大，返回反而越干净**（信噪比反向改善）。
+//
+// 阈值取「相对最强命中」的比例而非绝对值：不同查询的绝对分数差异极大
+// （精确标识符 0.6+，模糊中文 0.1），固定绝对值必然一边误杀一边漏放。
+// 0.15 = 保留至少相当于最强命中 15% 的条目。依据：实测无关命中落在最强值的
+// 3%~8%，相关命中在 20% 以上，中间有空隙。
+//
+// 精确命中（exact>0）永不剔除：那是标识符/路径字面命中，是确定性证据，
+// 分数低只说明该 chunk 短，不代表不相关。
+const RELATIVE_SCORE_FLOOR = 0.15;
+
+function applyScoreFloor(scored, topN) {
+  if (!scored || scored.length === 0) return { kept: [], dropped: 0 };
+  // 只在前 topN 范围内判断：下限的作用是清理「本来要返回的那几条」，不是重排全库
+  const window = scored.slice(0, topN);
+  const best = window[0]?.score || 0;
+  if (best <= 0) return { kept: window, dropped: 0 };
+  const floor = best * RELATIVE_SCORE_FLOOR;
+  const kept = window.filter((h) => h.exact > 0 || h.score >= floor);
+  return { kept, dropped: window.length - kept.length };
+}
+
 export async function search(targetPath, query, { topN = 5, kind = null, algorithm = "tfidf" } = {}) {
   const embedding = await embeddingStatus();
   const opened = openDbReadOnly(indexPath(targetPath));
@@ -185,10 +215,14 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   if (!scored) return { ok: true, total: 0, hits: [] };
   // exact 必须透出：调用方（以及排查问题的人）要能看出「这条是标识符精确命中」
   // 还是「词袋碰巧相似」。不暴露的话，精确通道是否生效无法从返回结果判断。
-  const hits = scored.slice(0, topN).map((h) => {
+  const filtered = applyScoreFloor(scored, topN);
+  const hits = filtered.kept.slice(0, topN).map((h) => {
     const o = { path: h.path, kind: h.kind, score: +h.score.toFixed(4) };
     if (h.exact > 0) o.exact = h.exact;
     return o;
   });
-  return { ok: true, total: scored.length, hits, embedding };
+  const out = { ok: true, total: scored.length, hits, embedding };
+  // 被下限剔除的条数必须透出：否则调用方看到「只回 2 条」会以为库里只有 2 条。
+  if (filtered.dropped > 0) out.droppedLowScore = filtered.dropped;
+  return out;
 }
