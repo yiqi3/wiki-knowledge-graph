@@ -1,61 +1,17 @@
-// test/changes-analyze.test.mjs —— 增量索引 + 知识影响分析（任务书 1.3-A / 1.3-B）
+// test/changes-analyze.test.mjs —— 知识影响分析（任务书 1.3-B）
 //
-// 覆盖四件事：
+// 覆盖三件事：
 //   1. analyze 默认关闭（性能与旧版一致），打开后给出 referencing/possibly_stale/orphaned/uncovered
 //   2. 每条过期结论必须带 evidence（任务书红线：不能仅凭文件名相似就认定过期）
-//   3. 移动检测（hash 配对）：改名配对成功；删除+新增不同内容不配对
-//   4. kb_index 的 files（增量）与 verify（一致性校验）
+//   3. total === 0 时短路，不做分析
 //
+// 移动检测与增量索引各在 test/changes-moves.test.mjs、test/index-incremental.test.mjs。
 // 全部用真实文件系统 + 临时目录，不 mock——这些能力的正确性依赖真实 mtime/hash。
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
-
-// 调 kb_check_changes：走 project.mjs（既有测试与调用方的入口），
-// 顺带验证拆文件后 handle 仍然从原入口可达（向后兼容）
-async function check(targetPath, extra = {}) {
-  const project = await import("../lib/tools/project.mjs");
-  const res = await project.handle("kb_check_changes", { targetPath, ...extra });
-  return { res, out: JSON.parse(res.text) };
-}
-
-function makeProject() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "cc-analyze-"));
-  fs.mkdirSync(path.join(base, "src"), { recursive: true });
-  fs.mkdirSync(path.join(base, "wiki", "memory"), { recursive: true });
-  fs.writeFileSync(path.join(base, "src", "a.js"), "export const a = 1;\n");
-  fs.writeFileSync(path.join(base, "src", "b.js"), "export const b = 2;\n");
-  fs.writeFileSync(path.join(base, "wiki", "memory", "PROJECT.md"), "## 约定\n- x\n");
-  return base;
-}
-
-// 写一张引用指定源码的卡片（knowledge/zh/<模块>/<名字>.md）
-function writeCard(base, moduleName, name, sourceFiles, category = "模块概述") {
-  const dir = path.join(base, "wiki", "knowledge", "zh", moduleName);
-  fs.mkdirSync(dir, { recursive: true });
-  const fm = [
-    "---",
-    "kind: card",
-    "name: " + name,
-    "category: " + category,
-    "scope:",
-    "  - src/**",
-    "source_files:",
-    ...sourceFiles.map((s) => "  - " + s),
-    "---",
-    "",
-    "# " + name,
-    "",
-    "正文内容，用来估算 token 与判定空壳。",
-    "",
-  ].join("\n");
-  fs.writeFileSync(path.join(dir, name + ".md"), fm);
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+import { check, makeProject, writeCard, sleep } from "./_fixtures.mjs";
 
 test("analyze 默认关闭：不产生分析字段，旧字段一个不少（向后兼容）", async () => {
   const base = makeProject();
@@ -153,67 +109,20 @@ test("orphaned：删掉部分依据 → 部分悬空（shell=false 且列出 sti
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
-test("移动检测：改名一个文件 → moved 里出现配对（from/to/productsNeedUpdate）", async () => {
+test("uncovered 的判据与 kb_prepare 的 mappingMissing 同源（查不到才算未覆盖）", async () => {
   const base = makeProject();
   try {
+    // 卡片只引用 a.js；b.js 虽同目录但确实没被引用 → 只有 b.js 算未覆盖
     writeCard(base, "核心", "A模块", ["src/a.js"]);
     await check(base);
-    // 纯改名：内容一字不改，hash 相同
-    fs.renameSync(path.join(base, "src", "a.js"), path.join(base, "src", "renamed.js"));
-    const { out } = await check(base);
-    assert.ok(Array.isArray(out.moved), "moved 字段必须存在");
-    assert.equal(out.moved.length, 1, "改名必须被识别为移动，而不是 1 删 1 增");
-    assert.equal(out.moved[0].from, "src/a.js");
-    assert.equal(out.moved[0].to, "src/renamed.js");
-    // 引用老路径的产物要一起告知（它们需要改 source_files）
-    assert.deepEqual(out.moved[0].productsNeedUpdate, ["knowledge/zh/核心/A模块.md"]);
-    // 向后兼容：removed/added 仍如实列出（不因配对而剔除）。
-    // 只读这两个字段的既有调用方必须继续看到「老路径消失 / 新路径出现」这个事实，
-    // 否则会漏掉本该做的知识清理——moved 是并行补充，不是替换。
-    assert.deepEqual(out.removed, ["src/a.js"], "removed 仍如实列出老路径（向后兼容）");
-    assert.deepEqual(out.added, ["src/renamed.js"], "added 仍如实列出新路径（向后兼容）");
-  } finally { fs.rmSync(base, { recursive: true, force: true }); }
-});
-
-test("移动检测：删除 + 新增不同内容 → 不出现在 moved（宁可误报也不臆造配对）", async () => {
-  const base = makeProject();
-  try {
-    await check(base);
-    fs.rmSync(path.join(base, "src", "a.js"));
-    fs.writeFileSync(path.join(base, "src", "totally-different.js"), "export const zzz = 999;\n");
-    const { out } = await check(base);
-    assert.deepEqual(out.moved, [], "内容不同的删除+新增不得配对成移动");
-    assert.deepEqual(out.removed, ["src/a.js"]);
-    assert.deepEqual(out.added, ["src/totally-different.js"]);
-  } finally { fs.rmSync(base, { recursive: true, force: true }); }
-});
-
-test("移动检测：先新增、再改名，也能配对（新增时就把 hash 记进快照）", async () => {
-  const base = makeProject();
-  try {
-    await check(base);
-    // 第一次：纯新增（此时没有任何 removed）→ 快照里必须已带 hash
-    fs.writeFileSync(path.join(base, "src", "later.js"), "export const later = 7;\n");
-    await check(base);
-    // 第二次：把刚新增的文件改名
-    fs.renameSync(path.join(base, "src", "later.js"), path.join(base, "src", "later2.js"));
-    const { out } = await check(base);
-    assert.equal(out.moved.length, 1,
-      "新增时就该记下 hash，否则「新加的文件」被改名时永远配不上对");
-    assert.equal(out.moved[0].from, "src/later.js");
-    assert.equal(out.moved[0].to, "src/later2.js");
-  } finally { fs.rmSync(base, { recursive: true, force: true }); }
-});
-
-test("移动检测：detectMoves=false 时不配对，退回 added/removed", async () => {
-  const base = makeProject();
-  try {
-    await check(base);
-    fs.renameSync(path.join(base, "src", "a.js"), path.join(base, "src", "moved.js"));
-    const { out } = await check(base, { detectMoves: false });
-    assert.equal(out.moved, undefined, "detectMoves=false 时不做配对，也不产出 moved");
-    assert.deepEqual(out.removed, ["src/a.js"]);
-    assert.deepEqual(out.added, ["src/moved.js"]);
+    fs.writeFileSync(path.join(base, "src", "b.js"), "export const b = 444;\n");
+    const { out } = await check(base, { analyze: true });
+    const uncovered = out.analysis.uncovered.map((u) => u.source);
+    assert.ok(uncovered.includes("src/b.js"), "未被引用的源码必须进 uncovered");
+    assert.ok(!uncovered.includes("src/a.js"), "已被引用的源码不得进 uncovered");
+    // 未覆盖只是「没建映射」，必须带依据说明，不能让人读成「项目没这方面知识」
+    const item = out.analysis.uncovered.find((u) => u.source === "src/b.js");
+    assert.ok(item.evidence && item.evidence.kind === "no_product_references_source");
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
 
