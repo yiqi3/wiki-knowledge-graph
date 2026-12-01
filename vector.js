@@ -53,7 +53,8 @@ async function embeddingStatus() {
   try {
     const e = await getEmbedder();
     if (!e) return { enabled: false, reason: "未检测到可用 embedding，保持哈希向量检索" };
-    console.log(`[embedding] 检索增强已就绪：${e.name}（dim=${e.dim}），哈希向量检索保持为主流程`);
+    // 走 stderr：检索可能发生在 stdio MCP 会话里，stdout 是 JSON-RPC 通道，不能写日志
+    console.error(`[embedding] 检索增强已就绪：${e.name}（dim=${e.dim}），哈希向量检索保持为主流程`);
     return { enabled: true, provider: e.provider, name: e.name, dim: e.dim };
   } catch (err) {
     // 探测容错：任何异常都不得影响索引/检索主流程

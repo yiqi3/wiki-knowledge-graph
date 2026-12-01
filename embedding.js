@@ -20,6 +20,12 @@
 // 对应注释。本模块不依赖任何第三方包——所有可选依赖均用动态 import 探测，
 // 缺失时静默降级，不影响 server.mjs / vector.js 现有主流程。
 
+// 日志一律走 stderr（console.error），不走 stdout。
+// 原因：stdio MCP 模式下 stdout 是 JSON-RPC 协议通道，写任何非 JSON 内容都会破坏协议
+// （本模块在每次 ensureFresh/search 都会被调到，探测日志必然产生）。HTTP 模式下 stderr
+// 同样被 journald/终端收集，可观测性不降级——所以统一走 stderr 比「按模式分支」更简单，
+// 也不需要每个调用点都知道自己在哪种模式下。
+//
 // 模块级缓存：进程内只探测一次，避免每次检索重复探测（force=true 可强制重探）
 let cachedEmbedder = undefined; // undefined=未探测；null=已探测但无可用方案；对象=可用
 let probePromise = null;       // 并发探测去重：多次调用共享同一个探测 Promise
@@ -42,7 +48,7 @@ async function detectOnnxRuntime() {
   // 未配置模型路径则直接跳过：没有模型文件就无法构造 session，探测无意义
   const modelPath = process.env.WIKI_EMBED_MODEL;
   if (!modelPath) {
-    console.log("[embedding] 跳过 onnxruntime-node：未设置 WIKI_EMBED_MODEL 模型路径");
+    console.error("[embedding] 跳过 onnxruntime-node：未设置 WIKI_EMBED_MODEL 模型路径");
     return null;
   }
   let ort;
@@ -50,7 +56,7 @@ async function detectOnnxRuntime() {
     // 动态 import：包未安装时抛 MODULE_NOT_FOUND，try/catch 容错降级
     ort = await import("onnxruntime-node");
   } catch (e) {
-    console.log(`[embedding] onnxruntime-node 不可用（未安装）：${e.code || e.message}`);
+    console.error(`[embedding] onnxruntime-node 不可用（未安装）：${e.code || e.message}`);
     return null;
   }
   try {
@@ -65,7 +71,7 @@ async function detectOnnxRuntime() {
         dim = shape[shape.length - 1]; // [batch, hidden] 最后一维即向量维度
       }
     } catch (_) { /* 元数据缺失时保留兜底维度 */ }
-    console.log(`[embedding] 已接入 onnxruntime-node 本地模型：${modelPath}（dim=${dim}）`);
+    console.error(`[embedding] 已接入 onnxruntime-node 本地模型：${modelPath}（dim=${dim}）`);
     return {
       name: `onnx:${modelPath}`,
       provider: "local",
@@ -82,7 +88,7 @@ async function detectOnnxRuntime() {
       },
     };
   } catch (e) {
-    console.log(`[embedding] onnxruntime-node 模型加载失败：${e.message}`);
+    console.error(`[embedding] onnxruntime-node 模型加载失败：${e.message}`);
     return null;
   }
 }
@@ -94,14 +100,14 @@ async function detectTransformersJs() {
     // 动态 import：包未安装时静默降级
     tf = await import("@huggingface/transformers");
   } catch (e) {
-    console.log(`[embedding] @huggingface/transformers 不可用（未安装）：${e.code || e.message}`);
+    console.error(`[embedding] @huggingface/transformers 不可用（未安装）：${e.code || e.message}`);
     return null;
   }
   const modelName = process.env.WIKI_EMBED_MODEL || "Xenova/bge-small-zh-v1.5";
   try {
     // feature-extraction pipeline：输出句子向量（mean pooling + L2 归一化）
     const extractor = await tf.pipeline("feature-extraction", modelName, { pooling: "mean", normalize: true });
-    console.log(`[embedding] 已接入 transformers.js：${modelName}`);
+    console.error(`[embedding] 已接入 transformers.js：${modelName}`);
     return {
       name: `transformers:${modelName}`,
       provider: "local",
@@ -115,7 +121,7 @@ async function detectTransformersJs() {
       },
     };
   } catch (e) {
-    console.log(`[embedding] transformers.js 模型加载失败：${e.message}`);
+    console.error(`[embedding] transformers.js 模型加载失败：${e.message}`);
     return null;
   }
 }
@@ -124,12 +130,12 @@ async function detectTransformersJs() {
 async function detectApi() {
   const key = process.env.OPENAI_API_KEY || process.env.WIKI_EMBED_API_KEY;
   if (!key) {
-    console.log("[embedding] 跳过 API：未设置 OPENAI_API_KEY / WIKI_EMBED_API_KEY");
+    console.error("[embedding] 跳过 API：未设置 OPENAI_API_KEY / WIKI_EMBED_API_KEY");
     return null;
   }
   const base = (process.env.WIKI_EMBED_API_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.WIKI_EMBED_API_MODEL || "text-embedding-3-small";
-  console.log(`[embedding] 已接入 OpenAI 兼容 API：${model} @ ${base}`);
+  console.error(`[embedding] 已接入 OpenAI 兼容 API：${model} @ ${base}`);
   return {
     name: `api:${model}`,
     provider: "api",
@@ -159,7 +165,7 @@ async function probe() {
   const api = await detectApi();
   if (api) return api;
   // 全部不可用 → 明确降级日志，返回 null（调用方保持哈希向量检索）
-  console.log("[embedding] 未检测到可用 embedding（本地模型/API 均不可用），保持哈希向量检索");
+  console.error("[embedding] 未检测到可用 embedding（本地模型/API 均不可用），保持哈希向量检索");
   return null;
 }
 

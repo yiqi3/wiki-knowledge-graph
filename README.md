@@ -113,8 +113,8 @@ wiki service install     # 注册开机自启（该项目），局域网 http://
 | `kb_memory_read` | **分层**读取长期记忆：无 `query` → 目录（主题/日期/体量/摘要）；`query` → 命中条目；`query`+`topic` → 该节正文。`domain` 只读某域分片 |
 | `kb_rollback` | 版本回滚：列出写入自动生成的 `.bak` 备份，或恢复指定文件的上一版 |
 | `kb_read_knowledge` | 读取知识库某一页/某张卡的完整内容 |
-| `kb_search` | 混合检索知识库与源码（scope 可限定 wiki/knowledge/memory/source） |
-| `kb_index` | 构建/重建向量索引与知识图谱（写入时自动增量刷新） |
+| `kb_search` | 混合检索知识库与源码（scope 可限定 wiki/knowledge/memory/source；**`knowledge` 是 `wiki` 的别名，两者等价**；检索只读索引，**不会**自动刷新） |
+| `kb_index` | 构建/重建向量索引与知识图谱（**写入类工具**自动增量刷新；检索不会刷新，新文件必须先经本工具或写入工具进索引） |
 | `kb_graph_query` | 查询知识图谱（统计 / 节点邻居展开，邻居带行号） |
 
 ## 使用流程
