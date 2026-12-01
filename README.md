@@ -35,7 +35,9 @@ Repo Wiki 在中间提供一层可检索的索引，并**主动提示知识漂�
 
 ### 环境要求
 
-- Node.js >= 22（使用内建 `node:sqlite`）
+- **Node.js >= 22.5**（使用内建 `node:sqlite`）
+  - 22.5–23.3 需加 `--experimental-sqlite` 标志，23.4+ 起稳定无需标志
+  - 推荐直接用 Node 24 LTS 或更新版本（本项目在 v24 / v26 上验证）
 - Git >= 2.30
 
 ### 安装
@@ -85,8 +87,9 @@ WIKI_MCP_PORT=9112 node server.mjs
 | `WIKI_WEB_PORT` / `WIKI_WEB_TARGET` | 9113 / 启动目录 | Web UI 端口与展示的仓库根 |
 | `WIKI_MEMORY_DIR` | `~/wiki-memory` | 用户级记忆（GLOBAL.md）目录 |
 | `WIKI_CTX_LIMIT` | `120000` | 上游上下文窗口，决定全量注入阈值（×30%） |
-| `WIKI_EMBED_HOST` / `_CACHE` | `hf-mirror.com` / `.cache/hf` | 模型下载镜像与缓存目录（注意：transformers.js 不认 `HF_ENDPOINT`） |
+| `WIKI_EMBED_HOST` / `_CACHE` / `_DIM` | `hf-mirror.com` / `.cache/hf` / `512` | 模型下载镜像、缓存目录、维度兜底（注意：transformers.js 不认 `HF_ENDPOINT`） |
 | `WIKI_EMBED_MODEL` / `_API_KEY` / `_API_URL` / `_API_MODEL` | — | 可选通道：onnxruntime 本地模型 / OpenAI 兼容 API |
+| `WIKI_WEB_ONLY` | — | 设为 `1` 时本进程只挂 Web UI（`wiki web` 检测到 MCP 端口被占时自动设置） |
 
 语义通道全部不可用时**自动降级为纯词袋**，主流程不报错。
 
@@ -107,6 +110,7 @@ WIKI_MCP_PORT=9112 node server.mjs
 代码变更的可靠信号源是 git，而 git hook 能调 CLI，不能发起 MCP 会话。
 
 git hook 三条约束：不阻塞 git（失败只警告，退出码恒 0）、可卸载（带标记段落）、幂等（重复安装不叠加）。
+
 ## MCP 工具清单
 
 19 个工具，按四个业务域拆分。
@@ -182,14 +186,17 @@ flowchart LR
 ## 质量验证
 
 ```bash
-npm test        # 269 项
+npm test        # 272 项
 ```
 
 检索质量有量化基准（`test/retrieval-eval.test.mjs` + `test/fixtures/eval-queries.json`）：
 12 条真实查询，两个指标——**hitRate**（召回）与 **MRR**（排序质量）。
 
-当前基线：**hitRate 90.0%、MRR 0.708**。断言采用「不得低于基线」而非「必须全中」，
+当前基线：**hitRate 90.0%、MRR 0.717**。断言采用「不得低于基线」而非「必须全中」，
 避免后人为通过测试而放宽基准。
+
+> 评测文件自身（`test/fixtures/`）必须排除在索引之外。它含全部查询原文，
+> 一旦入库就会「查什么它都排第一」，让指标假性升高或降低——指标失真比没有指标更危险。
 
 ## 已知局限
 
