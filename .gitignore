@@ -7,3 +7,5 @@ wiki/index/
 *.bak
 wiki/.meta/
 .tmp-*/
+# SQLite 内存库落盘残留（形如 ":memory:.ses"），运行时自动重建，不入库
+:memory:*
