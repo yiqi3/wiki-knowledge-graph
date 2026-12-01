@@ -1,0 +1,100 @@
+schema_version: 1
+locale: zh-CN
+branch: ''
+nodes_managed: true
+exported_at: '2026-12-01 13:33:06Z'
+modules:
+    '':
+        dir_name: ''
+        title: Repo Wiki 知识中心
+        scope:
+            - '**/*'
+        children:
+            - tools
+            - prepare
+            - retrieval
+            - graph
+            - memory
+            - web
+            - cli
+        depends_on: []
+        related_to: []
+    tools:
+        dir_name: lib/tools
+        title: MCP 工具层
+        scope:
+            - lib/tools/**
+            - server.mjs
+        children: []
+        depends_on:
+            - prepare
+            - retrieval
+            - memory
+        related_to:
+            - web
+    prepare:
+        dir_name: lib/prepare
+        title: 上下文供给编排
+        scope:
+            - lib/prepare/**
+        children: []
+        depends_on:
+            - retrieval
+            - memory
+        related_to:
+            - tools
+    retrieval:
+        dir_name: lib
+        title: 混合检索与索引
+        scope:
+            - lib/vector*.mjs
+            - vector.js
+            - embedding.js
+            - pipeline.js
+        children: []
+        depends_on: []
+        related_to:
+            - graph
+            - prepare
+    graph:
+        dir_name: lib/graph
+        title: 知识图谱抽取
+        scope:
+            - lib/graph/**
+            - graph.js
+        children: []
+        depends_on: []
+        related_to:
+            - retrieval
+    memory:
+        dir_name: lib
+        title: 长期记忆
+        scope:
+            - lib/memory*.mjs
+            - memory-edit.js
+        children: []
+        depends_on: []
+        related_to:
+            - tools
+    web:
+        dir_name: lib/web
+        title: Web UI 与可视化
+        scope:
+            - lib/web/**
+            - wiki-web.js
+        children: []
+        depends_on:
+            - retrieval
+            - graph
+        related_to:
+            - tools
+    cli:
+        dir_name: bin
+        title: 命令行与自动化
+        scope:
+            - bin/**
+            - start.sh
+        children: []
+        depends_on:
+            - retrieval
+        related_to: []

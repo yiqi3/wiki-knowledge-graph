@@ -81,8 +81,10 @@ test("检索质量基线：hard 查询必须命中（hitRate / MRR 报告）", a
   // 这里断言「不得低于基线」而不是「必须 100%」：
   // 后者会逼着后人为了通过而放宽基准（把 expect 改宽），基准就成了摆设。
   // 真实做法是：先钉住基线防退化，再靠 rerank 等改进去提升它。
-  const BASELINE_HIT_RATE = 0.8;
-  const BASELINE_MRR = 0.6;
+  // 基线随「知识库建成」提升：建库前 80% / 0.625，建库并给知识产物加权后 90% / 0.708。
+  // 基线只允许上调，不允许为了通过而下调——下调等于承认退化。
+  const BASELINE_HIT_RATE = 0.9;
+  const BASELINE_MRR = 0.7;
   assert.ok(res.hitRate >= BASELINE_HIT_RATE,
     `hitRate 不得低于基线 ${BASELINE_HIT_RATE}，实际 ${res.hitRate.toFixed(2)}`
       + `；未命中：${missed.map((m) => m.query).join(" / ")}`);

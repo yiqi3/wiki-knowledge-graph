@@ -1,0 +1,10 @@
+schema_version: 1
+module_path: graph
+title: 知识图谱抽取
+scope:
+    - lib/graph/**
+    - graph.js
+source_files: []
+depends_on: []
+related_to:
+    - retrieval

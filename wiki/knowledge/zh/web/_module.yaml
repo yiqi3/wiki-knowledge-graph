@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: web
+title: Web UI 与可视化
+scope:
+    - lib/web/**
+    - wiki-web.js
+source_files: []
+depends_on:
+    - retrieval
+    - graph
+related_to:
+    - tools

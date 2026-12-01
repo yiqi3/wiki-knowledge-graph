@@ -1,74 +1,133 @@
 [
   {
     "query": "上下文为什么会膨胀",
-    "expect": ["lib/prepare/drift.mjs", "lib/prepare/drift-hint.mjs", "test/context-budget.test.mjs"],
-    "why": "问的是漂移提示与上下文预算治理，用「膨胀」而非代码里的 drift/budget",
+    "expect": [
+      "lib/prepare/drift.mjs",
+      "lib/prepare/drift-hint.mjs",
+      "test/context-budget.test.mjs",
+      "wiki/knowledge/zh/prepare/漂移检测与上下文分级.md"
+    ],
+    "why": "问的是漂移提示与上下文预算治理，用「膨胀」而非代码里的 drift/budget（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "怎么让检索结果更准",
-    "expect": ["lib/vector-rank.mjs", "lib/vector-semantic.mjs", "vector.js"],
-    "why": "同义说法：代码里叫 ranking/semantic，用户说「更准」",
+    "expect": [
+      "lib/vector-rank.mjs",
+      "lib/vector-semantic.mjs",
+      "vector.js",
+      "wiki/knowledge/zh/retrieval/混合检索设计.md"
+    ],
+    "why": "同义说法：代码里叫 ranking/semantic，用户说「更准」（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "记忆太多放不下怎么办",
-    "expect": ["lib/memory.mjs", "test/context-budget.test.mjs"],
-    "why": "指记忆目录容量治理（capIndex / MAX_INDEX_ENTRIES）",
+    "expect": [
+      "lib/memory.mjs",
+      "test/context-budget.test.mjs",
+      "wiki/knowledge/zh/memory/长期记忆设计.md",
+      "wiki/knowledge/zh/架构/质量验证方法.md"
+    ],
+    "why": "指记忆目录容量治理（capIndex / MAX_INDEX_ENTRIES）（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "代码改了知识库没更新",
-    "expect": ["lib/prepare/drift.mjs", "lib/tools/changes.mjs", "lib/snapshot.mjs"],
-    "why": "漂移检测的核心场景，用户不会说 drift",
+    "expect": [
+      "lib/prepare/drift.mjs",
+      "lib/tools/changes.mjs",
+      "lib/snapshot.mjs",
+      "wiki/knowledge/zh/prepare/漂移检测与上下文分级.md",
+      "wiki/knowledge/zh/架构/整体架构.md"
+    ],
+    "why": "漂移检测的核心场景，用户不会说 drift（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "索引文件存在哪里",
-    "expect": ["lib/vector-db.mjs", "vector.js", "lib/paths.mjs"],
-    "why": "指索引库路径 wiki/index/vector/v5/index.db",
+    "expect": [
+      "lib/vector-db.mjs",
+      "vector.js",
+      "lib/paths.mjs",
+      "wiki/knowledge/zh/retrieval/索引与忽略规则.md"
+    ],
+    "why": "指索引库路径 wiki/index/vector/v5/index.db（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "怎么防止路径穿越攻击",
-    "expect": ["lib/safe-path.mjs", "lib/write.mjs"],
-    "why": "同义词：代码里叫 safe-path / 三重校验，用户说「路径穿越」",
+    "expect": [
+      "lib/safe-path.mjs",
+      "lib/write.mjs",
+      "wiki/knowledge/zh/tools/写入校验与安全.md"
+    ],
+    "why": "同义词：代码里叫 safe-path / 三重校验，用户说「路径穿越」（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "MCP 工具是怎么注册的",
-    "expect": ["server.mjs", "lib/tools/schema.mjs"],
-    "why": "指工具清单与分派机制",
+    "expect": [
+      "server.mjs",
+      "lib/tools/schema.mjs",
+      "wiki/knowledge/zh/架构/整体架构.md",
+      "wiki/knowledge/zh/tools/工具清单与分派.md"
+    ],
+    "why": "指工具清单与分派机制（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "为什么搜索不到同义词",
-    "expect": ["lib/vector-semantic.mjs", "embedding.js", "vector.js"],
-    "why": "语义检索的动机说明，用户不会说 embedding",
+    "expect": [
+      "lib/vector-semantic.mjs",
+      "embedding.js",
+      "vector.js",
+      "wiki/knowledge/zh/retrieval/语义检索实现.md",
+      "wiki/knowledge/zh/retrieval/混合检索设计.md"
+    ],
+    "why": "语义检索的动机说明，用户不会说 embedding（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "删除不用的知识卡片",
-    "expect": ["lib/tools/admin.mjs", "lib/products.mjs"],
-    "why": "指 kb_cleanup 与空壳判定",
+    "expect": [
+      "lib/tools/admin.mjs",
+      "lib/products.mjs",
+      "wiki/knowledge/zh/tools/写入校验与安全.md"
+    ],
+    "why": "指 kb_cleanup 与空壳判定（建库后知识卡片也是正确答案）",
     "hard": false
   },
   {
     "query": "提交代码后自动更新",
-    "expect": ["bin/git-hook.mjs", "bin/cli-commands.mjs"],
-    "why": "指 git hook 自动同步",
+    "expect": [
+      "bin/git-hook.mjs",
+      "bin/cli-commands.mjs",
+      "wiki/knowledge/zh/cli/命令行与自动化.md"
+    ],
+    "why": "指 git hook 自动同步（建库后知识卡片也是正确答案）",
     "hard": true
   },
   {
     "query": "测试怎么跑",
-    "expect": ["package.json", "test/drift.test.mjs", "test/context-budget.test.mjs"],
-    "why": "泛指测试体系，命中任一测试文件即可",
+    "expect": [
+      "package.json",
+      "test/drift.test.mjs",
+      "test/context-budget.test.mjs",
+      "wiki/knowledge/zh/架构/质量验证方法.md"
+    ],
+    "why": "泛指测试体系，命中任一测试文件即可（建库后知识卡片也是正确答案）",
     "hard": false
   },
   {
     "query": "如何避免知识过期",
-    "expect": ["lib/memory-expiry.mjs", "lib/prepare/drift.mjs"],
-    "why": "指记忆过期判定与漂移检测",
+    "expect": [
+      "lib/memory-expiry.mjs",
+      "lib/prepare/drift.mjs",
+      "wiki/knowledge/zh/prepare/漂移检测与上下文分级.md",
+      "wiki/knowledge/zh/架构/质量验证方法.md"
+    ],
+    "why": "指记忆过期判定与漂移检测（建库后知识卡片也是正确答案）",
     "hard": true
   }
 ]

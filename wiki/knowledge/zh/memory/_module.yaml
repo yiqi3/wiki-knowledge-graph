@@ -1,0 +1,10 @@
+schema_version: 1
+module_path: memory
+title: 长期记忆
+scope:
+    - lib/memory*.mjs
+    - memory-edit.js
+source_files: []
+depends_on: []
+related_to:
+    - tools

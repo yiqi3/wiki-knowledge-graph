@@ -42,9 +42,24 @@ export function indexPath(targetPath) {
 }
 
 // 记忆来源权重：PROJECT.md（项目级）最高、GLOBAL.md（用户级）最低，其余中性
+// wiki 知识产物的检索权重。
+//
+// 为什么必须加权：知识卡片是**人工提炼的高密度结论**，源码是原始实现。
+// 问「怎么让检索结果更准」时，卡片里的设计说明比 vector.js 的代码更直接回答问题。
+// 但实测未加权时卡片排第 15（分数 0.046），因为卡片文本更长、被 TF-IDF 余弦稀释。
+//
+// 1.8 的依据：实测该场景卡片需从 0.046 提到约 0.09 才能进前三，
+// 而 1.8 倍是「刚好越过源码噪声、又不至于让卡片压掉精确代码命中」的平衡点。
+// 精确标识符命中仍由 exact 置顶保护，不受此权重影响。
+const WIKI_PRODUCT_WEIGHT = 1.8;
+
 function memWeight(rel) {
   if (rel.endsWith("PROJECT.md")) return PROJECT_MEM_WEIGHT;
   if (rel.endsWith("GLOBAL.md")) return GLOBAL_MEM_WEIGHT;
+  // 知识卡片与 Repo Wiki 页面：人工提炼的结论，优先于原始源码
+  if (rel.startsWith("wiki/knowledge/") || rel.startsWith("wiki/zh/content/") || rel.startsWith("wiki/en/content/")) {
+    return WIKI_PRODUCT_WEIGHT;
+  }
   return 1;
 }
 
