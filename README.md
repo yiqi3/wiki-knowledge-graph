@@ -1,32 +1,35 @@
 # Repo Wiki
 
 > 别名：**wiki** / **wiki 知识图谱**
-> 本地知识中心生成器：自动沉淀项目知识 —— Repo Wiki 文档、知识卡片、长期记忆、混合检索与知识图谱。
+> 本地 MCP 服务器：为代码仓库生成并维护「随代码生长」的知识库，供 AI 编码代理检索。
 > 灵感来源：Quest 知识引擎（独立实现，非商业化产品）。
 
 ## 项目简介
 
-Repo Wiki 是一个运行在本地的 MCP 服务器。它扫描你的代码仓库，自动生成并持续维护一份**随代码生长的知识库**：
+Repo Wiki 是一个运行在**本地**的 MCP 服务器。它扫描代码仓库，生成并持续维护一份知识库：
 
-- **Repo Wiki 页面** —— 按主题组织的结构化技术文档（架构、模块、数据库设计等）
+- **Repo Wiki 页面** —— 按主题组织的结构化技术文档（架构、模块、设计）
 - **知识卡片** —— 从代码提炼的高密度知识单元，带 `source_files` 溯源，与源码双向关联
 - **长期记忆** —— 项目级约定（PROJECT.md）与用户级偏好（GLOBAL.md）跨会话沉淀
 - **知识图谱** —— 模块/类/函数之间的 import、extends、implements、uses 关系图
-- **混合检索** —— 本地向量索引（无外部依赖），检索知识库与源码
+- **混合检索** —— 词袋（TF-IDF/BM25/RRF）+ 语义向量，本地推理，无外部服务依赖
 
-核心思路：**图谱是索引，源码是事实**。知识库随代码变更增量更新，定位修改点、只更新受影响的内容。
+核心思路：**图谱是索引，源码是事实**。检索告诉你「去看哪里」，行号必须用 grep/read 回填确认。
 
 ## 核心能力
 
 | 能力 | 说明 |
 |------|------|
 | 变更检测 | 快照比对源码变更，返回 `changed/added/removed` 及**受影响的知识产物**（反向映射） |
-| 增量更新 | 检测到变更后只更新对应卡片/页面，不整库重建，知识库不发霉 |
-| 知识卡片 | 高密度知识单元 + `source_files` 溯源 + 模块树索引 |
-| 长期记忆 | 项目级最高权重、用户级兜底权重（检索时 PROJECT ×3 / GLOBAL ×0.2） |
-| 知识图谱 | 从源码抽取实体与依赖关系，支持邻居展开查询 |
-| 混合检索 | 本地 CJK 分词 + TF-IDF 余弦，无需外部服务 |
+| 知识漂移检测 | 内置到 `kb_search`/`kb_prepare`：四种状态（未初始化/无基线/过期/有缺口）各给可执行动作 |
+| 上下文分级 | 知识库够小就全量注入，否则走检索（阈值 = 上游窗口 × 30%，可配） |
+| 增量更新 | 只更新受影响卡片/页面，不整库重建 |
+| 长期记忆 | 分层读取；写入靠依据文件证据，不靠语义相似 |
+| 知识图谱 | 多语言实体抽取（js/go/java/php/python），支持邻居展开 |
 | 人工编辑保护 | `<!-- human-edited -->` 区块在重新生成时保留 |
+
+AI 的上下文有限，而项目知识分布在几百个文件里——全塞会超限，靠模型记忆会编造。
+Repo Wiki 在中间提供一层可检索的索引，并**主动提示知识漂移**（代码改了、知识库过期了）。
 
 ## 快速开始
 
@@ -40,15 +43,23 @@ Repo Wiki 是一个运行在本地的 MCP 服务器。它扫描你的代码仓�
 ```bash
 git clone git@gitee.com:yiqirq/wiki-knowledge-graph.git
 cd wiki-knowledge-graph
-npm install
-node server.mjs        # stdio 模式，供 MCP 客户端连接
+npm install          # 必须：node_modules 不入库
 ```
 
-远程 HTTP 模式（供以 remote URL 连接）：
+**语义模型已随仓库分发**（`.cache/hf`，约 91M），装完依赖后**断网也能用语义检索**，无需重新下载。
+
+### 跑起来
 
 ```bash
-WIKI_MCP_PORT=9112 node server.mjs    # 全地址监听 0.0.0.0:9112（本机/局域网均可访问：/mcp 为 MCP endpoint，/ 为可视化 Web UI）
+# 方式一：stdio 模式，供 MCP 客户端直接拉起
+node server.mjs
+
+# 方式二：HTTP 模式（MCP JSON-RPC over HTTP）
+WIKI_MCP_PORT=9112 node server.mjs
 ```
+
+> 注意：本服务是 **MCP 服务器**，9112 端口说的是 MCP JSON-RPC 协议，不是网页。
+> Web UI 是可选功能，默认关闭（`WIKI_DISABLE_WEB=1`）；需要时用 `wiki web` 单独启动。
 
 ### MCP 客户端配置
 
@@ -63,59 +74,63 @@ WIKI_MCP_PORT=9112 node server.mjs    # 全地址监听 0.0.0.0:9112（本机/�
 }
 ```
 
-### 可选环境变量
+远程 HTTP 连接用 `http://127.0.0.1:9112/mcp`。
+
+### 环境变量
 
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `WIKI_MCP_PORT` | — | 设置后启用 HTTP 模式并监听该端口 |
-| `WIKI_WEB_TARGET` | 启动目录 | HTTP 模式下 `GET /` 可视化页面展示的仓库根（图谱/统计/文件列表） |
-| `WIKI_MEMORY_DIR` | `~` 下 `wiki-memory` | 用户级记忆（GLOBAL.md）存放目录 |
-| `WIKI_EMBED_MODEL` / `WIKI_EMBED_API_KEY` / `WIKI_EMBED_API_URL` / `WIKI_EMBED_API_MODEL` | — | 语义 embedding 接入（onnxruntime-node 模型路径 / OpenAI 兼容 API），缺省降级为哈希向量检索 |
+| `WIKI_DISABLE_WEB` | — | 设为 `1` 关闭 Web UI（常驻服务默认关闭） |
+| `WIKI_WEB_PORT` / `WIKI_WEB_TARGET` | 9113 / 启动目录 | Web UI 端口与展示的仓库根 |
+| `WIKI_MEMORY_DIR` | `~/wiki-memory` | 用户级记忆（GLOBAL.md）目录 |
+| `WIKI_CTX_LIMIT` | `120000` | 上游上下文窗口，决定全量注入阈值（×30%） |
+| `WIKI_EMBED_HOST` / `_CACHE` | `hf-mirror.com` / `.cache/hf` | 模型下载镜像与缓存目录（注意：transformers.js 不认 `HF_ENDPOINT`） |
+| `WIKI_EMBED_MODEL` / `_API_KEY` / `_API_URL` / `_API_MODEL` | — | 可选通道：onnxruntime 本地模型 / OpenAI 兼容 API |
+
+语义通道全部不可用时**自动降级为纯词袋**，主流程不报错。
 
 ## 命令行（CLI）
 
-注册全局命令（在项目根执行一次）：
-
-```bash
-npm link
-```
+`npm link` 后可全局调用 `wiki`：
 
 | 命令 | 说明 |
 |------|------|
-| `wiki web [--port <端口>] [--target <仓库根>]` | 前台启动 Web UI（全地址监听 `0.0.0.0`，缺省端口 9112）；启动前检查目标目录是否存在 `wiki/`，没有则拒绝并提示先 `kb_init` 生成知识库 |
-| `wiki service install [--port <端口>] [--target <仓库根>]` | 注册 systemd 开机自启服务并立即启动（指向当前/指定项目，`Restart=always`，全地址监听）；`--target` 缺省为当前目录 |
-| `wiki service uninstall` | 停止并移除开机自启服务 |
-| `wiki service status` | 查看服务运行状态与日志位置 |
+| `wiki check [--json]` | 漂移检测。退出码：0=干净，1=有漂移，2=执行失败 |
+| `wiki index [--incremental]` | 索引刷新 |
+| `wiki sync` | 检测→有变更则刷新（git hook 调这个） |
+| `wiki hook install\|uninstall\|status` | 安装/卸载 git hook（post-commit、post-merge） |
+| `wiki web [--port N] [--web-port N] [--target 路径]` | 前台启动 Web UI |
+| `wiki service install\|uninstall\|status` | systemd 开机自启管理 |
 
-示例（在某个已生成知识库的项目目录里）：
+**为什么需要 CLI**：MCP 是「客户端问了才答」的被动通道，无法主动发现代码变更。
+代码变更的可靠信号源是 git，而 git hook 能调 CLI，不能发起 MCP 会话。
 
-```bash
-wiki web                 # 前台启动，浏览器打开 http://127.0.0.1:9112/
-wiki service install     # 注册开机自启（该项目），局域网 http://<本机IP>:9112/ 可访问
-```
-
+git hook 三条约束：不阻塞 git（失败只警告，退出码恒 0）、可卸载（带标记段落）、幂等（重复安装不叠加）。
 ## MCP 工具清单
+
+19 个工具，按四个业务域拆分。
 
 | 工具 | 说明 |
 |------|------|
 | `kb_stats` | 统计视图：知识库规模/索引状态/源码覆盖率 |
-| `kb_init` | 一键初始化：检测知识库状态，不存在则提示生成流程，已存在则返回统计 |
-| `kb_cleanup` | 知识清理：识别「引用源码已不存在」的空壳卡片/页面；dryRun 清单或归档到 `.meta/trash/` |
+| `kb_init` | 初始化：检测状态，未建则提示生成流程 |
 | `kb_scan_project` | 扫描源码结构树，供规划模块划分 |
-| `kb_check_changes` | 检测源码变更，返回 `changed/added/removed` + `affected`（变更源码 → 受影响卡片/页面） |
-| `kb_write_wiki` | 写入 Repo Wiki 页面（质量校验：字数/cite/mermaid/章节） |
-| `kb_write_card` | 写入知识卡片（front matter + 密度校验） |
-| `kb_write_module_yaml` | 写入模块元数据 `_module.yaml` |
-| `kb_write_index_yaml` | 写入模块树索引 `_index.yaml` |
-| `kb_memory_write` | 写入长期记忆，两条通道：**`edits` 精确修改**（只动命中的整行，未命中内容逐字节不动；`find` 必须唯一命中否则整批拒绝并返回候选行；原子写 + `.bak`）/ **topic+conclusion 简单写入**（按 `sources` 依据判过期：依据全消失 → 直接替换不留墓碑；依据仍在但已变/未声明哈希 → **拒写并返回 `NEEDS_REVIEW`** 交由调用方裁决；同结论重复写入幂等）。project 级同时写入 `wiki/memory/domains/<domain>.md` 分片 |
-| `kb_memory_conflicts` | 列出疑似同类/矛盾的记忆条目（same-topic / similar-conclusion），带日期与依据，供智能体裁决；只报告不改文件 |
-| `kb_memory_merge` | 把同主题（含 `drop` 点名的近义主题）多条记忆收成一条，并返回被覆盖的旧结论清单 |
-| `kb_memory_read` | **分层**读取长期记忆：无 `query` → 目录（主题/日期/体量/摘要）；`query` → 命中条目；`query`+`topic` → 该节正文。`domain` 只读某域分片 |
-| `kb_rollback` | 版本回滚：列出写入自动生成的 `.bak` 备份，或恢复指定文件的上一版 |
-| `kb_read_knowledge` | 读取知识库某一页/某张卡的完整内容 |
-| `kb_search` | 混合检索知识库与源码（scope 可限定 wiki/knowledge/memory/source；**`knowledge` 是 `wiki` 的别名，两者等价**；检索只读索引，**不会**自动刷新） |
-| `kb_index` | 构建/重建向量索引与知识图谱（**写入类工具**自动增量刷新；检索不会刷新，新文件必须先经本工具或写入工具进索引） |
-| `kb_graph_query` | 查询知识图谱（统计 / 节点邻居展开，邻居带行号） |
+| `kb_check_changes` | 检测变更，返回 `changed/added/removed` + `affected` |
+| `kb_prepare` | **上下文供给主入口**：按任务返回产物路径 + 选中理由 + 缺口报告 |
+| `kb_search` | 混合检索知识库与源码（只读索引，不自动刷新） |
+| `kb_read_knowledge` | 读取某页/某卡完整内容 |
+| `kb_index` | 构建/重建索引与图谱（写入类工具会自动增量刷新） |
+| `kb_graph_query` | 图谱查询：统计 / 节点邻居展开 |
+| `kb_write_wiki` | 写页面（质量校验：cite/mermaid/章节/字数） |
+| `kb_write_card` | 写知识卡片（front matter + 密度校验） |
+| `kb_write_module_yaml` / `kb_write_index_yaml` | 写模块元数据与模块树索引 |
+| `kb_memory_read` | 分层读记忆：无 query→目录；query→命中；query+topic→正文 |
+| `kb_memory_write` | 写记忆：`edits` 精确改行 / `topic+conclusion` 简单写（依据文件判过期） |
+| `kb_memory_conflicts` | 列出疑似冲突的记忆，供裁决（只报告不改） |
+| `kb_memory_merge` | 合并同主题多条记忆 |
+| `kb_cleanup` | 清理引用已失效的空壳产物（dryRun 或归档） |
+| `kb_rollback` | 回滚：列出/恢复 `.bak` 备份 |
 
 ## 使用流程
 
@@ -123,13 +138,11 @@ wiki service install     # 注册开机自启（该项目），局域网 http://
 
 ```mermaid
 flowchart TD
-    A[kb_scan_project 扫描] --> B[kb_check_changes 建基线]
-    B --> C{first?}
-    C -->|是| D[理解架构，规划模块树]
-    C -->|否| E[仅更新受影响产物]
-    D --> F[生成知识卡片 / Repo Wiki 页面]
-    F --> G[沉淀长期记忆]
-    G --> H[kb_index 建索引]
+    A[kb_scan_project 扫描] --> B[理解架构，规划模块树]
+    B --> C[kb_write_index_yaml + _module.yaml]
+    C --> D[kb_write_card / kb_write_wiki 生成产物]
+    D --> E[沉淀长期记忆]
+    E --> F[kb_index 建索引]
 ```
 
 ### 增量更新
@@ -137,7 +150,7 @@ flowchart TD
 ```mermaid
 flowchart LR
     A[代码变更] --> B[kb_check_changes]
-    B --> C[affected 反向映射定位受影响产物]
+    B --> C[affected 定位受影响产物]
     C --> D[仅更新对应卡片/页面]
     D --> E[保护人工编辑区块]
 ```
@@ -146,80 +159,84 @@ flowchart LR
 
 ```
 <repo>/
-├── server.mjs            # MCP 服务入口（工具注册与分派）
-├── lib/                  # 可导入模块：paths/ignore/snapshot/products/memory/memory-index/memory-expiry
-├── graph.js              # 知识图谱构建与查询
-├── vector.js             # 本地混合检索（CJK 分词 + TF-IDF + 记忆权重）
-├── pipeline.js           # 索引维护编排（懒刷新/限频/重建）
-├── skills/wiki-knowledge/# 技能文档（总纲 + guides/ 5 份）
+├── server.mjs            # MCP 入口（工具注册与分派）
+├── bin/                  # CLI：wiki.mjs + cli-commands / git-hook / net-utils
+├── lib/                  # 可导入模块
+│   ├── tools/            #   19 个工具，按 project/memory/search/admin 四域
+│   ├── prepare/          #   kb_prepare 编排（候选发现/精炼/预算/gap/漂移）
+│   ├── graph/            #   图谱抽取（多语言 extract/）
+│   ├── vector-*.mjs      #   索引、检索、语义融合
+│   └── paths.mjs         #   路径布局单一来源
+├── vector.js / graph.js  # 检索与图谱的门面
+├── embedding.js          # 语义 embedding 三通道探测
+├── pipeline.js           # 索引维护编排（懒刷新/限频）
+├── .cache/hf/            # 语义模型（随仓库分发，约 91M）
 └── wiki/                 # 生成的知识库
     ├── zh/content/       #   Repo Wiki 页面
     ├── knowledge/        #   知识卡片 + 模块索引
-    ├── memory/           #   项目记忆 PROJECT.md（+ domains/ 域分片）
-    ├── index/            #   向量索引 / 图谱数据库
+    ├── memory/           #   项目记忆（+ domains/ 域分片）
+    ├── index/            #   向量索引 / 图谱库（派生物，不入库）
     └── .meta/            #   变更检测快照
 ```
 
-## 输出格式
+## 质量验证
 
-### Repo Wiki 页面
+```bash
+npm test        # 269 项
+```
+
+检索质量有量化基准（`test/retrieval-eval.test.mjs` + `test/fixtures/eval-queries.json`）：
+12 条真实查询，两个指标——**hitRate**（召回）与 **MRR**（排序质量）。
+
+当前基线：**hitRate 90.0%、MRR 0.708**。断言采用「不得低于基线」而非「必须全中」，
+避免后人为通过测试而放宽基准。
+
+## 已知局限
+
+- **语义区分度有限**：bge-small 的余弦挤在 0.35~0.45 窄带，区分能力弱
+- **块级索引已验证为负收益**（hitRate 80%→60%），已回退，不要重试除非先换更强模型
+- **无文件 watcher**：服务不知道要盯哪些项目，主动更新只能靠 git hook 或客户端调用
+- **图谱 calls 边未实现**：存在孤立函数节点
+- **本项目自身覆盖率约 35%**：`test/` 与过时的 `docs/` 审计报告未建卡
+
+## 输出格式示例
+
+### Repo Wiki 页面（cite 必须是 `- file://` 或 `[名](file://)` 格式）
 
 ```markdown
 # 页面标题
 
 <cite>
-**本文引用的文件**
-- [config.js](file://src/config.js)
+- file://src/config.js
+- file://src/loader.js
 </cite>
 
 ## 简介
-...
-## 核心组件
-```mermaid
-graph TB
-    A[模块A] --> B[模块B]
-```
+## 核心组件（需含至少 1 个 mermaid 图）
 ## 结论
-...
 ```
 
-### 知识卡片
+### 知识卡片与长期记忆
 
 ```markdown
 ---
-kind: configuration_system
+kind: card
 name: 配置系统
 category: 核心架构
-source_files:
-  - src/config.js
+scope: ["src/config/**"]
+source_files: ["src/config.js"]
 ---
-
-# 配置系统
-## 概述
+## 结论
 ...
-## 关键位置（函数/行号）
-| 函数 | 文件 | 行号 | 说明 |
-```
 
-### 长期记忆
-
-```markdown
-## 配置系统
+## 配置系统          ← 记忆条目
 - **结论**：本项目使用 YAML 配置，位于 src/config/
 - **依据**：src/config/loader.js
 ```
 
-### 人工编辑保护
-
-```markdown
-<!-- human-edited: start id="section-1" -->
-## 人工维护的章节（重新生成时保留）
-<!-- human-edited: end -->
-```
-
 ## 灵感来源
 
-- [Quest 知识引擎](https://docs.qoder.cn/user-guide/repo-wiki) —— 本项目最初受其知识中心概念启发，实现完全独立。
+- [Quest 知识引擎](https://docs.qoder.cn/user-guide/repo-wiki) —— 最初受其知识中心概念启发，实现完全独立。
 
 ## 维护者
 
