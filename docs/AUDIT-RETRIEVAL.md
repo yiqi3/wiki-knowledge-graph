@@ -5,6 +5,27 @@
 > 数据来源：本机 `/root/yiqi-panel`（207 chunk / 54 卡片 / 11 页面）与 `/root/wiki-knowledge-graph` 实测
 > 所有临时探针脚本已删除；文中每个数字都可在「复现方法」列指出的入口重跑。
 
+### 关于审计期间的代码变更（必读）
+
+本报告的证据采集跨越了**两个代码状态**，因为审计过程中有并发修复落地。凡涉及状态差异的结论都已标注：
+
+| 状态 | 基线 | 说明 |
+|---|---|---|
+| **S1（审计起点）** | `d4af8ba` | `candidates-levels.mjs` 里 L3-c/L4 因路径前缀错配**恒失效**；`_module.yaml` 进索引；`dedupeByTopic` 跨模块淘汰 |
+| **S2（审计中）** | `9006616` | 修复 L3-c/L4 前缀（`candidates-levels.mjs` +27 行 + `test/prepare-vector-path.test.mjs`）；`dedupeByTopic` **仍未修** |
+| **S3（审计末）** | `c56269f` | 追加：把 `_index.yaml`/`_module.yaml` 排除出检索语料（`lib/vector-collect.mjs` +10 行）；**索引未重建**，故 §4.7 的实测数字仍取自 S1 的索引 |
+
+- **P0-1**（L3-c/L4 失效）的证据取自 S1，**已在 `9006616` 修复**，修复后数据一并给出。
+- **P0-2**（元数据污染）的证据取自 S1，**已在 `c56269f` 修复代码**；但 `yiqi-panel` 的索引未重建
+  （沙箱只允许写本仓库），所以本报告的 11.7% 等数字仍是修复前实测值，**修复后的召回率需重建索引后复测**。
+- **P0-4**（dedupe 跨模块淘汰）**在 S1/S2/S3 三个状态都存在，仍未修**，
+  且正是它在 S2 吃掉了 P0-1 修复带来的收益。
+- 其余缺陷（P0-3、P1-*、P2-*）在所有状态下均成立。
+- 报告中的 `kb_search` 召回数字（46.2%/53.8%）取自 S1 的索引——**它不依赖 P1 的代码**，
+  且在 S2/S3 用同一份索引复测结果完全一致。
+- `lib/vector-rank.mjs` + `lib/vector-bm25.mjs`（BM25/RRF）在审计期间落地，属新增能力，
+  §6.4 的三算法对照即基于它实测。
+
 ---
 
 ## 1. 执行摘要
@@ -12,31 +33,42 @@
 **当前不是向量检索。** 索引里存的是每个文件的**分词 JSON 数组**（`chunks.tokens`），
 检索走的是**稀疏词袋 TF-IDF + 余弦**；全仓库**零处**调用 `embedder.embed()`，
 `embedding.js` 的 `embed()` 自身就是 `throw`（`embedding.js:78-82`），
-它只被用于往返回值里塞一个 `embedding.enabled=false` 状态字段（`vector.js:51-61/163`）。
+它只被用于往返回值里塞一个 `embedding.enabled=false` 状态字段（`vector.js:52-62/115`）。
 「向量」这个词在 `README.md:15`、`lib/tools/schema-search.mjs:37`、`vector.js:1` 里都被用作营销词，与实现不符。
 
-**召回率 53.8%（宽松口径）/ 46.2%（严格口径），且天花板由三件事钉死，不是靠调参能救的：**
-① 一个文件 = 一个 chunk（`vector.js:88` 全文件 `tokenize`，实测 207 行 chunk 对应 207 个唯一 path）；
+**`kb_search` 的召回率 53.8%（宽松口径）/ 46.2%（严格口径），天花板由三件事钉死，不是靠调参能救的：**
+① 一个文件 = 一个 chunk（`vector.js:89` 全文件 `tokenize`，实测 207 行 chunk 对应 207 个唯一 path）；
 ② 余弦相似度天然偏好短文档——实测 `corr(查询词项占比, 余弦分数) = 0.899`（n=186），
 于是 50 token 的 `_module.yaml` 稳定压过 588 token 的正文；
 ③ 词袋零同义能力——`第三方登录.md` 全文 **0 次**出现「认证」，用「认证」查它排第 35。
 
-**P1 的 L3-c/L4 两条向量检索通道已经 100% 静默失效**，根因是一个路径前缀错配：
-chunk 的 path 是 `wiki/knowledge/zh/...`，Unit 的 path 是 `knowledge/zh/...`，
-`units.find(x => x.path === h.path)`（`candidates-levels.mjs:32/51`）恒为 `undefined`，候选被 `continue` 丢弃。
-实测：7 个查询、共 343 个 wiki chunk 命中，能映射到 Unit 的 **0 个**；把前缀补上后同批查询可映射 38 个。
-P1 的召回能力**不来自向量检索，全部来自 L1/L2 的确定性通道**。
+**本轮抓到一个此前无人发现的 P0：P1 的 L3-c/L4 两条向量检索通道 100% 静默失效。**
+根因是路径前缀错配：chunk 的 path 是 `wiki/knowledge/zh/...`，Unit 的 path 是 `knowledge/zh/...`，
+`units.find(x => x.path === h.path)` 恒为 `undefined`，候选被 `continue` 丢弃且 `try/catch` 吞掉一切。
+实测：7 个查询、共 343 个 wiki chunk 命中，能映射到 Unit 的 **0 个**。
+**审计过程中该缺陷已由主代理在工作区修复**（`candidates-levels.mjs` 新增 `normalizeHitPath`/`lookupUnit`，
++27 行，配 `test/prepare-vector-path.test.mjs`），本报告保留"修复前/后"两组数据并明确标注状态。
+
+**修复 L3-c 之后，端到端召回反而从 11/13 掉到 10/13——由此暴露了第二个 P0：`dedupeByTopic` 的跨模块同名淘汰。
+更值得记的是：即使关掉 dedupe，接通 L3-c 也只是回到 11/13，净收益 0——说明这 4 个查询的 GT 文档本来就全被确定性通道找到了。**
+`lib/prepare/index.mjs:20-36` 只按 **basename** 去重，于是 12 个模块各自的 `概述.md`/`架构设计.md`/`技术栈.md`/`编码规范.md`
+只留 1 篇：**66 个 Unit 里 45 个（68.2%）永久不可见**，且淘汰依据是"token 更小"而非相关性。
+实测「文件上传 安全」里，`文件管理/概述.md`（552t，L2，score 0.8）被 `游戏环境安装/概述.md`（501t，L3，score 0.5）挤掉——
+**低分候选淘汰了高分候选**。这与 P1-DESIGN §4.2 的 D3（"卡片与页面讲同一主题时留卡片"）语义完全不同，
+且 D3 要求的 `superseded_by` 双向可追溯字段**在实现里根本不存在**（实测 `gap.items` 中 superseded 条目 0 条）。
 
 **embedding 结论：本机不值得接，也不建议在本阶段接。**
 本地路线需要 `onnxruntime-node`（解包 **307,626,018 字节 ≈ 293 MB**，且 `@huggingface/transformers@4.3.2`
 会连带 `sharp` + `onnxruntime-web` + `onnxruntime-node`）与 `bge-small-zh-v1.5`（`model.safetensors` **95,827,648 字节 ≈ 91 MB**），
 而当前 chunk 有 **62.3% 超过 512 token**、最大 32,254 token，接 embedding 前**必须先重切块**（估算 207 → 922 块，放大 4.5 倍）。
 API 路线每次检索都要把查询与全库重算/外发，违背本仓库「零外部依赖 + 本地」定位。
-收益侧：`kb_prepare`（P1）已经用确定性通道把同批 GT 的召回做到 **11/13 = 84.6%**，
-embedding 要改善的是这剩下的 2 条，投入产出比不成立。
+收益侧：`kb_prepare` 当前召回 **11/13 = 84.6%**（L3-c 修复前）或 **10/13**（修复后、dedupe 未修）；
+缺的 2 条经查**都不是语义问题**——一条超 `maxItemTokens` 被整篇排除，一条已被召回但被配额挤掉（见 §6.5），
+embedding 对它们毫无帮助。投入产出比不成立。
 
-**最该做的三件事都不是 embedding**：修 L3-c/L4 前缀 bug（一行级）、把 `_module.yaml/_index.yaml` 从检索语料里剔除、
-把「一个文件一个 chunk」改成按 `##`/函数切块并返回片段行号。
+**最该做的三件事都不是 embedding**：修 `dedupeByTopic` 的跨模块淘汰（P0-4）、
+把 `_module.yaml/_index.yaml` 从检索语料里剔除（P0-2）、
+把「一个文件一个 chunk」改成按 `##`/函数切块并返回片段行号（P1-1）。
 
 ---
 
@@ -46,48 +78,52 @@ embedding 要改善的是这剩下的 2 条，投入产出比不成立。
 
 ```
 【索引写入】kb_index / autoRefresh
-  lib/tools/search.mjs:42-51  kb_index → vectorEnsureFresh(targetPath, { force: true })   ← 全量
-  lib/tools/context.mjs:22-24 autoRefresh → pipeline.refresh
+  lib/tools/search.mjs:44-52  kb_index → vectorEnsureFresh(targetPath, { force: true })   ← 全量
+  lib/tools/context.mjs:27-33 autoRefresh → pipeline.refresh（返回 {synced, skipped}）
   pipeline.js:14              refresh → vector.ensureFresh(targetPath, { force })
         │
         ▼
-  vector.js:65  ensureFresh(targetPath, { force })
-    ├─ vector.js:67   embeddingStatus() → getEmbedder()      ← 只取状态，不参与写入
-    ├─ vector.js:70   openDbForWrite(dbPath)                 → lib/vector-db.mjs:21
+  vector.js:66  ensureFresh(targetPath, { force })
+    ├─ vector.js:68   embeddingStatus() → getEmbedder()      ← 只取状态，不参与写入
+    ├─ vector.js:71   openDbForWrite(dbPath)                 → lib/vector-db.mjs:21
     │                   ├─ CREATE TABLE chunks(id,path,kind,mtime,tokens)   :24-33
     │                   ├─ DELETE 重复 path                                  :35
     │                   └─ CREATE UNIQUE INDEX idx_chunks_path_uniq          :36
-    ├─ vector.js:71   collectFiles(targetPath)               → lib/vector-collect.mjs:36
-    │                   ├─ wiki/**（排除 memory/index/.meta）  :71
-    │                   ├─ wiki/memory/**                     :73
-    │                   ├─ ~/wiki-memory/**（全局记忆）        :75
-    │                   └─ ./**（源码）                        :76
-    ├─ vector.js:85   mtime 差 < 1s → 跳过（增量粗筛）
-    ├─ vector.js:88   tokens = tokenize(text.slice(0, 60000))  ← 一文件一 chunk，硬截断
-    ├─ vector.js:89   batch.push([rel, kind, mtime, JSON.stringify(tokens)])
-    ├─ vector.js:92-94 磁盘已消失的 path → DELETE
-    └─ vector.js:95-97 BEGIN → INSERT OR REPLACE × N → COMMIT
+    ├─ vector.js:72   collectFiles(targetPath)               → lib/vector-collect.mjs:36
+    │                   ├─ wiki/**（排除 memory/index/.meta + _index.yaml/_module.yaml） :77-80
+    │                   ├─ wiki/memory/**                     :82
+    │                   ├─ ~/wiki-memory/**（全局记忆）        :84
+    │                   └─ ./**（源码）                        :85
+    ├─ vector.js:86   mtime 差 < 1s → 跳过（增量粗筛）
+    ├─ vector.js:89   tokens = tokenize(text.slice(0, 60000))  ← 一文件一 chunk，硬截断
+    ├─ vector.js:90   batch.push([rel, kind, mtime, JSON.stringify(tokens)])
+    ├─ vector.js:93-95 磁盘已消失的 path → DELETE
+    └─ vector.js:96-98 BEGIN → INSERT OR REPLACE × N → COMMIT
 
 【检索】kb_search / L3-c / L4
   lib/tools/search.mjs:25-40  kb_search → vectorSearch(targetPath, query, {topN, kind})
         │                     scope→kind 映射见 :28-31（knowledge 也走 wiki）
         ▼
-  vector.js:162 search()
-    ├─ vector.js:163  embeddingStatus() → getEmbedder()      ← 只取状态，不参与打分
-    ├─ vector.js:164  openDbReadOnly(indexPath)              → lib/vector-db.mjs:44
+  vector.js:114 search(..., { algorithm = "tfidf" })
+    ├─ vector.js:115  embeddingStatus() → getEmbedder()      ← 只取状态，不参与打分
+    ├─ vector.js:116  openDbReadOnly(indexPath)              → lib/vector-db.mjs:44
     │                   ├─ statSync / accessSync 前置判存在与可读  :47-56
     │                   ├─ new DatabaseSync(path,{readOnly:true}) :63（驼峰，小写静默失效）
     │                   └─ schemaMismatch(PRAGMA table_info)      :85-94
-    ├─ vector.js:170-172 SELECT path,kind,tokens FROM chunks [WHERE kind=?]
-    ├─ vector.js:180  rankRows(rows, query)
-    │                   ├─ :111 termFreq(tokenize(query))         → lib/vector-text.mjs:18/32
-    │                   ├─ :120-130 全库遍历：统计 df + 只保留「与查询共享≥1词项」的候选
-    │                   ├─ :133 idf(t) = ln((N+1)/(df+1)) + 1
-    │                   ├─ :135-137 查询向量加权与归一化
-    │                   ├─ :142-153 候选余弦：dot/(‖d‖·‖q‖)
-    │                   └─ :152 × memWeight(path)  （PROJECT.md ×3 / GLOBAL.md ×0.2）
-    └─ vector.js:182-183 slice(0,topN) → [{path, kind, score}]  ← 无行号、无片段、无正文
+    ├─ vector.js:122-124 SELECT path,kind,tokens FROM chunks [WHERE kind=?]
+    ├─ vector.js:132  rankRows(rows, query, algorithm, memWeight) → lib/vector-rank.mjs:102
+    │                   ├─ lib/vector-rank.mjs:32   termFreq(tokenize(query))  → lib/vector-text.mjs:18/32
+    │                   ├─ lib/vector-rank.mjs:40-52 全库遍历：df / avgdl / 候选预筛
+    │                   ├─ lib/vector-rank.mjs:62  idf(t) = ln((N+1)/(df+1)) + 1
+    │                   ├─ lib/vector-rank.mjs:70-81 候选余弦：dot/(‖d‖·‖q‖) × memWeight
+    │                   ├─ lib/vector-rank.mjs:88-90  bm25 分支 → lib/vector-bm25.mjs:31
+    │                   └─ lib/vector-rank.mjs:95-99  hybrid 分支 → RRF → lib/vector-bm25.mjs:59
+    └─ vector.js:134-135 slice(0,topN) → [{path, kind, score}]  ← 无行号、无片段、无正文
 ```
+
+> 审计期间 `vector.js` 从 184 行瘦到 136 行：打分逻辑整体迁到 `lib/vector-rank.mjs`（109 行）
+> 与 `lib/vector-bm25.mjs`（74 行），`vector.js` 只保留索引维护与检索编排。
+> 默认 `algorithm="tfidf"`，打分语义与审计起点逐位一致。
 
 ### 2.2 关键事实与证据
 
@@ -95,12 +131,12 @@ embedding 要改善的是这剩下的 2 条，投入产出比不成立。
 |---|---|
 | `chunks` 存的是 token JSON 数组，不是向量 | 实测 schema `CREATE TABLE chunks(id,path,kind,mtime,tokens TEXT)`；样本 `["面","板","面板","核","心框","框架",…]` |
 | 一文件一 chunk | 实测 207 行 chunk ↔ 207 个唯一 path，`COUNT(*) = COUNT(DISTINCT path)` |
-| 切块 = 全文件 + 硬截断 | `vector.js:88` `tokenize(text.slice(0, 60000))` |
-| 打分 = 稀疏 TF-IDF 余弦 | `vector.js:133/142-152` |
+| 切块 = 全文件 + 硬截断 | `vector.js:89` `tokenize(text.slice(0, 60000))` |
+| 打分 = 稀疏 TF-IDF 余弦 | `lib/vector-rank.mjs:62/70-81` |
 | 分词 = CJK 单字+二元组 + ASCII 词 | `lib/vector-text.mjs:18-29` |
 | 索引里**没有**向量列、没有模型名、没有维度 | `PRAGMA table_info(chunks)` 只有 5 列；`sqlite_master` 只有 2 个 path 索引 |
 | embedding 从不参与打分 | 全仓库 grep `\.embed(` → **0 处调用**；`embedding.js:78-82` `embed()` 直接 throw |
-| embedding 只做状态上报 | `vector.js:51-61` 返回 `{enabled, provider, name, dim}`；`:67` 与 `:163` 只把它塞进返回值 |
+| embedding 只做状态上报 | `vector.js:52-62` 返回 `{enabled, provider, name, dim}`；`:67` 与 `:163` 只把它塞进返回值 |
 | `fnv1a` 是死代码 | 全仓库 grep `fnv1a` → 仅 `lib/vector-text.mjs:9` 一处**定义**，零调用；`git log -S fnv1a` 显示它从初始提交起就只被搬来搬去 |
 | 知识图谱不参与检索 | `lib/tools/search.mjs:6` 只 import `buildGraph/queryGraph` 供 `kb_index/kb_graph_query` 用；`lib/prepare/*.mjs` grep `graph` → 0 命中 |
 
@@ -127,7 +163,7 @@ chunk 长度分布: min 50 / p25 390 / 中位 645 / p75 1333 / p95 4648 / max 32
 **没有。**
 
 - 全仓库 `grep -rn '\.embed(' --include=*.js --include=*.mjs`（排除 `async embed` 定义）→ **0 处调用点**。
-- `embedding.js:172-185` 的 `getEmbedder()` 只有 `vector.js:53` 一个调用者，而它的返回值在 `vector.js:56`
+- `embedding.js:172-185` 的 `getEmbedder()` 只有 `vector.js:54` 一个调用者，而它的返回值在 `vector.js:57`
   只被读 `provider/name/dim` 三个字段，`embed` 方法从未被取出。
 - 实测运行：`getEmbedder() → null`，日志四行降级（见任务书提供的实测输出，本轮复现一致）。
 
@@ -151,7 +187,7 @@ chunk 长度分布: min 50 / p25 390 / 中位 645 / p75 1333 / p95 4648 / max 32
 
 ### Q4 向量是否持久化？
 
-**没有向量可持久化。** 持久化的是 `JSON.stringify(tokens)`（`vector.js:89`），即词项列表：
+**没有向量可持久化。** 持久化的是 `JSON.stringify(tokens)`（`vector.js:90`），即词项列表：
 
 ```sql
 -- 实测 /root/yiqi-panel/wiki/index/vector/v5/index.db
@@ -167,9 +203,9 @@ CREATE TABLE chunks(id INTEGER PRIMARY KEY, path TEXT NOT NULL, kind TEXT NOT NU
 
 **做的是余弦，但对象是稀疏词频向量，不是 embedding 向量。**
 
-- `vector.js:111` 查询侧：`termFreq(tokenize(query))` → `Map<词项, 词频>`
-- `vector.js:122-123` 文档侧：`JSON.parse(r.tokens)` → `termFreq` → `Map<词项, 词频>`
-- `vector.js:142-152` 余弦：`dot / (sqrt(dNorm2) * qNorm)`，权重 `tf * idf`
+- `lib/vector-rank.mjs:32` 查询侧：`termFreq(tokenize(query))` → `Map<词项, 词频>`
+- `lib/vector-rank.mjs:42-43` 文档侧：`JSON.parse(r.tokens)` → `termFreq` → `Map<词项, 词频>`
+- `lib/vector-rank.mjs:70-81` 余弦：`dot / (sqrt(dNorm2) * qNorm)`，权重 `tf * idf`
 
 这是标准的**稀疏词袋余弦**。文档向量长度 = 该文件不同词项数（实测 p95 = 4648，最大 32,254 维），
 而不是 embedding 的 512/768/1536 维稠密向量。**数学形式是余弦，语义来源是字面匹配。**
@@ -232,7 +268,7 @@ CREATE TABLE chunks(id INTEGER PRIMARY KEY, path TEXT NOT NULL, kind TEXT NOT NU
 
 **都能进索引，但两条路径的权重完全不对等，且卡片存在「双份」问题。**
 
-- 都在 `kind=wiki`：`collectFiles` 的 `add(path.join("wiki"), "wiki", …)`（`vector-collect.mjs:71`）同时收
+- 都在 `kind=wiki`：`collectFiles` 的 `add(path.join("wiki"), "wiki", …)`（`vector-collect.mjs:77`）同时收
   `wiki/knowledge/**`（卡片）与 `wiki/zh/content/**`（页面）。实测 78 个 wiki chunk。
 - `kb_search` 的 `scope` 参数（`lib/tools/search.mjs:28-31`）把 `knowledge` 映射成 `wiki`，
   与 `wiki` **完全等价**（实测两者 `total` 都是 51、top1 都是 `配置系统/_module.yaml`）——
@@ -246,7 +282,7 @@ CREATE TABLE chunks(id INTEGER PRIMARY KEY, path TEXT NOT NULL, kind TEXT NOT NU
 **不切块。一个文件 = 一个 chunk，且超过 60,000 字符直接截断。**
 
 ```js
-// vector.js:88
+// vector.js:89
 const tokens = tokenize(text.slice(0, 60000));
 ```
 
@@ -261,7 +297,7 @@ const tokens = tokenize(text.slice(0, 60000));
 **只有路径、kind、score 三个字段，没有片段位置，没有上下文。**
 
 ```json
-// 实测 kb_search 返回（vector.js:182）
+// 实测 kb_search 返回（vector.js:134）
 {"ok":true,"total":151,"hits":[
   {"path":"wiki/knowledge/zh/配置系统/概述.md","kind":"wiki","score":0.0811},
   {"path":"wiki/knowledge/zh/配置系统/_module.yaml","kind":"wiki","score":0.0801}
@@ -273,14 +309,14 @@ const tokens = tokenize(text.slice(0, 60000));
   「配置加载」7,518 token（其中 `internal/config/config.go` 独占 6,415）、
   「定时任务 调度」4,448 token、「登录 鉴权」4,524 token。
   **上下文体量与「命中文件多大」线性相关**，而命中文件大小随项目年龄单调增长。
-- `total` 字段的语义是「与查询共享≥1 词项的候选数」（`vector.js:183` 的 `scored.length`），
+- `total` 字段的语义是「与查询共享≥1 词项的候选数」（`vector.js:135` 的 `scored.length`），
   不是「库里有多少文档」。151 这个数字容易被误读成「命中了 151 篇」。
 
 ### Q12 embedding 模型升级后如何重新生成索引？
 
 **当前不存在这个问题，因为不存在 embedding；而且索引层也**没有**任何版本/迁移机制。**
 
-- 目录版本号 `v5` 是**硬编码常量**（`vector.js:22-23`），没有版本协商、没有迁移代码。
+- 目录版本号 `v5` 是**硬编码常量**（`vector.js:23-24`），没有版本协商、没有迁移代码。
   全仓库 grep `migrat` / `schema_version`（`wiki/index` 相关）→ 0 处。
 - 唯一的兼容性检查是 `schemaMismatch`（`lib/vector-db.mjs:85-94`）：
   它只判断 `chunks` 是否存在、5 个必需列是否齐全。**加一列向量、换一个模型维度，它都不会报警**。
@@ -399,6 +435,22 @@ corr(查询词项占比, 余弦分数) = 0.899   (n = 186)
 **验证「重排能不能救」**：在现有分数上剔除 `.yaml`、同模块限 2 篇、再取 top5 → 召回仍是 **7/13 = 53.8%**。
 漏掉的 GT 排在 20~82 位，**任何只重排 top-K 的后处理都救不了它们**。
 
+**验证「`kb_search` 的 53.8% 是不是 `kb_prepare` 的天花板」——不是。**
+
+`kb_search` 与 `kb_prepare` 是两条不同的链路（`kb_search` 直接返回 topN 路径；`kb_prepare` 走 L1~L5 + 预算分配）。
+同一份 GT、同一天实测：
+
+| 链路 | 召回 @默认预算 | 说明 |
+|---|---|---|
+| `kb_search` top5 | 6/13 = 46.2%（严格）/ 7/13 = 53.8%（宽松） | 纯词法 |
+| `kb_prepare`（L3-c 修复**前**） | **11/13 = 84.6%** | 全部来自 L1/L2 |
+| `kb_prepare`（L3-c 修复**后**，当前工作区） | **10/13 = 76.9%** | 见 P0-4：新候选被 dedupe 挤掉 GT |
+
+**关键结论：`kb_prepare` 的召回与 `kb_search` 的词法质量基本无关**——
+它靠的是确定性通道（source_files / scope / 模块名 / 标题）。
+这反过来说明：**在这个语料上，"检索"的正确形态是确定性导航，不是相似度排序。**
+这也是 §6 设计建议的出发点。
+
 ### 4.7 元数据污染：`_module.yaml` / `_index.yaml`
 
 12 个真实查询 × top5 = 60 个名额，构成：
@@ -430,28 +482,86 @@ P1 的 `loadUnits`（`lib/prepare/units.mjs:86-177`）只加载 `.md`，实测 6
 
 ### P0 —— 影响正确性，必须修
 
-**P0-1　P1 的 L3-c / L4 两条向量检索通道 100% 静默失效（路径前缀错配）**
+**P0-1　P1 的 L3-c / L4 两条向量检索通道 100% 静默失效（路径前缀错配）——审计中已修复**
 
-- 位置：`lib/prepare/candidates-levels.mjs:32` 与 `:51` 的 `units.find((x) => x.path === h.path)`
+> **状态：已由主代理在审计过程中修复**（`lib/prepare/candidates-levels.mjs` 新增
+> `normalizeHitPath` / `unitIndex` / `lookupUnit`，+27 行；配 `test/prepare-vector-path.test.mjs` 2 个用例；
+> `npm test` 169 项全绿）。以下保留**修复前**的完整取证，因为这是本轮最重要的发现，
+> 且它证明了一件事：**一个 100% 失效的通道可以静默存在一整个阶段而无人察觉。**
+
+- 位置（修复前）：`lib/prepare/candidates-levels.mjs:32` 与 `:51` 的 `units.find((x) => x.path === h.path)`
 - 事实：chunk path 形如 `wiki/knowledge/zh/配置系统/概述.md`（`vector-collect.mjs:65` `rel = path.join(dir, f)`，dir=`"wiki"`）；
   Unit path 形如 `knowledge/zh/配置系统/概述.md`（`units.mjs:107` `"knowledge/" + language + "/" + rel`，无 `wiki/` 前缀）。
   `find` 恒 `undefined` → `continue` → 候选被丢弃，`try/catch` 也吞掉了所有异常。
-- 实测：7 个查询、共 343 个 wiki chunk 命中，**能映射到 Unit 的 0 个**。
+- 实测（修复前）：7 个查询、共 343 个 wiki chunk 命中，**能映射到 Unit 的 0 个**。
   对照：把 `wiki/` 前缀补上后，同批查询 top10 里可映射 8~10 个。
 - 影响：`kb_prepare` 的 `levelTrace` 里 L3-c/L4 的 `added` 恒为 0（实测 `[{"L3",0},{"L4",0}]`）。
   **P1 的召回全部来自 L1/L2 的确定性通道；向量检索在 P1 里贡献为零，而且没人发现。**
 - 反证：用「标题绝不命中」的关键词单独跑 `runL3`，有索引与无索引两次结果**完全一致**（4/2/1 条），
   差值恒为 0 → L3-c 贡献为 0，那几条全部来自 L3-a 的标题匹配。
+- 修复后实测：同样 4 组关键词，L3 从 `0/0/0/0` 变成 `0/9/10/10`，L4 从 `0/0/0/0` 变成 `0/14/20/20`
+  （第一组是「标题绝不可能命中」的对照，仍为 0，符合预期）。
+- **为什么测试没抓到**：`test/prepare-recall.test.mjs` 测的是"过度召回"（scope 降档），
+  `test/prepare-integration.test.mjs` 的用例走的是 L1/L2 确定性通道。
+  **没有任何用例断言"词法通道必须有命中"**——这正是新测试 `test/prepare-vector-path.test.mjs`
+  补上的空白（`assert.ok(lexical > 0, ...)`）。
 
-**P0-2　`kb_search` 的检索语料包含非知识内容（`_module.yaml`/`_index.yaml`），且它们稳定排前**
+**P0-2　`kb_search` 的检索语料包含非知识内容（`_module.yaml`/`_index.yaml`），且它们稳定排前——审计中已修复代码**
+
+> **状态：已在 `c56269f` 修复**（`lib/vector-collect.mjs` 的 wiki 扫描 ignore 列表加
+> `**/_index.yaml`、`**/_module.yaml`，+10 行）。**但 `yiqi-panel` 的索引未重建**
+> （DSH 沙箱只允许写 `/root/wiki-knowledge-graph`，写 `/root/yiqi-panel` 报
+> `attempt to write a readonly database`），所以下列数字仍是**修复前**的实测值。
+> 复测命令：`node -e "import('./pipeline.js').then(m => m.refresh('/root/yiqi-panel', { force: true }))"`。
 
 - 位置：`lib/vector-collect.mjs:13-16`（`TEXT_EXT` 含 yaml）+ `:71`（整个 `wiki/**` 入索引）
-- 实测：12 查询 top5 里 yaml 占 7/60 名额（11.7%）；3 个查询的 **top1 就是 `_module.yaml`**。
+- 实测（修复前）：12 查询 top5 里 yaml 占 7/60 名额（11.7%）；3 个查询的 **top1 就是 `_module.yaml`**。
 - 影响：agent 读到模块元数据会误以为拿到了知识；同时挤掉真正的正文。
+- 修复后需验证的两件事：① yaml 不再出现在 `kb_search` 结果里；
+  ② 空出来的名额**是否真的让位给正文**（也可能让位给源码）。这一点必须复测，不能假设。
+
+**P0-4　`dedupeByTopic` 按 basename 跨模块淘汰，导致 68.2% 的 Unit 永久不可见（仍未修）**
+
+> **状态：`d4af8ba` / `9006616` / `c56269f` 三个提交均未触及此函数。这是本报告成稿时仍存在的最高优先级缺陷。**
+
+- 位置：`lib/prepare/index.mjs:20-36`（`dedupeByTopic`），调用点 `:118`。
+- 事实：去重键只有 `u.path.split("/").pop()`（basename），**不含模块段**。
+  于是 12 个模块各自的 `概述.md` / `架构设计.md` / `技术栈.md` / `编码规范.md` 各只留 1 篇。
+- 实测：66 个 Unit → 保留 21（31.8%），**丢弃 45（68.2%）**。
+  按模块统计：配置系统丢 3 篇、文件管理丢 4 篇、定时任务丢 4 篇、核心框架与HTTP层丢 4 篇……
+  若改成「模块 + basename」去重，则保留 66 / 丢弃 0。
+- **更严重的是淘汰依据**：`index.mjs:31` 是 `u.tokens < prev.tokens`，即"同 rank 时保留 token 更小的"。
+  实测「文件上传 安全」的候选里三个 `概述.md`：
+  ```
+  552t  level=L2  score=0.8  knowledge/zh/文件管理/概述.md      ← GT，被淘汰
+  562t  level=L3  score=0.5  knowledge/zh/内嵌前端/概述.md
+  501t  level=L3  score=0.5  knowledge/zh/游戏环境安装/概述.md    ← 胜出
+  ```
+  **一个 L3 / score 0.5 的 501t 候选，淘汰了 L2 / score 0.8 的 552t 候选**——
+  去重逻辑完全不看 `score` 与 `level`，只看文件体积。
+- **影响可量化**：修好 P0-1（L3-c 接通）后，端到端召回**反而从 11/13 降到 10/13**：
+
+  | 组合（同一 GT、同一预算 2000） | dedupe 开 | dedupe 关 |
+  |---|---|---|
+  | **S1**：L3-c/L4 失效（审计起点） | **11/13 = 84.6%** | 11/13 = 84.6% |
+  | **S2**：L3-c 接通（审计终点） | **10/13 = 76.9%** | 11/13 = 84.6% |
+
+  两个结论：
+  1. **L3-c 接通后，dedupe 把收益吃成了负数**（11 → 10）。多出来的 L3 候选把 L2 命中、体积更大的 GT 挤掉了。
+  2. **即使关掉 dedupe，L3-c 接通也只是回到 11/13，净收益为 0**。
+     即：在这份 GT 上，**L3-c 的词法召回没有带来任何新的正确结果**——GT 文档本来就已经被 L1/L2 找到了，
+     L3-c 只贡献了噪声（它让「登录 鉴权」多出了 `安全设计.md`、`概述.md` 两篇非 GT）。
+     这与 §6.1 的判断一致：**知识层语料上，确定性信号已经足够，词法相似度是净负担。**
+- **与设计文档不符**：`docs/P1-DESIGN.md` §4.2 的 D3 明确定义为「**卡片与页面讲同一主题**时留卡片」，
+  并要求「被 D3 剔除的页面**不能只是消失**，必须出现在 `gap.omitted` 里并带 `superseded_by` 指向卡片」。
+  实测：`gap.items` 里 `reason` 含 `superseded` 的条目 **0 条**，`superseded_by` 字段**根本不存在**；
+  `test/prepare-gap.test.mjs:89/207` 还专门断言「superseded 不进 items」。
+  即：**实现只做了"丢弃"，没做设计要求的"可追溯丢弃"，且丢弃范围被放大到跨模块。**
+- 复现：`loadUnits` 66 个 Unit → `dedupeByTopic` → 21 个；`prepare("文件上传 安全")` 的 provided 里无 `文件管理/概述.md`。
 
 **P0-3　stdout 被 `console.log` 污染，违反 MCP stdio 的 JSON-RPC 通道约定**
 
-- 位置：`embedding.js:45/53/68/85/97/104/118/127/132/162` 共 10 处 `console.log`；`vector.js:55` 1 处
+- 位置：`embedding.js:45/53/68/85/97/104/118/127/132/162` 共 10 处 `console.log`；`vector.js:57` 1 处
 - 实测（stdio 模式，模拟客户端发 `initialize` + `tools/call kb_search`）：
   ```
   [JSON-RPC]   {"result":{"protocolVersion":...}}
@@ -469,11 +579,11 @@ P1 的 `loadUnits`（`lib/prepare/units.mjs:86-177`）只加载 `.md`，实测 6
 ### P1 —— 影响效果，应当修
 
 **P1-1　一文件一 chunk + 60,000 字符硬截断**
-- `vector.js:88`。实测：32,254 token 的 `诊断规则库.md` 只有 1 条索引；本仓库 `P1-DESIGN.md` 丢 7.7% 内容。
+- `vector.js:89`。实测：32,254 token 的 `诊断规则库.md` 只有 1 条索引；本仓库 `P1-DESIGN.md` 丢 7.7% 内容。
 - 后果：无片段定位（Q11）、长文档语义被平均、超长文档尾部永久不可见。
 
 **P1-2　`kb_search` 不刷新索引，与工具描述不符**
-- 描述：`lib/tools/schema-search.mjs:51`「写入与搜索会自动增量刷新，一般无需手动调用」
+- 描述：`lib/tools/schema-search.mjs:52`「写入与搜索会自动增量刷新，一般无需手动调用」
 - 实际：`lib/tools/search.mjs:25-40` 的 `kb_search` 分支**不调用任何 refresh**。
   `autoRefresh` 只在写入类工具里被调用（`project.mjs:67/83/94/112/128`、`memory.mjs:36/92/131`、`admin.mjs:37/55`）。
 - 实测：向可写副本新增 `docs/FRESH-PROBE.md` 后立即 `search("斑马线")` → **未命中**；
@@ -482,15 +592,17 @@ P1 的 `loadUnits`（`lib/prepare/units.mjs:86-177`）只加载 `.md`，实测 6
 **P1-3　`scope` 参数与实现不一致**
 - schema 声明 5 个值（`schema-search.mjs:44`：all/wiki/knowledge/memory/source），
   实现把 `knowledge` 与 `wiki` 合并（`lib/tools/search.mjs:28-31`）。实测两者 `total` 与 top1 完全相同。
+- 对照：审计期间新增的 `algorithm` 参数（`schema-search.mjs:45`）在 schema 与实现里**是一致的**（三值透传），
+  说明这个不一致是历史遗留而非模式问题。
 
 **P1-4　记忆权重乘在余弦之后，破坏分数归一化**
-- `vector.js:152`：`score = 余弦 × memWeight(path)`。`PROJECT.md` ×3 后分数可达 **0.712**，
+- `lib/vector-rank.mjs:81`：`score = 余弦 × memWeight(path)`。`PROJECT.md` ×3 后分数可达 **0.712**，
   超出余弦的 [0,1] 值域，使分数不再可比较。实测「登录」top1 是 `PROJECT.md` 0.712（原始余弦约 0.237）。
   项目记忆 ×3 是**产品决策**（当前仓库约定优先），但它让 `score` 字段失去"相似度"语义。
 
 **P1-5　`kb_index` 全量重算，浪费掉已具备的增量能力**
-- 存储层已完全具备幂等与增量：`INSERT OR REPLACE`（`vector.js:78`）+ path 唯一索引（`vector-db.mjs:36`）
-  + 去重（`:35`）+ mtime 粗筛（`vector.js:85`）+ 消失文件清理（`:92-94`）。
+- 存储层已完全具备幂等与增量：`INSERT OR REPLACE`（`vector.js:79`）+ path 唯一索引（`vector-db.mjs:36`）
+  + 去重（`:35`）+ mtime 粗筛（`vector.js:86`）+ 消失文件清理（`:93-95`）。
 - 但入口 `kb_index` 写死 `force: true`（`lib/tools/search.mjs:47`），`pipeline.rebuild` 同样（`pipeline.js:29`）。
 - 实测（可写副本）：增量无变更 **33 ms / 0 条写入**，`force=true` **261 ms / 188 条写入**，**7.9 倍**。
   变更文件、新增文件、删除文件三种情形增量全部正确（`updated:1` / `added:1` / `removed:1`）。
@@ -502,7 +614,7 @@ P1 的 `loadUnits`（`lib/prepare/units.mjs:86-177`）只加载 `.md`，实测 6
 
 ### P2 —— 一致性/可维护性
 
-**P2-1　`total` 字段语义误导**：`vector.js:183` 是「与查询共享≥1 词项的候选数」，不是文档总数。
+**P2-1　`total` 字段语义误导**：`vector.js:135` 是「与查询共享≥1 词项的候选数」，不是文档总数。
 
 **P2-2　两套分词器互不通用**：`vector-text.mjs:18` 的 `tokenize`（单字+二元组，无停用词）
 vs `candidates.mjs:35-52` 的 `extractKeywords`（2~4 字滑窗 + 34 个停用词）。
@@ -512,7 +624,7 @@ vs `candidates.mjs:35-52` 的 `extractKeywords`（2~4 字滑窗 + 34 个停用�
 **P2-3　标识符大小写/下划线不归一**：`LOAD_SERVER_CFG` → `total=0`（`vector-text.mjs:19` 先 lower，
 但文档里的 `LoadServerCfg` 没有下划线）。三种常见写法互不通用。
 
-**P2-4　索引无版本/迁移机制**：`v5` 硬编码（`vector.js:22`），`schemaMismatch` 只查列名（`vector-db.mjs:85-94`），
+**P2-4　索引无版本/迁移机制**：`v5` 硬编码（`vector.js:23`），`schemaMismatch` 只查列名（`vector-db.mjs:85-94`），
 换模型维度不会触发失效。
 
 **P2-5　知识图谱与检索完全解耦**：`kb_search` 从不查 `graph.db`，图谱不参与排序。
@@ -524,18 +636,26 @@ vs `candidates.mjs:35-52` 的 `extractKeywords`（2~4 字滑窗 + 34 个停用�
 
 ### 6.1 现状盘点：P1 的 L1~L5 覆盖了什么
 
-| 级别 | 实现位置 | 信号类型 | 实测有效性 |
+| 级别 | 实现位置（当前工作区） | 信号类型 | 实测有效性 |
 |---|---|---|---|
 | **L1** 已知文件路径 → `buildSourceMap` | `candidates.mjs:114-142` | **确定性** | 有效。给定正确源码文件时命中 6/13 = 46.2% |
 | **L2** 已知模块 → `_index.yaml` 导航 | `candidates.mjs:146-198` | **确定性** | 有效。4 条 N1/N2/N4/N5 通道，模块名精确命中时 4/4 |
-| **L3-a** 标题精确/包含匹配 | `candidates-levels.mjs:15-21` | 近确定 | 有效，且是 L3 的唯一实际贡献者 |
-| **L3-c** TF-IDF（`kind=wiki`） | `candidates-levels.mjs:27-38` | 概率 | **失效**（P0-1 前缀 bug，贡献恒 0） |
-| **L4** TF-IDF 放宽（top-20） | `candidates-levels.mjs:44-61` | 概率 | **失效**（同一 bug） |
+| **L3-a** 标题精确/包含匹配 | `candidates-levels.mjs:34-44` | 近确定 | 有效，是 L3 的稳定贡献者 |
+| **L3-c** TF-IDF（`kind=wiki`） | `candidates-levels.mjs:50-62` | 概率 | **审计中已修复**（原贡献恒 0，现 9~10 条） |
+| **L4** TF-IDF 放宽（top-20） | `candidates-levels.mjs:68-86` | 概率 | **审计中已修复**（原恒 0，现 14~20 条） |
 | **L5** 候选领域兜底 | `candidates.mjs:220` → `candidate-domains.mjs` | 无 | 有效（空结果给领域地图） |
+| **过滤** 同主题去重 | `index.mjs:20-36` `dedupeByTopic` | 启发式 | **有缺陷**（P0-4：跨模块按 basename 淘汰，68.2% 不可见） |
 
-**关键发现：`kb_prepare` 的端到端召回 11/13 = 84.6%**（实测），远高于 `kb_search` 的 53.8%——
-**而这 84.6% 完全来自 L1/L2/L3-a 的确定性通道**。这直接证明了：
-在"知识产物"这个语料上，**确定性信号 > 词法相似度**，而 embedding 要竞争的只是剩下 2 条。
+**关键发现：`kb_prepare` 的端到端召回 11/13 = 84.6%（L3-c 失效时）/ 10/13 = 76.9%（L3-c 接通后）**，
+远高于 `kb_search` 的 46.2%~53.8%。而 84.6% 那一次**完全来自 L1/L2/L3-a 的确定性通道**。
+这直接证明了：在"知识产物"这个语料上，**确定性信号 > 词法相似度**。
+
+**修好 L3-c 反而掉分（甚至修好 dedupe 也只是打平），是本轮最有价值的教训：**
+
+- 现象：L3-c 接通 → 多出 9~10 个词法候选 → 下游 `dedupeByTopic`（保留 token 更小的）把 L2 的高分 GT 挤掉 → 11 降到 10。
+- 关掉 dedupe 后回到 11，但**没有超过 11**——L3-c 带来的候选全是非 GT。
+- 结论：**在补确定性通道覆盖率（45.7%）之前，扩词法召回是零和甚至负和。**
+  顺序应当是：先修 dedupe（正确性）→ 再补确定性通道（覆盖率）→ 最后才谈词法/语义扩召回。
 
 ### 6.2 缺什么（按缺口大小排序）
 
@@ -590,28 +710,53 @@ vs `candidates.mjs:35-52` 的 `extractKeywords`（2~4 字滑窗 + 34 个停用�
 
 ### 6.4 词法层：要不要上 BM25？
 
-**实测结论：在当前切块下，BM25 比现有 TF-IDF 余弦更差（23.1% vs 46.2%），不要直接换。**
+**实测结论：在当前切块下，BM25 与 RRF 混合都比现有 TF-IDF 余弦更差，不要直接换。**
 
-用同一份 GT、同一份索引数据（`k1=1.2, b=0.75`）对照：
+审计期间工作区已落地 `lib/vector-rank.mjs` + `lib/vector-bm25.mjs`（`search()` 新增 `algorithm`
+参数，默认仍是 `tfidf`，行为不变）。用同一份 GT、同一份索引实测三种算法：
 
-| 方案 | 严格 @5 | 说明 |
-|---|---|---|
-| 现有 TF-IDF 余弦 | **6/13 = 46.2%** | 短文档偏置严重 |
-| BM25（k1=1.2,b=0.75） | **3/13 = 23.1%** | 长文档被 `b` 惩罚后，正文与元数据的区分度更差 |
+| 算法 | 严格 @5 | @10 | top5 里 yaml 占位 |
+|---|---|---|---|
+| `tfidf`（现状/基线） | **6/13 = 46.2%** | 7/13 = 53.8% | 2/20 |
+| `bm25`（k1=1.2, b=0.75） | **3/13 = 23.1%** | 5/13 = 38.5% | 0/20 |
+| `hybrid`（tfidf+bm25 的 RRF） | **5/13 = 38.5%** | 6/13 = 46.2% | 1/20 |
 
-原因：BM25 的 `b=0.75` 是按**词项数**归一，而这里的文档长度差异是 50 vs 32,254（645 倍），
-标准参数区间（0.5~0.9）不足以处理这种极端分布；而且 BM25 没有解决"元数据文件查询词密度高"的问题
-（它只是把长度惩罚加进来，方向对但幅度远不够）。
+逐查询看，BM25 的失效是系统性的：
 
-**建议：不换 BM25，改为在现有余弦上加两个约束**（成本更低、可验证）：
+- 「配置加载」：tfidf 1/4 → bm25 **0/4**，top5 变成 `cmd/panel/main.go`、`instance_ops.js`、`checkers_system.go` 等源码大文件。
+- 「登录 鉴权」：tfidf 2/3 → bm25 **0/3**，top5 全是源码与编码规范。
+- 唯一亮点：**BM25 把 yaml 元数据彻底挤出 top5**（2/20 → 0/20）——长度惩罚确实解决了 P0-2 的一半。
+
+**为什么会这样（机制，不是参数没调好）**：
+BM25 的 `b=0.75` 按**词项数**归一，而这里文档长度差异是 50 vs 32,254（645 倍）。
+标准参数区间（0.5~0.9）下，长度惩罚只对"同量级"文档有区分力；
+一旦文档长度差两个数量级，长文档被惩罚到几乎没有分数，**知识卡片（300~600t）反而输给了源码（3000~10000t 的 `sched.go` 仍能靠绝对词频胜出）**。
+即：BM25 把偏置方向反过来了，但仍然是偏置。
+
+**`hybrid` 为什么也不如 tfidf**：RRF 只用排名，而 BM25 这一路的排名本身就差（23.1%），
+融合后相当于把 46.2% 的列表与 23.1% 的列表平均——**只能落在两者之间（实测 38.5%）**。
+RRF 是"免疫量纲差异"的工具，不是"修复差排名"的工具。
+
+**建议：默认保持 `tfidf`，把 `bm25`/`hybrid` 留作可切换的实验通道，但不要设为默认。**
+
+理由（全部来自上表）：
+- `bm25` 在**未切块**的语料上是净损失（46.2% → 23.1%），设成默认会让检索变差。
+- `hybrid` 也只能到 38.5%，同样低于基线。
+- 二者唯一可用的副产品是"把 yaml 挤出 top5"，但这用一行语料过滤就能做到（已在 `c56269f` 做了），不需要换排序函数。
+
+**真正该先做的三件事**（成本远低于换算法）：
 1. **语料剔除**：`_module.yaml`/`_index.yaml` 不入 `kind=wiki` 检索（或单独 `kind=meta`）。
-   实测这一步就能消掉 11.7% 的名额浪费与 3 次 top1 污染。
-2. **长度归一**：把裸余弦改成「查询词项覆盖率 × IDF 加权」或对 `‖d‖` 加长度先验，
-   目标是打断 `corr(占比, 分数)=0.899` 这条直线。
-   **注意**：必须先用 GT 做 A/B，不能凭直觉调参（本轮已证明"重排 top-K"无效，说明必须动排序函数本身）。
+   实测 tfidf 下这一步能消掉 2/20 的 top5 名额与全部 top1 污染。
+2. **长度归一的目标要重新定**：不是"惩罚长文档"，而是"奖励**知识产物**、区分元数据"。
+   BM25 的失败证明：单纯按长度惩罚会把知识卡片一起罚掉。可行方向是
+   **按 kind/产物类型给先验权重**（知识 > 源码 > 元数据），而不是按长度。
+3. **不要用 BM25 的 `b` 做"长度归一"**——实测它会把知识卡片一起罚掉（见上表）。
+   长度不是判据，**产物类型**才是。
 
-**BM25 真正值得上场的时机是切块之后**——当 chunk 长度收敛到 200~800 token 时，
-长度惩罚才有意义。**所以顺序是：先切块，再评估 BM25。**
+**BM25 真正值得重测的时机是切块之后**——当 chunk 长度收敛到 200~800 token 时，
+`b` 才有意义（此时 645 倍的极端分布消失）。**所以顺序是：先切块，再重测 BM25。**
+本轮已经把 `bm25`/`hybrid` 实现好了（`lib/vector-bm25.mjs` + `lib/vector-rank.mjs`），
+切块后可直接用同一份 GT 复测，无需再写代码。
 
 ### 6.5 语义检索：本机能不能跑，成本多少
 
@@ -645,17 +790,24 @@ vs `candidates.mjs:35-52` 的 `extractKeywords`（2~4 字滑窗 + 34 个停用�
 - 建库要对 207（切块后 922）个 chunk 逐批调用，一次性成本 + 长期费用；
 - 断网即降级，且降级路径要维护两套。
 
-**（d）收益侧**
+**（d）收益侧：缺的那 2 条到底是什么**
 
-`kb_prepare` 已经用确定性通道做到 **11/13 = 84.6%**，缺的 2 条是：
-「登录 鉴权 → 错误处理与日志」（跨主题，靠 scope 通道本可以命中，是预算/去重问题）
-与「登录 鉴权 → 第三方登录.md」（1392 token 超 `maxItemTokens:1200`，被整篇排除）。
+`kb_prepare`（L3-c 修复前）做到 11/13，缺 2 条，逐条查过：
 
-**这两条都不是语义问题，embedding 解决不了它们。**
-真正需要语义的是「认证 ↔ 登录」这类，但这类查询在代码场景里占比远低于「搜函数名/路径/配置项」。
+| 缺的 GT | 直接原因 | embedding 能解决吗 |
+|---|---|---|
+| `zh/content/核心功能模块/第三方登录.md`（1392t） | 超 `maxItemTokens:1200`，**被整篇排除**（`notes` 明确写出） | ❌ 与语义无关，是预算上限 |
+| `knowledge/zh/横切主题/错误处理与日志.md`（454t，scope `**`） | 在「登录 鉴权」的候选里，但被 HIGH 层配额与预算挤掉 | ❌ 它**已经是候选**了，问题在排序/配额 |
+
+**两条都不是"检索不到"，而是"检索到了但没给"。** embedding 对这两条毫无帮助。
+
+真正需要语义的只有「认证 ↔ 登录」这一类（实测 `第三方登录.md` 全文 0 次出现「认证」）。
+但这类查询在代码场景里的占比远低于「搜函数名 / 路径 / 配置项」，而后者当前**完全不可用**（Q8：路径查询排 98 位）。
+**先补确定性检索的缺口，再谈语义——这个顺序不能反。**
 
 **结论：本机可以跑 embedding，但在当前 chunk 形态下收益不抵成本。
-建议顺序：修 P0 → 切块 → 语料分层 → 重测 GT → 若同义召回仍是瓶颈，再评估 embedding。**
+建议顺序：修 P0-4（dedupe）→ 复测 P0-2（语料分层）→ 切块 → 补确定性检索 → 重测 GT
+→ 若同义召回仍是瓶颈，再评估 embedding。**
 
 ### 6.6 结果合并与重排
 
@@ -666,24 +818,31 @@ N 从 10 涨到 800，同一相关文档 0.8169 → 0.6906）。建议：
    这与 P1 `candidates.mjs:12-13` 的「候选集是追加式累加不是逐级替换」一致，可直接复用。
 2. **层内用 RRF（Reciprocal Rank Fusion）而非分数相加**：`score = Σ 1/(k + rank_i)`，`k=60`。
    RRF 只用**排名**不用分数，天然免疫规模漂移与量纲差异（记忆 ×3、余弦 [0,1]、BM25 无界）。
-   这一点对当前代码尤其重要：`vector.js:152` 的 ×3 权重已经让分数超出 [0,1]。
+   这一点对当前代码尤其重要：`lib/vector-rank.mjs:81` 的 ×3 权重已经让分数超出 [0,1]。
+   实现已就绪：`lib/vector-bm25.mjs:59` `rrfFuse`。
 3. **预算填充（替代阈值）**：按分数从高到低填，填到 token 预算为止。P1 的 `budget.mjs` 已实现这套，
    `kb_search` 可以复用它，而不是返回固定 topN。
 
+**但注意 §6.4 的教训**：RRF 是"免疫量纲差异"的工具，**不是"修复差排名"的工具**。
+把 46.2% 的列表与 23.1% 的列表 RRF 融合，结果只会落在两者之间（实测 38.5%）。
+**RRF 必须建立在两路都还不错的前提下。**
+
 ### 6.7 P1 的 L1~L5 已覆盖 / 仍缺（汇总）
 
-| 能力 | P1 现状 | 缺口 |
+| 能力 | P1 现状（当前工作区） | 缺口 |
 |---|---|---|
 | 已知文件路径 → 知识 | ✅ L1（`candidates.mjs:114`） | 覆盖率仅 45.7%（`mapping_missing` 高频） |
 | 已知模块 → 知识 | ✅ L2（`candidates.mjs:146`） | 隐式模块无 scope，只能靠目录名 |
-| 关键词 → 标题 | ✅ L3-a（`candidates-levels.mjs:15`） | 只匹配 name/path，不匹配正文小节标题 |
-| 关键词 → 正文相似度 | ❌ L3-c 失效（P0-1） | 修 bug 后才有 |
-| 自然语言 → 模糊候选 | ❌ L4 失效（P0-1） | 修 bug 后才有 |
+| 关键词 → 标题 | ✅ L3-a（`candidates-levels.mjs:34-44`） | 只匹配 name/path，不匹配正文小节标题 |
+| 关键词 → 正文相似度 | ✅ L3-c（`candidates-levels.mjs:50-62`，审计中已修复） | 接通后会被 P0-4 的 dedupe 吃掉收益 |
+| 自然语言 → 模糊候选 | ✅ L4（`candidates-levels.mjs:68-86`，审计中已修复） | 同上；且 L4 无分数阈值，噪声大 |
 | 空结果 → 领域地图 | ✅ L5 | 无 |
-| **符号 / 函数名 / 配置项精确检索** | ❌ | 需新建符号索引通道 |
+| **候选去重的正确性** | ❌ P0-4：跨模块按 basename 淘汰，68.2% 不可见 | 改为「模块 + basename」，并按 score/level 而非 token 数淘汰 |
+| **丢弃的可追溯性** | ❌ 设计要求的 `superseded_by` 字段不存在 | 实测 `gap.items` 中 superseded 条目 0 条 |
+| **符号 / 函数名 / 配置项精确检索** | ❌ | 需新建符号索引通道（可复用 `lib/graph` 的 nodes） |
 | **片段级返回（行号+摘要）** | ❌ | 需切块 + 改返回契约 |
 | **索引新鲜度自愈** | ❌ `kb_search` 不刷新 | 需在 search 前挂 `pipeline.refresh`（限频已在 `pipeline.js:8`） |
-| **语料分层（元数据不入检索）** | ✅ P1 的 `loadUnits` 只读 `.md` | `kb_search` 侧未对齐 |
+| **语料分层（元数据不入检索）** | ✅ P1 的 `loadUnits` 只读 `.md`（66 个 Unit 里 0 个 yaml）；`kb_search` 侧已在 `c56269f` 补上 | 需重建索引后复测 |
 | **同义/近义** | ❌ | 唯一真正需要 embedding 的缺口 |
 
 ---
@@ -694,13 +853,16 @@ N 从 10 涨到 800，同一相关文档 0.8169 → 0.6906）。建议：
 
 **不是。**
 
-- 索引存的是 **token JSON 数组**（`vector.js:89`），不是向量。
-- 检索是 **稀疏词袋 TF-IDF + 余弦**（`vector.js:133/142-152`）。
+- 索引存的是 **token JSON 数组**（`vector.js:90`），不是向量。
+- 检索是 **稀疏词袋 TF-IDF + 余弦**（`lib/vector-rank.mjs:62/70-81`）。
 - **零处**调用 `embed()`；`embedding.js:78-82` 的 `embed()` 是 `throw` 骨架。
-- `embedding.js` 唯一的消费方式是往返回值里塞状态字段（`vector.js:56`），**不参与任何打分**。
+- `embedding.js` 唯一的消费方式是往返回值里塞状态字段（`vector.js:57`），**不参与任何打分**。
 
 数学形式是余弦，语义来源是**字面匹配**。称其为「向量检索」在技术上不成立，
-称其为「混合检索」（`schema-search.mjs:37`）也不成立——只有一路检索器。
+称其为「混合检索」（`schema-search.mjs:37`）也不成立——**只有一路检索器**。
+
+> 注：审计期间落地的 `algorithm` 参数（`tfidf`/`bm25`/`hybrid`）确实让「两路融合」成为可能，
+> 但它**默认关闭**（`tfidf`），且 `hybrid` 实测 38.5% 低于基线。所以"混合检索"目前仍是名称而非事实。
 
 ### 7.2 建议保留 / 放弃 / 新建
 
@@ -710,20 +872,23 @@ N 从 10 涨到 800，同一相关文档 0.8169 → 0.6906）。建议：
 | **保留** | P1 的 L1/L2/L3-a/L5 | 实测贡献了 84.6% 召回的**全部**；确定性信号在知识层语料上优于词法 |
 | **保留** | 存储层增量能力 | `INSERT OR REPLACE` + 唯一索引 + mtime 粗筛已具备，实测 33 ms vs 261 ms |
 | **放弃** | 裸余弦的分数排序（改用分层 + RRF） | `corr(占比,分数)=0.899`，短文档偏置是结构性的 |
-| **放弃** | 元数据文件进知识层检索 | 11.7% 名额浪费 + 3 次 top1 污染 |
+| **放弃** | 元数据文件进知识层检索 | 11.7% 名额浪费 + 3 次 top1 污染（代码已修，见 P0-2） |
 | **放弃** | `fnv1a` 与「哈希向量」措辞 | 死代码 + 误导；要么删，要么接进真实流程 |
 | **新建** | 确定性检索层（路径/符号/精确文本） | Q8 实测：路径查询排 98 位、`LOAD_SERVER_CFG` 零命中 |
 | **新建** | 片段级返回（行号 + heading + snippet） | 一次 top5 全读 4,500~7,500 token，且随文件增长 |
-| **暂缓** | BM25 | 当前切块下实测 23.1% < 46.2%；切块后重测 |
+| **暂缓** | BM25 设为默认 | 当前切块下实测 23.1% < 46.2%；`hybrid` 38.5% 也低于基线。实现已就绪（`lib/vector-bm25.mjs`），切块后重测再定 |
 | **暂缓** | 本地 embedding | +293 MB 原生依赖 + 91 MB 模型，且 62.3% chunk 超 512 token 需先重切块 |
 | **暂缓** | API embedding | 违背本地定位，且断网降级要维护两套 |
 | **不动** | 知识图谱 | 与检索解耦，既没帮忙也没拖累（`lib/prepare/*` 零引用） |
 
 ### 7.3 建议的实施顺序（本阶段不实施）
 
-1. **修 P0-1**（L3-c/L4 前缀 bug）——一行级改动，但会让 P1 的 `levelTrace` 语义从「L3/L4 恒 0」变成真实数字，
-   必须先修再做任何调参，否则所有评测都是在测一个残废系统。
-2. **修 P0-2**（元数据剔除）——`collectFiles` 或 `search` 侧加过滤，成本极低，实测收益明确（消掉 11.7% 名额浪费）。
+1. **修 P0-4**（`dedupeByTopic` 跨模块淘汰）——**必须排第一**。实测：不修它，接通 L3-c 反而掉 1 条召回
+   （11/13 → 10/13），且 68.2% 的 Unit 永久不可见。改法：去重键从 basename 改成「模块段 + basename」，
+   同 rank 时按 `score` 降序而非 `tokens` 升序；同时补上设计要求的 `superseded_by` 字段。
+   **验证标准**：`dedupeByTopic` 后保留数应从 21 回到 66（只保留真正的卡片/页面同主题对）。
+2. **复测 P0-2**（元数据剔除，代码已在 `c56269f`）——重建 `yiqi-panel` 索引后跑同一份 GT，
+   确认 yaml 不再出现，且**空出的名额让位给正文而不是源码**。
 3. **修 P0-3**（`console.log` → `console.error`）——11 处，纯机械改动，但影响 stdio 模式的协议正确性。
 4. **挂索引新鲜度**（P1-2）——在 `kb_search` 前调 `pipeline.refresh`（限频逻辑已有）。
 5. **切块 + 片段返回**（P1-1）——本阶段只评估，源码切块属 P2。
@@ -731,12 +896,22 @@ N 从 10 涨到 800，同一相关文档 0.8169 → 0.6906）。建议：
 7. **重排改造**（分层 + RRF + 预算）——必须在 1~6 之后，否则测不出真实效果。
 8. **重新评估 BM25 与 embedding**——用同一份 GT 做 A/B，**不允许凭直觉选型**。
 
-### 7.4 一条必须写进规范的约束
+### 7.4 三条必须写进规范的约束
 
-> **任何检索改动都必须用 §4.1 的 GT 做前后 A/B，并把数字写进提交说明。**
-> 本轮实测已经证伪了两个"看起来显然有效"的改动：
-> 切块（46.2% → 46.2%，无变化）与 top-K 重排（53.8% → 53.8%，无变化）。
-> **凭直觉调检索参数，在本项目已经失败过两次。**
+> **① 任何检索改动都必须用 §4.1 的 GT 做前后 A/B，并把数字写进提交说明。**
+> 本轮实测已经证伪了四个"看起来显然有效"的改动：
+> 切块（46.2% → 46.2%）、top-K 重排（53.8% → 53.8%）、
+> **接通 L3-c（84.6% → 76.9%，反而变差）**、**接通 L3-c + 关 dedupe（84.6% → 84.6%，零收益）**。
+> **凭直觉调检索参数，在本项目已经失败过四次。**
+>
+> **② 修召回通道之前，先修下游淘汰规则。**
+> P0-4 的教训：召回变宽 ≠ 最终结果变好，因为下游 `dedupeByTopic` 会按体积淘汰。
+> 任何"多召回一些"的改动，都必须同时验证「最终 provided 的召回」，不能只看 `levelTrace.added`。
+>
+> **③ 静默降级必须可观测。**
+> P0-1 能存活一整个阶段，是因为 `catch (e) { /* 静默跳过 */ }` + `if (!u) continue` 双重吞错。
+> 检索通道的降级应当计入返回值的 `trace`（如 `trace.channels: {L3c: {ok, hits, mapped, dropped}}`），
+> 让"通道接通了但映射不上"这种半失效状态可见。
 
 ---
 
@@ -756,6 +931,38 @@ N 从 10 涨到 800，同一相关文档 0.8169 → 0.6906）。建议：
 
 这是本轮**最重要的发现**：一个静默失效了整整一个阶段的检索通道，
 `try/catch` + `continue` 把错误完全吞掉，测试也没覆盖到（`test/prepare-recall.test.mjs` 测的是"过度召回"，不是"通道是否接通"）。
+审计过程中已修复（`normalizeHitPath`/`lookupUnit` + `test/prepare-vector-path.test.mjs`）。
+
+### A3b 修复 L3-c 反而降低端到端召回（详见 P0-4）
+
+这是本轮的**第二重要发现**，也是"改检索必须做端到端 A/B"最有力的证据。
+
+**2×2 实测矩阵（同一 GT、同一预算 2000）：**
+
+|  | dedupe 开 | dedupe 关 |
+|---|---|---|
+| **S1**：L3-c/L4 失效（审计起点） | 11/13 = 84.6% | 11/13 = 84.6% |
+| **S2**：L3-c 接通（审计终点） | **10/13 = 76.9%** | 11/13 = 84.6% |
+
+**两个都是坏消息：**
+1. 接通 L3-c 后，dedupe 把收益变成负数（11 → 10）。
+2. 修好 dedupe 后，接通 L3-c 也只是回到 11/13，**净收益 0**。
+
+**所以本轮最反直觉的结论是：把 L3-c 修通，对这份 GT 没有正向收益。**
+原因是这 4 个查询的 GT 文档全部已经被 L1/L2 的确定性通道找到，
+L3-c 只能贡献额外的非 GT 候选（实测「登录 鉴权」多了 `安全设计.md`、`概述.md`）。
+
+> **这不代表 L3-c 不该修**——它修的是"通道完全不通"这个正确性问题，
+> 且对 L1/L2 覆盖不到的任务（没有 files、模块名也不匹配）是唯一出路。
+> 但它证明了：**在知识层语料上，投入词法/语义召回之前，应该先把确定性通道的覆盖率（45.7%）补上。**
+
+### A3c 设计文档与实现的两处不一致
+
+1. **D3 语义被放大**：P1-DESIGN §4.2 的 D3 是「卡片与页面讲**同一主题**时留卡片」，
+   实现 `index.mjs:20-36` 变成「任意两个文件的 basename 相同就留一个」——把"同主题跨形态"放大成"同名跨模块"。
+2. **`superseded_by` 字段不存在**：设计 §4.2 要求"被 D3 剔除的页面必须出现在 `gap.omitted` 里并带 `superseded_by`"，
+   实测 `gap.items` 里 `reason` 含 `superseded` 的条目 **0 条**（`test/prepare-gap.test.mjs:89/207`
+   还断言「superseded 不进 items」）。**这是设计文档与实现的直接冲突，按要求报告而不静默取舍。**
 
 ### A4 知识图谱与检索完全解耦
 
@@ -780,6 +987,13 @@ N 从 10 涨到 800，同一相关文档 0.8169 → 0.6906）。建议：
 token **个数**是 32,254（去重 7,469）。此前文档中的「156602 tokens」是误读，
 **不影响任何结论**（该文件仍然是 207 个 chunk 里最大的，是第二名的 1.2 倍），但数字应更正。
 
+### A9 BM25 / RRF 的实测结论（新增，见 §6.4）
+
+审计期间工作区落地了 `lib/vector-rank.mjs` + `lib/vector-bm25.mjs`，使 `search()` 可切换三种算法。
+同一份 GT 实测：`tfidf` 46.2% / `bm25` 23.1% / `hybrid` 38.5%。
+**默认仍是 `tfidf`，行为未变。** BM25 的唯一正面效果是把 yaml 挤出 top5（2/20 → 0/20），
+但那用一行语料过滤就能做到（且已在 `c56269f` 做了）。
+
 ---
 
 ## 9. 复现方法
@@ -793,7 +1007,10 @@ token **个数**是 32,254（去重 7,469）。此前文档中的「156602 token
 | §4.6 切块模拟 | 按 `^## ` 切 `wiki/knowledge/zh/**` + `wiki/zh/content/**`，重算 TF-IDF |
 | §4.6 重排模拟 | 现有分数上剔除 `.yaml` + 同模块限 2 篇 |
 | §4.7 元数据污染 | `search(T, q, {topN:5})` 统计 `.yaml` 命中数 |
+| §6.4 三算法对照 | `search(T, q, {topN, algorithm: "tfidf"\|"bm25"\|"hybrid"})` |
 | P0-1 通道失效 | `loadUnits(T)` 的 path 集合 vs `search(T,q,{kind:"wiki"})` 的 hit.path 集合，求交集大小 |
+| P0-4 dedupe 伤害 | `loadUnits(T)` 66 个 Unit → 复刻 `index.mjs:20-36` 的 `dedupeByTopic` → 21 个 |
+| A3b 2×2 矩阵 | 复刻 `prepare` 的阶段 2.5/3/4，分别开关「L3-c 候选」与「dedupe」 |
 | P0-3 stdout 污染 | `spawn("node",["server.mjs"])`，发 `initialize`+`tools/call`，逐行 `JSON.parse` stdout |
 | P1-2 新鲜度 | 写新文件 → `search` → `ensureFresh` → `search` |
 | P1-5 增量 vs 全量 | `ensureFresh(T)` vs `ensureFresh(T,{force:true})` 计时与计数 |
