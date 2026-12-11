@@ -58,7 +58,10 @@ npm run fetch-model   # 可选：预下载语义模型（约 91MB，走 hf-mirro
 
 - **不下载也能跑**：检索自动降级为纯词袋（TF-IDF/BM25），主流程不报错，只是同义词搜不到
 - **下载了更准**：多一路语义通道，评测里 MRR 从 0.6 档提升到 0.767
-- 模型缓存在 `.cache/hf`，可用 `WIKI_EMBED_CACHE` 改位置；离线部署时把该目录一起拷过去即可
+- **不跑这条命令也会自动下载**：首次检索时 transformers.js 自己会拉（走镜像）。
+  `fetch-model` 的价值是把下载提前到安装阶段——离线部署、CI、或想一次装好时用
+- 模型缓存在 `.cache/hf`，可用 `WIKI_EMBED_CACHE` 改位置；离线部署时把这个目录一起拷过去
+- **完全断网也能跑**：下载失败只打一行日志，检索降级为纯词袋，不抛错不中断
 
 ### 跑起来
 
@@ -184,7 +187,7 @@ flowchart LR
 ├── vector.js / graph.js  # 检索与图谱的门面
 ├── embedding.js          # 语义 embedding 三通道探测
 ├── pipeline.js           # 索引维护编排（懒刷新/限频）
-├── .cache/hf/            # 语义模型（随仓库分发，约 91M）
+├── .cache/hf/            # 语义模型缓存（npm run fetch-model 下载，不入库）
 └── wiki/                 # 生成的知识库
     ├── zh/content/       #   Repo Wiki 页面
     ├── knowledge/        #   知识卡片 + 模块索引
@@ -196,7 +199,7 @@ flowchart LR
 ## 质量验证
 
 ```bash
-npm test        # 311 项
+npm test        # 320 项
 ```
 
 检索质量有量化基准（`test/retrieval-eval.test.mjs` + `test/fixtures/eval-queries.json`）：

@@ -23,10 +23,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { search } from "../vector.js";
+import { ensureFresh } from "../lib/vector-index.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, "..");
 const TOPK = 5;
+
+// 索引必须先建：wiki/index/ 是派生产物，不进版本库，新 clone 下来是空的。
+// 不建索引时 search 返回 0 条，评测会得出 hitRate=0% 的假结论——
+// 这不是检索坏了，是没索引。放在评测前显式建一次，让「clone → npm test」可直接跑通。
+let indexed = null;
+async function ensureIndexed() {
+  if (!indexed) indexed = ensureFresh(REPO, { force: true });
+  return indexed;
+}
 
 function loadQueries() {
   const raw = fs.readFileSync(path.join(HERE, "fixtures", "eval-queries.json"), "utf8");
@@ -42,6 +52,7 @@ function matches(hitPath, expectPath) {
 }
 
 async function evalOnce(queries, opts) {
+  await ensureIndexed();
   let hits = 0, rrSum = 0;
   const details = [];
   for (const q of queries) {

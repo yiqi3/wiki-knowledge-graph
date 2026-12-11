@@ -28,11 +28,16 @@ function makeProject() {
 test("autoRefresh 必须区分「刷新了」与「被限频跳过」", async () => {
   const base = makeProject();
   try {
-    const first = await autoRefresh(base, { force: true });
+    // 显式指定限频窗口，不依赖机器速度。
+    // 用默认 5 秒时，全量并发跑测的 CPU 争抢会让首次 refresh 耗时接近窗口，
+    // 第二次调用时窗口已过 → 断言偶发失败。这条测试验证的是「限频机制存在」，
+    // 不是「5 秒这个数字」，所以窗口大小应当显式指定。
+    const WINDOW = 60000;
+    const first = await autoRefresh(base, { force: true, minIntervalMs: WINDOW });
     assert.equal(first.synced, true, "force 刷新应真执行");
     assert.equal(first.skipped, false);
     // 紧接着再调一次（限频窗口内）——不 force 时会被跳过
-    const second = await autoRefresh(base);
+    const second = await autoRefresh(base, { minIntervalMs: WINDOW });
     assert.equal(second.skipped, true, "限频窗口内应被跳过");
     assert.equal(second.synced, false, "被跳过时 synced 必须为 false——否则调用方会误以为索引已同步");
   } finally { fs.rmSync(base, { recursive: true, force: true }); }
