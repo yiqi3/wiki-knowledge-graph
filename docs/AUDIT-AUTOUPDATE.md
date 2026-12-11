@@ -1,5 +1,7 @@
 # 自动更新现状审计 + 机制设计（任务书第一章 + 6.1）
 
+> **状态标记（2026-12-12 文档清点）**：本文是 2026-12-01 的历史审计留档，文中列出的 P0/G-A/G-B 缺口**均已修复并落地**（现行实现见 `lib/tools/changes.mjs`，该文件已从 `lib/tools/project.mjs` 拆出，文中行号因此失效）。仍被 `lib/move-detect.mjs`、`bin/git-hook.mjs` 引用，**路径不要改**。另：本文正文引用的 `docs/P1-DELIVERY.md` 已移到 `docs/archive/2026-12-01-P1-DELIVERY.md`（内容未改）。现状见 `docs/README.md`。
+
 > 本阶段只做审计与设计，**不含任何实现代码**。
 > 所有「现状」结论均标注代码位置（文件:行号），未经实测的推断会显式标「推断」。
 > 审计基线：HEAD `1d009f0` + 工作区未提交的 P0 修复（`lib/tools/context.mjs`、`lib/tools/project.mjs`、`test/check-changes-consistency.test.mjs`），163 测试全绿，服务 PID 474（单进程长驻，RSS 221MB）。

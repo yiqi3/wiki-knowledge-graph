@@ -1,5 +1,7 @@
 # P1 设计书：三级上下文供给架构（`kb_prepare`）
 
+> **状态标记（2026-12-12 文档清点）**：设计**仍有效**（`kb_prepare` 已按本文落地并在用），但正文有两处已与代码不符，**以代码为准**：① §1 的阶段 1~6 未包含后来落地的全量注入（`lib/prepare/full-inject.mjs`）与漂移检测（`lib/prepare/drift.mjs`）；② §2.5「本阶段没有真正的语义能力」只对 L3/L4 成立（两者显式 `semantic:false`），而 `kb_search` 已接入语义重排（`lib/vector-semantic.mjs`）。本文被 4 个模块注释引用，**路径不要改**。另：本文正文引用的 `docs/READONLY-AUDIT-R2.md` 与 `docs/P0-DELIVERY.md` 已移到 `docs/archive/2026-12-01-*.md`（内容未改）。
+
 > 状态：**仅设计，未写任何实现代码。** 本文不含任何 `.mjs` 业务模块。
 > 日期：2026-12-01
 > 依据材料：`docs/ARCH-REVIEW.md`（第一轮核对）、`docs/READONLY-AUDIT-R2.md`（第二轮只读核查）、`docs/P0-DELIVERY.md`（P0 交付）、`AGENTS.md`（项目级规则）

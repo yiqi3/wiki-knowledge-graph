@@ -1,5 +1,7 @@
 # 检索系统专项审计报告
 
+> **状态标记（2026-12-12 文档清点）**：本文是 2026-12-01 的历史审计留档。核心结论「全仓库零处调用 `.embed()`、语义不参与打分」**已被后续实现取代**：`embedding.js` 现支持 onnxruntime / transformers.js / OpenAI 兼容 API 三条通道，`lib/vector-semantic.mjs` 已接入检索重排（`vector.js` 调 `mixSemantic`）。其余缺陷的修复状态见 `docs/README.md`。仍被 `lib/vector-bm25.mjs` 引用 §4.3，**路径不要改**。
+
 > 对应任务书「第三章 3.1 首先审计真实实现」12 问 + §6.3，以及委派说明中要求的附加审计项。
 > 审计日期：2026-12-01　　审计对象：`vector.js` 及其 `lib/vector-*` 依赖链
 > 数据来源：本机 `/root/yiqi-panel`（207 chunk / 54 卡片 / 11 页面）与 `/root/wiki-knowledge-graph` 实测
