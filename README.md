@@ -26,7 +26,7 @@ Repo Wiki 是一个运行在**本地**的 MCP 服务器。它扫描代码仓库�
 | 增量更新 | 只更新受影响卡片/页面，不整库重建 |
 | 长期记忆 | 分层读取；写入靠依据文件证据，不靠语义相似 |
 | 知识图谱 | 多语言实体抽取（js/go/java/php/python），支持邻居展开 |
-| 人工编辑保护 | `<!-- human-edited -->` 区块在重新生成时保留 |
+| 人工编辑保护 | `<!-- human-edited: start id="x" -->` … `<!-- human-edited: end -->` 区块在重新生成时保留 |
 
 AI 的上下文有限，而项目知识分布在几百个文件里——全塞会超限，靠模型记忆会编造。
 Repo Wiki 在中间提供一层可检索的索引，并**主动提示知识漂移**（代码改了、知识库过期了）。
@@ -60,8 +60,8 @@ node server.mjs
 WIKI_MCP_PORT=9112 node server.mjs
 ```
 
-> 注意：本服务是 **MCP 服务器**，9112 端口说的是 MCP JSON-RPC 协议，不是网页。
-> Web UI 是可选功能，默认关闭（`WIKI_DISABLE_WEB=1`）；需要时用 `wiki web` 单独启动。
+> 注意：本服务是 **MCP 服务器**，9112 端口说的是 MCP JSON-RPC 协议。
+> Web UI 在 HTTP 模式下默认与 MCP 共用该端口（`GET /` 返回页面）；不需要时设 `WIKI_DISABLE_WEB=1` 关闭，也可用 `wiki web` 单独启动。
 
 ### MCP 客户端配置
 
@@ -83,12 +83,12 @@ WIKI_MCP_PORT=9112 node server.mjs
 | 变量 | 默认值 | 说明 |
 |------|--------|------|
 | `WIKI_MCP_PORT` | — | 设置后启用 HTTP 模式并监听该端口 |
-| `WIKI_DISABLE_WEB` | — | 设为 `1` 关闭 Web UI（常驻服务默认关闭） |
-| `WIKI_WEB_PORT` / `WIKI_WEB_TARGET` | 9113 / 启动目录 | Web UI 端口与展示的仓库根 |
-| `WIKI_MEMORY_DIR` | `~/wiki-memory` | 用户级记忆（GLOBAL.md）目录 |
+| `WIKI_DISABLE_WEB` | — | 设为 `1` 关闭 Web UI（`wiki service install` 生成的常驻单元会带上） |
+| `WIKI_WEB_PORT` / `WIKI_WEB_TARGET` | 未设置 / 启动目录 | Web UI 独立端口（不设则与 MCP 共用端口；`wiki web` 默认用 9113）与展示的仓库根 |
+| `WIKI_MEMORY_DIR` | `/root/wiki-memory` | 用户级记忆（GLOBAL.md）目录 |
 | `WIKI_CTX_LIMIT` | `120000` | 上游上下文窗口，决定全量注入阈值（×30%） |
 | `WIKI_EMBED_HOST` / `_CACHE` / `_DIM` | `hf-mirror.com` / `.cache/hf` / `512` | 模型下载镜像、缓存目录、维度兜底（注意：transformers.js 不认 `HF_ENDPOINT`） |
-| `WIKI_EMBED_MODEL` / `_API_KEY` / `_API_URL` / `_API_MODEL` | — | 可选通道：onnxruntime 本地模型 / OpenAI 兼容 API |
+| `WIKI_EMBED_MODEL` / `_API_KEY` / `_API_URL` / `_API_MODEL` | — | 可选通道：OpenAI 兼容 API；onnxruntime 本地模型分支目前是骨架（需自行接 tokenizer，否则 `embed()` 直接抛错） |
 | `WIKI_WEB_ONLY` | — | 设为 `1` 时本进程只挂 Web UI（`wiki web` 检测到 MCP 端口被占时自动设置） |
 
 语义通道全部不可用时**自动降级为纯词袋**，主流程不报错。
@@ -186,13 +186,13 @@ flowchart LR
 ## 质量验证
 
 ```bash
-npm test        # 273 项
+npm test        # 311 项
 ```
 
 检索质量有量化基准（`test/retrieval-eval.test.mjs` + `test/fixtures/eval-queries.json`）：
 12 条真实查询，两个指标——**hitRate**（召回）与 **MRR**（排序质量）。
 
-当前基线：**hitRate 90.0%、MRR 0.717**。断言采用「不得低于基线」而非「必须全中」，
+当前基线：**hitRate 90.0%、MRR 0.658**。断言采用「不得低于基线」而非「必须全中」，
 避免后人为通过测试而放宽基准。
 
 > 评测文件自身（`test/fixtures/`）必须排除在索引之外。它含全部查询原文，
@@ -200,11 +200,11 @@ npm test        # 273 项
 
 ## 已知局限
 
-- **语义区分度有限**：bge-small 的余弦挤在 0.35~0.45 窄带，区分能力弱
+- **语义区分度有限**：bge-small 的余弦整体偏低（实测两两余弦中位数约 0.32、最高约 0.67），区分能力弱
 - **块级索引已验证为负收益**（hitRate 80%→60%），已回退，不要重试除非先换更强模型
 - **无文件 watcher**：服务不知道要盯哪些项目，主动更新只能靠 git hook 或客户端调用
 - **图谱 calls 边未实现**：存在孤立函数节点
-- **本项目自身覆盖率约 35%**：`test/` 与过时的 `docs/` 审计报告未建卡
+- **本项目自身覆盖率约 59%**：`test/` 与过时的 `docs/` 审计报告未建卡
 
 ## 输出格式示例
 
