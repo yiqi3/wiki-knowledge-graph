@@ -8,7 +8,8 @@ import { getEmbedder } from "./embedding.js";
 import { getGlobalMemoryDir } from "./lib/paths.mjs";
 import { tokenize } from "./lib/vector-text.mjs";
 import { collectFiles, skipReason, kindOfPath } from "./lib/vector-collect.mjs";
-import { rankRows } from "./lib/vector-rank.mjs";
+import { rankRows, buildCorpus, applyExactTier } from "./lib/vector-rank.mjs";
+import { parallelScore, PARALLEL_MIN_DOCS } from "./lib/vector-parallel.mjs";
 import { openDbForWrite, openDbReadOnly } from "./lib/vector-db.mjs";
 import { corpusFor } from "./lib/vector-corpus-cache.mjs";
 import { applyScoreFloor, mixSemantic } from "./lib/vector-semantic.mjs";
@@ -79,32 +80,33 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   if (!opened.ok) return opened;
   const db = opened.db;
 
-  let rows;
+  // vec 列占数据量一半以上，但只有最后进结果的那几条真正用到它。
+  // 因此读库时不带 vec，等存活集确定后按 path 单条取——见下面的语义分支。
+  // 老库可能没有 vec 列（迁移失败）：探测失败即视为无语义，检索降级为纯词袋。
+  let rows, hasVec = false;
   try {
-    // 必须选出 vec：语义融合要用它算余弦。漏掉这一列时 mixSemantic 找不到任何向量，
-    // 会静默返回 null → semantic:false，看起来像「语义没启用」，极难排查。
-    // 老库可能没有 vec 列（迁移失败），此时回退到原查询。
-    try {
-      rows = kind
-        ? db.prepare("SELECT path, kind, tokens, vec FROM chunks WHERE kind = ?").all(kind)
-        : db.prepare("SELECT path, kind, tokens, vec FROM chunks").all();
-    } catch (inner) {
-      rows = kind
-        ? db.prepare("SELECT path, kind, tokens FROM chunks WHERE kind = ?").all(kind)
-        : db.prepare("SELECT path, kind, tokens FROM chunks").all();
-    }
+    try { db.prepare("SELECT vec FROM chunks LIMIT 1"); hasVec = true; } catch (inner) { hasVec = false; }
+    rows = kind
+      ? db.prepare("SELECT path, kind, tokens FROM chunks WHERE kind = ?").all(kind)
+      : db.prepare("SELECT path, kind, tokens FROM chunks").all();
   } catch (e) {
-    return { ok: false, error: { code: "index_schema_mismatch", message: "索引结构不匹配，请运行 kb_index 重建" } };
-  } finally {
-    // rows 已全量读入内存，立即释放只读句柄（避免长查询期间占住文件）
     db.close();
+    return { ok: false, error: { code: "index_schema_mismatch", message: "索引结构不匹配，请运行 kb_index 重建" } };
   }
 
   // 语料统计（词频表/IDF/平均长度）只随索引文件变化，按库文件 + kind 缓存复用，
   // 避免每次检索都重新解析全库 tokens（实测 192 个文件约 100ms，且随库规模线性增长）。
   const stats = corpusFor(indexPath(targetPath), kind, rows);
-  const fullScored = rankRows(rows, query, algorithm, memWeight, stats);
-  if (!fullScored) return { ok: true, total: 0, hits: [] };
+  // 大库（候选数超阈值）走线程池打分，小库直接单线程——小库省下的还不够跨线程复制成本。
+  // 并行失败一律回退单线程：并行是优化，不是必需。
+  let fullScored = null;
+  const corpus = buildCorpus(rows, query, stats);
+  if (corpus && corpus.cands.length >= PARALLEL_MIN_DOCS && algorithm === "tfidf") {
+    const par = await parallelScore(corpus, corpus.cands);
+    if (par) fullScored = applyExactTier(par.map((h) => ({ ...h, score: h.score * memWeight(h.path) })), corpus);
+  }
+  if (!fullScored) fullScored = rankRows(rows, query, algorithm, memWeight, stats);
+  if (!fullScored) { try { db.close(); } catch (e) { /* 忽略 */ } return { ok: true, total: 0, hits: [] }; }
   let scored = fullScored;
 
   // ⚠ 顺序很重要：先按词袋做下限过滤，再在存活条目里用语义分重排。
@@ -112,13 +114,25 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   // 词袋负责相关性判定，语义只负责召回内排序，不拥有否决权。
   const preFiltered = applyScoreFloor(scored, topN).kept;
   let semanticUsed = false;
-  if (semantic && embedding && embedding.enabled) {
-    const mixed = await mixSemantic(preFiltered, rows, query, kind);
+  if (semantic && embedding && embedding.enabled && hasVec) {
+    // 只取存活集这几条的向量：全表 vec 占数据量一半以上，但只有它们会被用到。
+    // 句柄在这里才关，因为要按 path 回查；取完立刻关，避免长查询占住文件。
+    let vecRows = preFiltered;
+    try {
+      const stmt = db.prepare("SELECT path, vec FROM chunks WHERE path = ?");
+      vecRows = preFiltered.map((h) => {
+        try { return { path: h.path, vec: stmt.get(h.path)?.vec }; } catch (e) { return { path: h.path }; }
+      });
+    } catch (e) { vecRows = []; }
+    const mixed = await mixSemantic(preFiltered, vecRows, query, kind);
     if (mixed) { scored = mixed.scored; semanticUsed = true; }
     else scored = preFiltered;
   } else {
     scored = preFiltered;
   }
+  // 句柄必须在这里关：上面按 path 取向量时还要用。
+  // 早退路径（无结果）在调用前已各自关闭，不会泄漏。
+  try { db.close(); } catch (e) { /* 已关闭或已失效，忽略 */ }
   // ⚠ 这里不能再调 applyScoreFloor：语义融合后分数抬到 0.6 量级，
   // 用新最高分再算一次阈值会把已通过的条目二次剔除（实测 3 条存活剪成 1 条）。
   const hits = scored.slice(0, topN).map((h) => {
