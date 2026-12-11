@@ -67,6 +67,28 @@ test("isSensitivePath：runtime/ 在任何深度都被拦（不只是顶层）",
   assert.equal(isSensitivePath(".keys/enc.key"), true);
 });
 
+test("runtime/ 提前剪枝不得改变「什么算源码」的结论", async () => {
+  // runtime 现在同时在两处出现：IGNORE_DIRS（glob 提前剪枝，快）
+  // 与 SENSITIVE_PATH_PATTERNS（路径兜底，稳）。
+  // 这是同一个判断的两种表达，不是两套口径——但若两者不一致，
+  // 就会出现「扫得到但被判敏感」或反之的错位。本测试钉死它们等价。
+  const dir = makeRepo();
+  try {
+    // runtime 下的源码文件（有合法扩展名）也必须被判非源码：
+    // 目录级的判断优先，不因为「扩展名看起来像源码」就放行
+    fs.writeFileSync(path.join(dir, "runtime", "conf.js"), "x");
+    assert.equal(isSourceFile("runtime/conf.js"), false,
+      "runtime/ 下即使扩展名合法也不算源码（目录级判断优先）");
+    const files = await collectSourceSet(dir);
+    assert.ok(!files.some((f) => f.startsWith("runtime/")), "扫描结果不得含 runtime/ 下任何文件");
+    // 嵌套的 runtime/ 同样不得进入源码集合
+    fs.mkdirSync(path.join(dir, "sub", "runtime"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "sub", "runtime", "y.js"), "x");
+    const again = await collectSourceSet(dir);
+    assert.ok(!again.some((f) => f.includes("runtime/")), "嵌套 runtime/ 也不得进源码集合");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test("collectSourceSet：只返回真实源码，垃圾与缓存全部剔除", async () => {
   const dir = makeRepo();
   try {

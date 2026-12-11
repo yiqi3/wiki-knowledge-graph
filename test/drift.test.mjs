@@ -104,6 +104,31 @@ test("代码未变但有源码从未被引用时状态为 gap，并按目录给�
   }
 });
 
+test("变更清单必须截断：大批量变更时返回体不得随变更数线性膨胀", async () => {
+  // 复刻实测场景：项目积压上千处变更后，每次检索都把上千个文件名读进上下文。
+  // 检测挂在每一次 kb_search 上，这条约束不守住，「用久了变慢」会复现。
+  const base = makeProject({ withCard: true });
+  try {
+    await writeBaseline(base);
+    // 造 120 个变更文件（远超 50 条的展示上限）
+    for (let i = 0; i < 120; i++) {
+      fs.writeFileSync(path.join(base, "src", "auth", "m" + i + ".js"), "export const x" + i + " = 1");
+    }
+    const d = await detectDrift(base);
+    assert.equal(d.status, "stale");
+    // 总数必须如实给出，不能被截断后的长度冒充
+    assert.equal(d.changes.total, 120);
+    assert.equal(d.changes.addedTotal, 120);
+    // 展示被截断
+    assert.ok(d.changes.added.length <= 50, "清单必须截断到 50 条内");
+    // 提示文案里的「等 N 个」必须用真实总数，不能写成「等 50 个」
+    assert.match(d.hint, /120 个/, "提示必须报真实总数，实际：" + d.hint);
+    assert.ok(!/等 50 个/.test(d.hint), "不得把截断后的长度当成总数");
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test("检测必须只读：不得推进快照、不得改写快照文件", async () => {
   const base = makeProject({ withCard: true });
   try {
