@@ -1,16 +1,7 @@
 // vector.js —— 本地混合检索：CJK 单字/二元组 + ASCII 词，TF-IDF 权重，余弦相似度
 // 零外部依赖。索引存放于 <repo>/wiki/index/vector/v5/index.db
-//
-// 职责边界（按用途拆分，各自的实现见 lib/ 下的模块）：
-//   索引维护（写）—— ensureFresh：建表/去重/建唯一索引 + 增量更新，走 openDbForWrite
-//   检索（只读）  —— search：绝不执行任何 DDL/DML，走 openDbReadOnly
-//   文本处理      —— lib/vector-text.mjs（分词/词频）
-//   文件收集      —— lib/vector-collect.mjs（扫哪些文件、跳过敏感文件）
-//   库打开策略    —— lib/vector-db.mjs（写/只读两种打开方式与结构化错误）
-//
-// 语义 embedding 可选增强（IMPROVEMENTS.md #6 骨架）：本模块默认走哈希向量检索，
-// embedding.js 提供可插拔探测；这里只做「状态上报」，不改变 chunks 表 schema、
-// 不改变打分主流程，仅把探测结果（enabled/name/dim）附在返回值里。
+// 职责边界：写路径（ensureFresh）在 lib/vector-index.mjs，检索（search）在本文件，
+// 其余按用途拆在 lib/vector-{text,collect,db,rank,semantic,corpus-cache}.mjs。
 import fs from "fs/promises";
 import path from "path";
 import { getEmbedder } from "./embedding.js";
@@ -19,6 +10,7 @@ import { tokenize } from "./lib/vector-text.mjs";
 import { collectFiles, skipReason, kindOfPath } from "./lib/vector-collect.mjs";
 import { rankRows } from "./lib/vector-rank.mjs";
 import { openDbForWrite, openDbReadOnly } from "./lib/vector-db.mjs";
+import { corpusFor } from "./lib/vector-corpus-cache.mjs";
 import { applyScoreFloor, mixSemantic } from "./lib/vector-semantic.mjs";
 // ensureFresh 的实现已拆到 lib/vector-index.mjs，此处转发导出保持既有引用不变
 export { ensureFresh } from "./lib/vector-index.mjs";
@@ -28,12 +20,9 @@ export const VECTOR_DB = path.join(VECTOR_DIR, "index.db");
 
 // 全局记忆（用户级）目录：仓库外统一存放，可用 WIKI_MEMORY_DIR 覆盖（与 server.mjs 的 kb_memory_* 同源）
 export const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
-// 记忆检索权重分层（仅影响记忆类文档，wiki/源码保持中性 ×1）：
-//   项目记忆最高 —— 当前仓库的约定/结论优先命中
-//   全局记忆最低 —— 跨项目通用偏好只作兜底，避免多项目内容打架挤占结果
-// 项目记忆取 2.0 不是 3.0：3.0 时 PROJECT.md 稍一长大就会把知识卡片与源码顶到后面
-// （实测 MRR 0.767 → 0.658，及格线 0.7 失守）。2.0 仍高于卡片权重 1.8 与源码 1.0，
-// 「记忆优先」的结论不变，只是不再一票压死。改动前请先跑 test/retrieval-eval.test.mjs。
+// 记忆检索权重：项目记忆 2.0 / 全局记忆 0.2（wiki 与源码中性 ×1）。
+// 项目记忆取 2.0 而非 3.0：3.0 会把卡片与源码顶到后面，MRR 跌出 0.7 及格线。
+// 改这个值前先跑 test/retrieval-eval.test.mjs。
 export const PROJECT_MEM_WEIGHT = 2.0;
 export const GLOBAL_MEM_WEIGHT = 0.2;
 
@@ -44,16 +33,9 @@ export function indexPath(targetPath) {
   return path.join(targetPath, VECTOR_DB);
 }
 
-// 记忆来源权重：PROJECT.md（项目级）最高、GLOBAL.md（用户级）最低，其余中性
-// wiki 知识产物的检索权重。
-//
-// 为什么必须加权：知识卡片是**人工提炼的高密度结论**，源码是原始实现。
-// 问「怎么让检索结果更准」时，卡片里的设计说明比 vector.js 的代码更直接回答问题。
-// 但实测未加权时卡片排第 15（分数 0.046），因为卡片文本更长、被 TF-IDF 余弦稀释。
-//
-// 1.8 的依据：实测该场景卡片需从 0.046 提到约 0.09 才能进前三，
-// 而 1.8 倍是「刚好越过源码噪声、又不至于让卡片压掉精确代码命中」的平衡点。
-// 精确标识符命中仍由 exact 置顶保护，不受此权重影响。
+// wiki 知识产物（卡片/Repo Wiki）的检索权重：1.8。
+// 不加权时卡片被 TF-IDF 余弦稀释到第 15 名；1.8 刚好越过源码噪声又不压掉精确命中。
+// 精确标识符命中由 exact 置顶保护，不受此权重影响。
 const WIKI_PRODUCT_WEIGHT = 1.8;
 
 function memWeight(rel) {
@@ -83,31 +65,13 @@ async function embeddingStatus() {
   }
 }
 
-// 增量模式的文件集：调用方点名要重建的文件（kb_index files:[...]）。
-// 三个必须处理的分支，全部来自 collectFiles 的过滤口径（skipReason 是它的单一来源）：
-//   路径本身不可索引（敏感文件/忽略目录/扩展名）→ 跳过并回报原因，绝不写库
-//   文件已不存在（删除）→ 删掉对应 chunk，这正是「增量」该做的事
-//   文件存在 → 按 rel 重新收集 kind/mtime，与全量模式同一条写入路径
-// 索引维护（写路径）已拆到 lib/vector-index.mjs：ensureFresh 及其依赖的
-// collectNamedFiles / 语义向量入库都在那里。本文件只保留检索（只读）编排。
+// 增量模式（kb_index files:[...]）的三个分支：不可索引 → 跳过并回报原因；
+// 文件已消失 → 删 chunk；文件存在 → 与全量同一条写入路径。过滤口径见 skipReason。
 
-// 检索：默认 TF-IDF + 余弦，可用 algorithm 切换到 BM25 或 RRF 混合。返回按得分排序的命中。
-//
-// algorithm 的三种取值（打分实现见 lib/vector-rank.mjs 与 lib/vector-bm25.mjs）：
-//   "tfidf"（默认）—— 现有实现，语义与改动前逐位一致，A/B 的基线
-//   "bm25"         —— 长度归一化，针对审计 §4.3 的「余弦偏好短文档」（corr = 0.899）
-//   "hybrid"       —— 两套各跑一遍再按排名做 RRF 融合，免疫两套分数的量纲差异
-// 默认值保持 tfidf：既有调用方（lib/prepare/candidates-levels.mjs）不受影响。
-//
-// 只读打开（openDbReadOnly）：检索不得写库，无写权限环境也能正常降级查询。
-// 打开失败返回结构化 error（index_unavailable / index_permission_denied /
-// index_schema_mismatch），由上层给出「建索引 / 修权限 / 重建索引」的具体指引。
-// 语义增强与相关度下限的具体实现见 lib/vector-semantic.mjs：
-//   applyScoreFloor —— 相对相关度下限（项目越大返回越干净）
-//   mixSemantic     —— 语义余弦融合（解决同义词搜不到）
-//   fingerprint     —— 索引期的语义指纹提取
-// 顺序铁律：先 applyScoreFloor 过滤，再 mixSemantic 重排——反过来会让
-// 语义分把不相关条目放进来（见该文件头注释的实测回归）。
+// 检索：默认 TF-IDF + 余弦，algorithm 可切 bm25（长度归一化）或 hybrid（RRF 融合）。
+// 只读打开，检索不得写库；打开失败返回结构化 error 由上层给修复指引。
+// 顺序铁律：先 applyScoreFloor 过滤，再 mixSemantic 重排——反过来会让语义分
+// 把不相关条目放进来（实测回归见 lib/vector-semantic.mjs 文件头）。
 
 export async function search(targetPath, query, { topN = 5, kind = null, algorithm = "tfidf", semantic = true } = {}) {
   const embedding = await embeddingStatus();
@@ -136,17 +100,16 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
     db.close();
   }
 
-  let scored = rankRows(rows, query, algorithm, memWeight);
-  if (!scored) return { ok: true, total: 0, hits: [] };
+  // 语料统计（词频表/IDF/平均长度）只随索引文件变化，按库文件 + kind 缓存复用，
+  // 避免每次检索都重新解析全库 tokens（实测 192 个文件约 100ms，且随库规模线性增长）。
+  const stats = corpusFor(indexPath(targetPath), kind, rows);
+  const fullScored = rankRows(rows, query, algorithm, memWeight, stats);
+  if (!fullScored) return { ok: true, total: 0, hits: [] };
+  let scored = fullScored;
 
-  // ⚠ 顺序很重要：先按词袋做下限过滤，再在**存活条目**里用语义分重排。
-  //
-  // 为什么不能反过来：bge 模型对长文档的余弦天然偏高（不相关文档也能到 0.4+），
-  // 如果先用语义融合再过滤，「量子计算模块怎么实现的」这种完全不相关的查询
-  // 会因为某文档语义分偏高而通过阈值——实测回归 test/prepare-relevance（应 0 条变 1 条）。
-  //
-  // 正确设计：词袋负责「相关性判定」（哪些条目能进结果），语义负责「召回内排序」
-  // （把同义词命中的往前推）。语义不拥有否决权，也不拥有独立召回首权。
+  // ⚠ 顺序很重要：先按词袋做下限过滤，再在存活条目里用语义分重排。
+  // 反过来会让语义分把不相关条目放进来（实测回归 test/prepare-relevance 应 0 条变 1 条）。
+  // 词袋负责相关性判定，语义只负责召回内排序，不拥有否决权。
   const preFiltered = applyScoreFloor(scored, topN).kept;
   let semanticUsed = false;
   if (semantic && embedding && embedding.enabled) {
@@ -156,11 +119,8 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   } else {
     scored = preFiltered;
   }
-  // ⚠ 这里**不能**再调一次 applyScoreFloor。
-  // 上面已经过滤过了；语义融合后分数整体抬到 0.6 量级，若用新最高分再算一次阈值，
-  // 会把原本通过词袋过滤的条目二次剔除（实测：3 条存活被剪成 1 条，
-  // 且 semantic 字段全丢，表现为「语义好像没生效」）。
-  // 下限只负责「词袋相关性判定」这一次，之后只做排序。
+  // ⚠ 这里不能再调 applyScoreFloor：语义融合后分数抬到 0.6 量级，
+  // 用新最高分再算一次阈值会把已通过的条目二次剔除（实测 3 条存活剪成 1 条）。
   const hits = scored.slice(0, topN).map((h) => {
     // exact 与 semantic 都必须透出：调用方（以及排查问题的人）要能看出
     // 「这条是标识符精确命中」「这条是同义词语义命中」还是「词袋碰巧相似」。
@@ -173,7 +133,8 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   const out = { ok: true, total: scored.length, hits, embedding };
   if (semanticUsed) out.semantic = true;
   // 被下限剔除的条数必须透出：否则调用方看到「只回 2 条」会以为库里只有 2 条。
-  const preDropped = applyScoreFloor(rankRows(rows, query, algorithm, memWeight) || [], topN).dropped;
+  // 复用上面那次排序结果：重跑一遍 rankRows 会让单次检索的计算量翻倍。
+  const preDropped = applyScoreFloor(fullScored, topN).dropped;
   if (preDropped > 0) out.droppedLowScore = preDropped;
   return out;
 }
