@@ -35,9 +35,11 @@ Repo Wiki 在中间提供一层可检索的索引，并**主动提示知识漂�
 
 ### 环境要求
 
-- **Node.js >= 22.5**（使用内建 `node:sqlite`）
-  - 22.5–23.3 需加 `--experimental-sqlite` 标志，23.4+ 起稳定无需标志
-  - 推荐直接用 Node 24 LTS 或更新版本（本项目在 v24 / v26 上验证）
+- **Node.js >= 23.4**（使用内建 `node:sqlite`，该版本起无需 `--experimental-sqlite` 标志）
+  - 22.5–23.3 也能跑，但要自己加 `--experimental-sqlite`；本项目未在 22.x 上验证过，不保证
+  - **本项目实际验证过的只有 v24 / v26**，推荐直接用 Node 24 LTS 或更新版本
+  - 说明：`package.json` 的 `engines` 写的是 `>=22`，那是「语法上能跑」的下限，
+    与上面「已验证」不是一回事——低于 23.4 请按需自行加标志并自测
 - Git >= 2.30
 
 ### 安装
@@ -100,10 +102,10 @@ WIKI_MCP_PORT=9112 node server.mjs
 | 命令 | 说明 |
 |------|------|
 | `wiki check [--json]` | 漂移检测。退出码：0=干净，1=有漂移，2=执行失败 |
-| `wiki index [--incremental]` | 索引刷新 |
+| `wiki index [--incremental]` | 索引刷新。`--incremental` 只重建变更文件；变更数超过清单上限（50/类）时自动退回全量，并在 stderr 说明原因 |
 | `wiki sync` | 检测→有变更则刷新（git hook 调这个） |
 | `wiki hook install\|uninstall\|status` | 安装/卸载 git hook（post-commit、post-merge） |
-| `wiki web [--port N] [--web-port N] [--target 路径]` | 前台启动 Web UI |
+| `wiki web [--port N] [--web-port N] [--target 路径] [--open-port]` | 前台启动 Web UI。默认**只检查**防火墙并提示放行命令；`--open-port` 才用 sudo 自动放行 |
 | `wiki service install\|uninstall\|status` | systemd 开机自启管理 |
 
 **为什么需要 CLI**：MCP 是「客户端问了才答」的被动通道，无法主动发现代码变更。

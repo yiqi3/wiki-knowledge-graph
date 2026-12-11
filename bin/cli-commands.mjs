@@ -61,14 +61,41 @@ export async function cmdCheck(argv) {
 // --incremental 只刷新有变更的文件（默认全量，与 MCP 行为一致）
 export async function cmdIndex(argv) {
   const opts = parseSubArgs(argv);
-  const incremental = argv.includes("--incremental");
+  const wantIncremental = argv.includes("--incremental");
   const root = resolveRepoRoot(opts.target);
-  const r = await refresh(root, { force: true });
+
+  // 增量靠变更检测给出「哪些文件变了」。检测结果里的清单是截断过的（返回体会被
+  // agent 读进上下文，不能给全量），所以清单一旦被截断就必须退回全量——
+  // 只刷前 50 个文件、剩下几百个静默不刷，比全量慢一点危险得多。
+  let files = null;
+  let fallback = null;
+  if (wantIncremental) {
+    const d = await detectDrift(root);
+    const c = d?.changes;
+    if (!c) {
+      fallback = "变更检测不可用";
+    } else if (c.total === 0) {
+      out(opts, "✓ 无变更，无需刷新", { ok: true, incremental: true, vector: { added: 0, updated: 0, removed: 0 }, graph: null });
+      return 0;
+    } else {
+      const listed = (c.changedTotal || 0) + (c.addedTotal || 0) + (c.removedTotal || 0);
+      const given = c.changed.length + c.added.length + c.removed.length;
+      if (given < listed) fallback = `变更 ${listed} 处，超过清单上限 ${given}`;
+      else files = [...c.changed, ...c.added, ...c.removed];
+    }
+    if (fallback) console.error(`⚠ 增量不可用（${fallback}），退回全量刷新`);
+  }
+
+  const r = files
+    ? await refresh(root, { force: true, files })
+    : await refresh(root, { force: true });
   const v = r.vector || {};
+  const incremental = Array.isArray(files);
   out(opts,
     `✓ 索引已刷新：新增 ${v.added || 0} / 更新 ${v.updated || 0} / 移除 ${v.removed || 0}`
       + (r.graph ? `；图谱 ${r.graph.nodes} 节点` : ""),
-    { ok: true, incremental, vector: v, graph: r.graph ? { nodes: r.graph.nodes, edges: r.graph.edges } : null });
+    { ok: true, incremental, incrementalFallback: fallback, files: incremental ? files.length : null,
+      vector: v, graph: r.graph ? { nodes: r.graph.nodes, edges: r.graph.edges } : null });
   return 0;
 }
 

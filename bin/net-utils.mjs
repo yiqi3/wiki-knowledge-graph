@@ -44,9 +44,12 @@ export function portInUse(port) {
   });
 }
 
-// 检查防火墙是否放行端口，未放行则自动放行（ufw / firewalld；需要 sudo）。
-// 两者都未启用时视为放行，不做任何处理。
-export function ensurePortOpen(port) {
+// 检查防火墙是否放行端口。两者都未启用时视为放行，不做任何处理。
+//
+// 默认只检查并打印命令提示，**不自动执行 sudo**：启动一个网页界面顺手改系统防火墙规则
+// 是越权副作用——用户没同意过改网络配置，而且这一步会卡在 sudo 密码提示上，
+// 让「一条命令启动」变成「一条命令卡住」。要自动放行需显式传 { auto: true }。
+export function ensurePortOpen(port, { auto = false } = {}) {
   const tcp = `${port}/tcp`;
   const hasRule = (out) => new RegExp(`(^|\\s)${tcp}(\\s|$)`).test(out);
 
@@ -55,6 +58,10 @@ export function ensurePortOpen(port) {
   if (ufw.status === 0 && /Status:\s*active/.test(ufw.stdout)) {
     if (hasRule(ufw.stdout)) {
       console.log(`✓ 防火墙已放行 ${tcp}（ufw）`);
+      return;
+    }
+    if (!auto) {
+      console.log(`⚠ ufw 已启用但未放行 ${tcp}。局域网访问需要先执行: sudo ufw allow ${tcp}`);
       return;
     }
     console.log(`⚠ 检测到 ufw 已启用但未放行 ${tcp}，尝试自动放行…`);
@@ -70,6 +77,10 @@ export function ensurePortOpen(port) {
     const q = spawnSync("firewall-cmd", ["--query-port", tcp], { encoding: "utf8", timeout: 8000 });
     if (q.status === 0) {
       console.log(`✓ 防火墙已放行 ${tcp}（firewalld）`);
+      return;
+    }
+    if (!auto) {
+      console.log(`⚠ firewalld 未放行 ${tcp}。局域网访问需要先执行: sudo firewall-cmd --permanent --add-port=${tcp} && sudo firewall-cmd --reload`);
       return;
     }
     console.log(`⚠ 检测到 firewalld 未放行 ${tcp}，尝试自动放行…`);

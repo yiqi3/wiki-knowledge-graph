@@ -31,12 +31,13 @@ const UNIT_PATH = `/etc/systemd/system/${SERVICE}`;
 
 // ---- 参数解析 ----
 function parseArgs(argv) {
-  const opts = { port: DEFAULT_PORT, webPort: DEFAULT_WEB_PORT, target: null };
+  const opts = { port: DEFAULT_PORT, webPort: DEFAULT_WEB_PORT, target: null, openPort: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--port") opts.port = Number(argv[++i]);
     else if (a === "--web-port") opts.webPort = Number(argv[++i]);
     else if (a === "--target") opts.target = argv[++i];
+    else if (a === "--open-port") opts.openPort = true;
     else if (a === "--help" || a === "-h") { printHelp(); process.exit(0); }
   }
   return opts;
@@ -58,9 +59,10 @@ function printHelp() {
 设计: Web UI 展示哪个仓库由「运行 wiki web 命令的目录」决定（--target 可覆盖），换项目零配置：
       cd <项目> && wiki web 即可；MCP endpoint ${DEFAULT_PORT} 由常驻服务/本进程提供，互不冲突。
 用法:
-  wiki web [--port <MCP端口>] [--web-port <Web端口>] [--target <仓库根>]
+  wiki web [--port <MCP端口>] [--web-port <Web端口>] [--target <仓库根>] [--open-port]
       前台启动（Web UI 跟随当前目录；MCP 端口被常驻服务占用时自动只起 Web，Web 端口被占自动顺延）。
       --target 缺省为当前目录；启动前检查该目录是否存在 wiki/，没有则拒绝启动。
+      --open-port 允许用 sudo 自动放行防火墙（默认只检查并提示命令，不改系统配置）。
   wiki service install [--port <MCP端口>]
       注册 systemd 开机自启服务并立即启动（纯 MCP 常驻，全地址监听）。
   wiki service uninstall
@@ -94,7 +96,7 @@ async function cmdWeb(opts) {
   if (!mcpBusy) console.log(`  MCP endpoint: http://127.0.0.1:${port}/mcp`);
   printAccessURLs(webPort);                      // 输出回环 + 所有局域网地址（Web 端口）
   console.log("  （Ctrl+C 停止）");
-  ensurePortOpen(webPort);   // 检查 Web 端口放行，未放行自动放行（ufw / firewalld）
+  ensurePortOpen(webPort, { auto: opts.openPort });   // 默认只检查并提示，不自动改防火墙
 
   const env = {
     ...process.env,
