@@ -10,6 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import { isCoverageSource, collectSourceSet } from "../lib/source-set.mjs";
 import { collectCoverageFiles } from "../lib/products.mjs";
+import { handle } from "../lib/tools/admin.mjs";
+import { ctx } from "../lib/tools/context.mjs";
 
 function makeRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"));
@@ -47,6 +49,23 @@ test("collectCoverageFiles 排除测试，collectSourceSet 仍包含测试", asy
     assert.ok(!cov.includes("test/core.test.mjs"), "覆盖率分母不得包含测试文件");
     assert.ok(cov.includes("lib/core.mjs"), "业务代码必须在分母里");
     assert.ok(cov.length < all.length, "分母必须小于全量源码集");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("kb_stats 的 source.total 与 collectCoverageFiles 同一口径（不含测试）", async () => {
+  const dir = makeRepo();
+  try {
+    const kd = path.join(dir, "wiki", "knowledge", "zh");
+    fs.mkdirSync(kd, { recursive: true });
+    fs.writeFileSync(path.join(kd, "core.md"),
+      "---\nkind: card\nname: 核心\ncategory: 业务逻辑\nscope: [\"lib/core.mjs\"]\nsource_files: [\"lib/core.mjs\"]\n---\n\n## 说明\n\n核心逻辑。\n");
+
+    const res = await handle("kb_stats", { targetPath: dir }, ctx);
+    const out = JSON.parse(res.text);
+    // 分母 = lib/core.mjs + bin/cli.mjs（两个业务文件），测试文件三个都不该算
+    assert.equal(out.source.total, 2, "kb_stats 分母必须排除 test/ 与 tests/");
+    assert.equal(out.source.referenced, 1);
+    assert.equal(out.source.coverage, "50.0%");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
