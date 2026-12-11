@@ -31,7 +31,10 @@ export const GLOBAL_MEMORY_DIR = getGlobalMemoryDir();
 // 记忆检索权重分层（仅影响记忆类文档，wiki/源码保持中性 ×1）：
 //   项目记忆最高 —— 当前仓库的约定/结论优先命中
 //   全局记忆最低 —— 跨项目通用偏好只作兜底，避免多项目内容打架挤占结果
-export const PROJECT_MEM_WEIGHT = 3.0;
+// 项目记忆取 2.0 不是 3.0：3.0 时 PROJECT.md 稍一长大就会把知识卡片与源码顶到后面
+// （实测 MRR 0.767 → 0.658，及格线 0.7 失守）。2.0 仍高于卡片权重 1.8 与源码 1.0，
+// 「记忆优先」的结论不变，只是不再一票压死。改动前请先跑 test/retrieval-eval.test.mjs。
+export const PROJECT_MEM_WEIGHT = 2.0;
 export const GLOBAL_MEM_WEIGHT = 0.2;
 
 // 分词对外仍然从本模块导出（既有调用方/测试无需改 import 路径）
