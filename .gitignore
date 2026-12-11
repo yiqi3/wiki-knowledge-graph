@@ -9,3 +9,6 @@ wiki/.meta/
 .tmp-*/
 # SQLite 内存库落盘残留（形如 ":memory:.ses"），运行时自动重建，不入库
 :memory:*
+
+# 语义模型缓存（91MB，超 Gitee 单文件限制）：用 npm run fetch-model 下载，不进仓库
+.cache/hf/
