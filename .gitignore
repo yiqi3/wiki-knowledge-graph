@@ -7,8 +7,10 @@ wiki/index/
 *.bak
 wiki/.meta/
 .tmp-*/
-# SQLite 内存库落盘残留（形如 ":memory:.ses"），运行时自动重建，不入库
-:memory:*
+# SQLite 内存库落盘残留（形如 ":memory:.ses"），运行时自动重建，不入库。
+# 必须写成 *:memory:* —— git 把以冒号开头的模式当成「命名空间前缀」而非普通 glob，
+# 直接写 :memory:* 实测不生效（文件仍会被当成未跟踪）。
+*:memory:*
 
 # 语义模型缓存（91MB，超 Gitee 单文件限制）：用 npm run fetch-model 下载，不进仓库
 .cache/hf/

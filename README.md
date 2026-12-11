@@ -199,7 +199,7 @@ flowchart LR
 ## 质量验证
 
 ```bash
-npm test        # 320 项
+npm test        # 326 项
 ```
 
 检索质量有量化基准（`test/retrieval-eval.test.mjs` + `test/fixtures/eval-queries.json`）：
@@ -220,8 +220,12 @@ npm test        # 320 项
 - **语义区分度有限**：bge-small 的余弦整体偏低（实测两两余弦中位数约 0.32、最高约 0.67），区分能力弱
 - **块级索引已验证为负收益**（hitRate 80%→60%），已回退，不要重试除非先换更强模型
 - **无文件 watcher**：服务不知道要盯哪些项目，主动更新只能靠 git hook 或客户端调用
-- **图谱 calls 边未实现**：存在孤立函数节点
-- **本项目自身覆盖率约 59%**：`test/` 与过时的 `docs/` 审计报告未建卡
+- **图谱 calls 边未实现**：函数之间的调用关系（谁调谁）没有建，只有「文件定义了哪些函数」。
+  需要跨文件追调用链时仍得用 grep
+- **本项目自身覆盖率 81.8%**（分母已排除 `test/`）：未覆盖的主要是仓库根文档（README/AGENTS/IMPROVEMENTS）、
+  `docs/` 下的历史审计报告、一次性迁移脚本、以及技能文档。这些多为「说明性文档」而非待建卡的知识缺口
+- **覆盖率分母口径**：测试目录不计入分母。`check-kb-sync.sh` 本就不要求测试建卡，
+  早先分母把测试算进去，「测试没建卡」被显示成「知识库缺 40%」，掩盖了真实缺口
 
 ## 输出格式示例
 
@@ -262,9 +266,16 @@ source_files: ["src/config.js"]
 
 - [Quest 知识引擎](https://docs.qoder.cn/user-guide/repo-wiki) —— 最初受其知识中心概念启发，实现完全独立。
 
+## 仓库地址
+
+- Gitee（主）：<https://gitee.com/yiqirq/wiki-knowledge-graph>
+- GitHub（镜像）：<https://github.com/yiqi3/wiki-knowledge-graph>
+
+两边内容一致。Gitee 为主仓，GitHub 是同步镜像。
+
 ## 维护者
 
-- YQ（Gitee: [yiqirq](https://gitee.com/yiqirq)）
+- YQ（Gitee: [yiqirq](https://gitee.com/yiqirq) / GitHub: [yiqi3](https://github.com/yiqi3)）
 
 ## 开源协议
 
