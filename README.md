@@ -103,8 +103,8 @@ WIKI_MCP_PORT=9112 node server.mjs
 |------|------|
 | `wiki check [--json]` | 漂移检测。退出码：0=干净，1=有漂移，2=执行失败 |
 | `wiki index [--incremental]` | 索引刷新。`--incremental` 只重建变更文件；变更数超过清单上限（50/类）时自动退回全量，并在 stderr 说明原因 |
-| `wiki sync` | 检测→有变更则刷新（git hook 调这个） |
-| `wiki hook install\|uninstall\|status` | 安装/卸载 git hook（post-commit、post-merge） |
+| `wiki sync` | 检测→刷新索引→推进变更基线（git hook 调这个）。变更文件向 git 要，8ms；不是 git 仓库时退回 mtime 比对 |
+| `wiki hook install\|uninstall\|status` | 安装/卸载 git hook（post-commit、post-merge）。**通常不用手动跑**：`kb_init` 与 `wiki sync`/`wiki index` 会自动装上 |
 | `wiki web [--port N] [--web-port N] [--target 路径] [--open-port]` | 前台启动 Web UI。默认**只检查**防火墙并提示放行命令；`--open-port` 才用 sudo 自动放行 |
 | `wiki service install\|uninstall\|status` | systemd 开机自启管理 |
 
