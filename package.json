@@ -13,7 +13,7 @@
   },
   "keywords": [],
   "author": "YQ",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "private": true,
   "engines": {
     "node": ">=22"
