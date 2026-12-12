@@ -61,6 +61,29 @@ test("向量齐时语义参与排序；向量不齐时整次降级为纯词袋�
   assert.equal(partial.hits.length, 2, "降级为纯词袋后候选不得凭空消失");
 });
 
+// 守的是「一次失败永久留洞」：重建时文件没变就被跳过，跳过条件若不看「有没有向量」，
+// 缺向量的行再也不会回到补算队列，缺口永远补不上（实测 hitRate 永久停在 0.1）。
+test("文件没变但缺向量：下次建索引必须自动补上，不用人工全量强制重建", async (t) => {
+  if (!(await getEmbedder())) {
+    t.skip("本机无可用 embedding，跳过");
+    return;
+  }
+  const base = makeRepo();
+  await ensureFresh(base, { force: true });
+  // 模拟「上次向量化失败留下的洞」：文件内容与 mtime 都不动，只抹掉向量
+  dropVec(base, "src/b.js");
+  const before = await search(base, "commonMarker 配置 调度", { topN: 5 });
+  assert.equal(before.semanticSkipped, "vectors_incomplete", "抹掉后应处于降级状态");
+
+  // 什么都不改，直接再建一次索引：必须把洞补上
+  const again = await ensureFresh(base);
+  assert.equal(again.vectorPending, undefined, "重建后不得仍有缺向量的条目");
+  assert.ok(again.vectorized >= 1, "缺向量的条目应被重新计算，而不是按「文件没变」跳过");
+  const after = await search(base, "commonMarker 配置 调度", { topN: 5 });
+  assert.equal(after.semantic, true, "补齐后语义通道应恢复参与排序");
+  assert.equal(after.semanticSkipped, undefined, "补齐后不该再报降级");
+});
+
 test("ensureFresh 必须报出没补上向量的条数", async (t) => {
   if (!(await getEmbedder())) {
     t.skip("本机无可用 embedding，跳过");
