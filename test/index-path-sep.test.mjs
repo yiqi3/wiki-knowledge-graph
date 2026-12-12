@@ -25,6 +25,22 @@ test("makeRow：写入前兜底归一化，任意入口都落成同一把键", (
   assert.equal(win[0], posix[0], "两种写法必须落成同一行键");
 });
 
+test("卡片 source_files 与页面 cite 引用：反斜杠写法归一化后能匹配到源码", async () => {
+  const { normRef, matchSource } = await import("../lib/products.mjs");
+  assert.equal(normRef("lib\\vector-store.mjs"), "lib/vector-store.mjs");
+  assert.equal(normRef("./lib/vector-store.mjs"), "lib/vector-store.mjs");
+  // Windows 上手写反斜杠的引用，必须能与正斜杠的变更文件列表匹配上
+  assert.equal(matchSource("lib\\vector-store.mjs", "lib/vector-store.mjs"), true);
+  assert.equal(matchSource("lib\\vector-store.mjs", "lib/vector-index.mjs"), false);
+});
+
+test("记忆里的「文件」行：反斜杠写法归一化", async () => {
+  const { parseSourceFiles } = await import("../lib/memory-expiry.mjs");
+  const body = "- **文件**：lib\\vector-store.mjs#sha256=" + "a".repeat(64) + "\n";
+  const out = parseSourceFiles(body);
+  assert.equal(out[0].path, "lib/vector-store.mjs");
+});
+
 test("collectFiles：仓库内相对路径不含反斜杠", async () => {
   const fs = await import("node:fs");
   const os = await import("node:os");
