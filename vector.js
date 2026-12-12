@@ -117,6 +117,7 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   // 词袋负责相关性判定，语义只负责召回内排序，不拥有否决权。
   const preFiltered = applyScoreFloor(scored, topN).kept;
   let semanticUsed = false;
+  let semanticSkipped = null;
   if (semantic && embedding && embedding.enabled && hasVec) {
     // 只取存活集这几条的向量：全表 vec 占数据量一半以上，但只有它们会被用到。
     // 句柄在这里才关，因为要按 path 回查；取完立刻关，避免长查询占住文件。
@@ -127,6 +128,9 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
         try { return { path: h.path, vec: stmt.get(h.path)?.vec }; } catch (e) { return { path: h.path }; }
       });
     } catch (e) { vecRows = []; }
+    // 向量不齐（索引只补了一部分）→ mixSemantic 会整次放弃，原因必须透出：
+    // 否则调用方只看到「结果变差」，看不出是索引没补齐。
+    if (vecRows.some((r) => !r.vec)) semanticSkipped = "vectors_incomplete";
     const mixed = await mixSemantic(preFiltered, vecRows, query, kind);
     if (mixed) { scored = mixed.scored; semanticUsed = true; }
     else scored = preFiltered;
@@ -149,6 +153,7 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   });
   const out = { ok: true, total: scored.length, hits, embedding };
   if (semanticUsed) out.semantic = true;
+  if (semanticSkipped) out.semanticSkipped = semanticSkipped;
   // 被下限剔除的条数必须透出：否则调用方看到「只回 2 条」会以为库里只有 2 条。
   // 复用上面那次排序结果：重跑一遍 rankRows 会让单次检索的计算量翻倍。
   const preDropped = applyScoreFloor(fullScored, topN).dropped;

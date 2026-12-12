@@ -38,6 +38,19 @@ async function ensureIndexed() {
   return indexed;
 }
 
+// 基线是在「词袋 + 语义」这套配置下测出来的。本机没有可用 embedding 时，
+// 测的是另一套配置，报红会被误读成检索退化 → 明确跳过并说明原因。
+// 但「有 embedding 却只补了一部分向量」是索引缺陷，必须报错（见下面 vectorPending 断言）：
+// 部分向量会让语义融合不公平，表现为 hitRate 掉到 0.1（test/semantic-partial-vec.test.mjs 有回归）。
+async function requireSemantic(t) {
+  const idx = await ensureIndexed();
+  if (!idx?.embedding?.enabled) {
+    t.skip(`无可用 embedding（${idx?.embedding?.reason || "未知原因"}），hitRate/MRR 基线只在语义可用时成立`);
+    return null;
+  }
+  return idx;
+}
+
 function loadQueries() {
   const raw = fs.readFileSync(path.join(HERE, "fixtures", "eval-queries.json"), "utf8");
   return JSON.parse(raw);
@@ -69,7 +82,12 @@ async function evalOnce(queries, opts) {
   };
 }
 
-test("检索质量基线：hard 查询必须命中（hitRate / MRR 报告）", async () => {
+test("检索质量基线：hard 查询必须命中（hitRate / MRR 报告）", async (t) => {
+  const idx = await requireSemantic(t);
+  if (!idx) return;
+  // 索引向量没补齐时先报索引问题：否则会被当成检索退化去调权重，方向完全错
+  assert.equal(idx.vectorPending || 0, 0,
+    `索引有 ${idx.vectorPending} 条没补上向量，语义融合会不公平，请先修好向量化再评检索质量`);
   const queries = loadQueries();
   const hard = queries.filter((q) => q.hard);
   const res = await evalOnce(hard, {});
@@ -109,9 +127,11 @@ test("检索质量基线：hard 查询必须命中（hitRate / MRR 报告）", a
     `MRR 不得低于基线 ${BASELINE_MRR}，实际 ${res.mrr.toFixed(3)}`);
 });
 
-test("语义通道必须真的改变至少一部分结果（防止语义形同虚设）", async () => {
+test("语义通道必须真的改变至少一部分结果（防止语义形同虚设）", async (t) => {
   // 这条守的是实测过的缺陷：语义融合跑了但结果不变，说明融合没生效。
   // 不是要求「改变越多越好」——只要求「不是 0」。
+  const idx = await requireSemantic(t);
+  if (!idx) return;
   const queries = loadQueries();
   let changed = 0;
   for (const q of queries) {
