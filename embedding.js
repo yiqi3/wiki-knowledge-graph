@@ -7,9 +7,10 @@
 // 日志一律走 stderr：stdio MCP 模式下 stdout 是 JSON-RPC 协议通道，写非 JSON 内容会破坏协议。
 import { fileURLToPath } from "node:url";
 
-// 模块级缓存：进程内只探测一次，避免每次检索重复探测（force=true 可强制重探）
-let cachedEmbedder = undefined; // undefined=未探测；null=已探测但无可用方案；对象=可用
-let probePromise = null;       // 并发探测去重：多次调用共享同一个探测 Promise
+// 模块级缓存：只缓存成功的探测结果；失败不缓存，下次调用会重探（force=true 也重探）。
+// 失败也缓存会让常驻进程永远停在降级状态——模型装好了也得重启服务才生效。
+let cachedEmbedder; // undefined=未成功过；对象=可用 embedder
+let probePromise = null; // 并发探测去重：多次调用共享同一个探测 Promise
 
 /**
  * 归一化向量（L2）：API/本地模型输出原始向量时归一化，便于后续余弦比较
@@ -163,18 +164,18 @@ async function probe() {
   return null;
 }
 
-/** 获取 embedder（可插拔入口）；force=true 忽略缓存重探；无可用方案返回 null 表示降级 */
+/** 获取 embedder（可插拔入口）；force=true 忽略缓存重探；无可用方案返回 null 表示降级且不缓存 */
 export async function getEmbedder({ force = false } = {}) {
-  if (!force && cachedEmbedder !== undefined) return cachedEmbedder;
+  if (!force && cachedEmbedder) return cachedEmbedder;
   // 并发去重：探测进行中时后续调用直接复用同一个 Promise
   if (!probePromise) {
     probePromise = probe().finally(() => {
       // 探测结束后释放 Promise 引用，但保留缓存结果
       probePromise = null;
     });
-    cachedEmbedder = await probePromise;
-  } else {
-    cachedEmbedder = await probePromise;
   }
-  return cachedEmbedder;
+  const found = await probePromise;
+  // 只缓存成功结果：失败保留 undefined，下次调用重新探测
+  if (found) cachedEmbedder = found;
+  return found;
 }

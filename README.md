@@ -33,6 +33,120 @@ Repo Wiki 在中间提供一层可检索的索引，并**主动提示知识漂�
 
 ## 快速开始
 
+### 第一次跑起来：完整例子
+
+下面从零开始，一条命令接一条命令，直到**真的搜到一条知识**。每个输出都是真机实测
+（Node v26.13.0 / Linux）；版本或网络不同时数字会略有出入，但流程一致。
+
+**1. 克隆仓库**
+
+```bash
+git clone git@gitee.com:yiqirq/wiki-knowledge-graph.git
+cd wiki-knowledge-graph
+```
+
+```
+Cloning into 'wiki-knowledge-graph'...
+done.
+```
+
+**2. 安装依赖**（node_modules 不入库，必须装）
+
+```bash
+npm install
+```
+
+```
+added 151 packages, and changed 2 packages in 13s
+```
+
+**3.（可选）预下载语义模型** —— 不下载也能跑，检索自动降级为纯词袋
+
+```bash
+npm run fetch-model
+```
+
+```
+[embedding] 跳过 onnxruntime-node：未设置 WIKI_EMBED_MODEL 模型路径
+[embedding] 已接入 transformers.js：Xenova/bge-small-zh-v1.5
+✓ 语义模型已就绪：transformers:Xenova/bge-small-zh-v1.5（dim=512）
+```
+
+**4. 在 MCP 客户端里注册服务**
+
+配置见下文「MCP 客户端配置」。注册成功后，工具列表里应出现 19 个 `mcp__wiki__*` 工具；
+看不到就先检查 `command` / `args` / `cwd` 三项（原因见「排错速查表」第一行）。
+
+**5. 调 `kb_stats` 看统计**
+
+刚 clone 下来的仓库，`wiki/` 内容（卡片/页面）随仓库走，但 **`wiki/index/` 是派生产物、不入库**，
+所以统计里索引数是 0：
+
+```json
+{
+  "ok": true,
+  "wiki": { "pages": 1, "cards": 28, "memory": { "project": 8, "global": 1 } },
+  "index": { "chunks": 0, "graph": { "nodes": 0, "edges": 0 } },
+  "source": { "total": 119, "referenced": 99, "coverage": "83.2%" }
+}
+```
+
+**6. 调 `kb_search` 搜一句话** —— 这一步会失败，而且是**预期内**的：
+
+```text
+检索失败[index_unavailable]: 索引不存在，请运行 kb_index 构建
+```
+
+原因：仓库里有知识产物，但索引还没建。补一次索引即可（MCP 里调 `kb_index` 并传
+`confirm: true` 直接执行；或 `npm link` 后在命令行跑 `wiki index`）：
+
+```json
+{
+  "vector": { "ok": true, "added": 215, "updated": 0, "removed": 0, "vectorized": 215 },
+  "graph": { "nodes": 642 }
+}
+```
+
+再搜就有结果了：
+
+```json
+{
+  "ok": true,
+  "total": 2,
+  "hits": [
+    { "path": "skills/wiki-knowledge/SKILL.md", "kind": "source", "score": 0.7356, "semantic": 0.6176 },
+    { "path": "wiki/knowledge/zh/prepare/模块表与gap文案.md", "kind": "wiki", "score": 0.6425, "semantic": 0.4042 }
+  ],
+  "embedding": { "enabled": true, "provider": "local", "name": "transformers:Xenova/bge-small-zh-v1.5", "dim": 512 },
+  "semantic": true
+}
+```
+
+到这里「第一次跑起来」完成。
+
+**最容易卡住的一步**：如果你接的是**从没建过知识库的普通项目**（不是本仓库），
+`kb_search` 会返回「索引不存在」并附一句 **【知识库未建立】无任何知识产物**——
+这时要记住：**`kb_index` 跑成功 ≠ 库里有内容**（它只索引源码、不产生知识），必须先建库。
+先调 `kb_init` 看状态：
+
+```json
+{
+  "status": "not_initialized",
+  "message": "知识库不存在，请调用 kb_scan_project + kb_check_changes 建立基线，然后按 SKILL.md 流程生成。",
+  "next_steps": [
+    "1. kb_scan_project targetPath=<仓库根>",
+    "2. kb_check_changes targetPath=<仓库根> (首次会建立基线快照)",
+    "3. 通读 README、config、入口文件理解架构",
+    "4. 按模块生成知识卡片 (kb_write_card + kb_write_module_yaml)",
+    "5. 生成 Repo Wiki (kb_write_wiki)",
+    "6. 生成 _index.yaml (kb_write_index_yaml)"
+  ]
+}
+```
+
+然后按「使用流程 → 首次初始化」一步步来：`kb_scan_project` → 理解架构、规划模块树 →
+`kb_write_index_yaml` / `kb_write_module_yaml` → `kb_write_card` / `kb_write_wiki` → `kb_index`。
+
 ### 环境要求
 
 - **Node.js >= 23.4**（使用内建 `node:sqlite`，该版本起无需 `--experimental-sqlite` 标志）
@@ -186,6 +300,31 @@ git hook 三条约束：不阻塞 git（失败只警告，退出码恒 0）、�
 | `kb_cleanup` | 清理引用已失效的空壳产物（dryRun 或归档） |
 | `kb_rollback` | 回滚：列出/恢复 `.bak` 备份 |
 
+## 交给 AI 使用：操作手册
+
+本仓库的定位就是「给 AI 编码代理供上下文」。要把代码库交给 AI 之前，把下面这段指令原样粘贴给它，
+能避免它直接翻源码、反复检索、甚至把检索片段当结论编造：
+
+> 你正在协助维护一个代码仓库，配套知识库由本地 MCP 服务「Repo Wiki」提供（工具前缀 `mcp__wiki__`）。请遵守：
+>
+> 1. **先 `kb_prepare`，后动手**：接到任务先调 `kb_prepare`（`targetPath` 填仓库根绝对路径，再给 `task` 或 `files`），
+>    它按任务返回最相关的知识产物路径、选中理由与缺口报告；返回的产物用 `kb_read_knowledge` 按需读。
+>    还需要补充细节时，才用 `kb_search` 补搜。不要一开始就翻源码。
+> 2. **同一会话、同一主题只检索一次**：`kb_prepare` / `kb_search` 的结果在本会话内复用；
+>    只有换关键词、换文件区域（即换了主题）才重新检索，别反复搜同一件事。
+> 3. **检索结果是索引，不是事实**：检索返回的是「去哪看」，不是答案。行号必须用 `grep` / `read`
+>    打开源码核对后回填，不要照抄检索片段当结论。
+> 4. **未命中按三态处理，不凭空编造**：
+>    - 提示「没有可用的知识库」→ 先调 `kb_init` 检测，按它给出的生成流程建库，再继续；
+>    - 提示「未找到」或「未被任何知识产物引用」→ 库里有别的知识、只是没建这一条。先用 `grep` 到源码取证，
+>      需要沉淀时再用 `kb_write_card` / `kb_write_wiki` 补卡；
+>    - 源码里也搜不到 → 直接问使用者要答案，不许猜。
+> 5. **写入类工具会改文件，动手前先说明**：`kb_write_*`、`kb_memory_*`、`kb_cleanup`、`kb_rollback`
+>    都会改动仓库文件。调用前先用一句话说清要改什么、改哪里，得到确认再执行。
+
+为什么要这么约：AI 的上下文窗口有限，`kb_prepare` 一次只喂最相关的部分（预算可调 `maxTokens` / `maxItems`）；
+检索命中不代表结论成立，回填过行号的结论才算数；写卡、写记忆是对仓库的持久化写入，要可追溯、可回滚。
+
 ## 使用流程
 
 ### 首次初始化
@@ -263,6 +402,48 @@ npm test        # 326 项
   `docs/` 下的历史审计报告、一次性迁移脚本、以及技能文档。这些多为「说明性文档」而非待建卡的知识缺口
 - **覆盖率分母口径**：测试目录不计入分母。`check-kb-sync.sh` 本就不要求测试建卡，
   早先分母把测试算进去，「测试没建卡」被显示成「知识库缺 40%」，掩盖了真实缺口
+
+## Windows 用户
+
+按真实 Windows 环境反馈适配过，本仓库在 Windows 上可直接使用，但有几个与 Linux/macOS 不同的注意点：
+
+- **别用 `npm.ps1`**：PowerShell 默认禁止执行 `.ps1` 脚本，`npm` 命令在 PowerShell 里
+  可能被解析成 `npm.ps1` 而报「无法加载文件」。改用 `npm.cmd`（或先 `Set-ExecutionPolicy`
+  放开执行策略）。安装依赖与跑命令都走 `npm.cmd install` / `npm.cmd test`。
+- **建符号链接要管理员权限或开发者模式**：Windows 默认不允许普通用户创建符号链接，否则报 `EPERM`。
+  仓库只是「被读取」时不需要建链接；需要复现符号链接越界测试（`test/safe-path.test.mjs`）时，
+  要么用管理员终端，要么在「设置 → 开发者选项」里打开开发者模式，要么由测试自身走 junction 分支
+  （仓库已为 win32 做了免提权兼容，可正常跑）。
+- **没有 POSIX 属主概念，属主类自测会跳过**：Windows 没有 `process.getuid`、`fs.chown` 也不生效，
+  所以属主相关的自测在 win32 下 **skip 并写明理由**（如「Windows 无 POSIX 属主」）——这是**预期行为**，
+  不是失败；在测试输出里看到 6 条 skip 属正常，别当成回归。
+- **`npm test` 直接用**：测试命令已改成跨平台写法（`node --test "test/*.test.mjs"`，
+  glob 交给 node 自行展开），Windows 下直接 `npm.cmd test` 即可，不会再报 Cannot find module。
+- **旧版本注意 `E:\E:\` 路径**：旧版本在 Windows 下取语义模型缓存路径时，
+  会把盘符拼成 `E:\E:\...` 导致模型加载失败、语义检索永久降级。此问题已修复；如果日志里出现 `E:\E:\`，
+  说明版本过旧，**升级到包含该修复的版本**（改用 `fileURLToPath` 取路径）即可。
+- **路径分隔符**：仓库内部统一用 `path.join` 处理路径，Windows 下会得到反斜杠；你在**环境配置**
+  （如 `WIKI_MCP_PORT`、`WIKI_EMBED_CACHE` 等涉及路径的变量、MCP 客户端 `cwd`/命令行参数）里写路径时，
+  用反斜杠或把整个路径用双引号包住，避免被 Shell 拆词。
+
+## 排错速查表
+
+每条「原因」都在本机验证过，不是猜测；按「现象 → 原因 → 怎么办」三列对照。
+
+| 现象 | 原因 | 怎么办 |
+|------|------|--------|
+| 工具列表里看不到 `mcp__wiki__*` 工具 | MCP 客户端没连上服务，或服务启动即失败。最常见是三处配置错：`command` 不是 `node`、`args` 里 `server.mjs` 路径不对、**`cwd` 没指向仓库根**（服务靠相对路径找 `wiki/` 与 `.cache/`，cwd 错了会读到错误的知识库甚至报错） | 先对照「MCP 客户端配置」逐项检查；`cwd` 必须是仓库根**绝对路径**。再看客户端日志里有没有 spawn 失败。命令行手动验证服务能起：`cd <仓库根> && node server.mjs`，能看到 `Wiki Knowledge MCP Server running on stdio` 即正常 |
+| `kb_search` 返回 `检索失败[index_unavailable]` | 索引文件不存在：**`wiki/index/` 是派生产物、不入库**，clone 或拷仓库时不会带上。仓库里已有知识产物（卡片/页面）但索引没建 | 调用 `kb_index`（传 `confirm: true` 直接执行；或 `wiki index`）。建完再搜。特别注意：**`kb_index` 跑成功 ≠ 库里有内容**，它只建索引不产生知识 |
+| `kb_search` 返回 `【知识库未建立】无任何知识产物` | 这个仓库从没建过知识库，连卡片/页面都没有。"先 `kb_index`" 这里不是正确动作——索引建成功也是零命中 | 先调 `kb_init` 看状态（会返回 `not_initialized` 与 `next_steps`），按「使用流程 → 首次初始化」建库：`kb_scan_project` → 规划模块树 → `kb_write_index_yaml` / `kb_write_module_yaml` → `kb_write_card` / `kb_write_wiki` → `kb_index` |
+| `kb_search` 返回 `ok:true` 但 `hits:[]` | 有索引但没有任何条目匹配。两种可能：库里本来就没内容（上面「未建立」的情况建了个空索引），或查询词与库内容毫无重叠；本仓库语料量小且是中文分字/二元组，生僻词容易搜空 | 换更常见的词再试；有语义模型时同义词能命中，没有模型就纯字面匹配。仍空就去「使用流程 → 首次初始化」确认库真的建了、有卡片 |
+| 端口 9112 起不来 / 报 `EADDRINUSE` | 已有进程占用该端口（可能是另一个 wiki 实例，或别的东西占了 9112） | 先看谁在占：`ss -tlnp | grep 9112`；确认是旧实例就停掉它，或换端口启动：`WIKI_MCP_PORT=9123 node server.mjs`，客户端配置跟着改。**别直接改监听端口为 80**——80 通常属于既有站点（见仓库规则） |
+| 语义模型下载失败 / 日志 `fetch failed` | transformers.js 从 `hf-mirror.com` 拉模型失败：网络不可达、被墙、或代理配置不对（注意它**不认** `HF_ENDPOINT`，要设 `WIKI_EMBED_HOST`） | 这是**可降级错误**：检索自动退回纯词袋，主流程不中断，只是同义词搜不到。修复：检查网络；离线部署时先用 `npm run fetch-model` 在有网机器下载，把 `.cache/hf` 一起拷过去（或设 `WIKI_EMBED_CACHE` 指到已有缓存目录） |
+| `npm test` 报 `Cannot find module`（或 `Could not find ...test.mjs`） | 常见两种：① 依赖没装全（`node_modules` 缺失）——跑一次 `npm install`；② 老版本测试脚本用 shell glob（`node --test test/*.test.mjs`），Windows 的 cmd 不展开 glob 就报找不到文件 | 先 `npm install` 再跑；确认用的是一行跨平台写法 `node --test "test/*.test.mjs"`（glob 交给 node 展开）。npm 版本旧导致转义/引号行为不同时，升级 npm 或直接用 `node --test` + 引号 |
+| 索引文件损坏或状态不一致 | `wiki/index/` 下的 `index.db` / `graph.db` 被手动改过、进程被杀在写库中途、或索引版本与代码不匹配 | 先只读校验：`kb_index` 传 `verify: true`（返回 `consistent` 与 `hint`）。不一致就全量重建：`kb_index` 传 `confirm: true`（或 `wiki index`，变更超上限会自动全量）。索引是派生物，删掉重建没有风险 |
+| 日志里出现 `database is locked` | 两个进程同时写同一个 SQLite 库（如同时跑两个 `node server.mjs` 实例、或一个在索引时另一个也在写）；SQLite 单写者，互斥时后到者报 locked | 同一仓库只留一个服务实例：查 `ss -tlnp` 或按进程名找重复实例停掉。索引进行中会短暂持锁，稍后重试即可。真需要多实例就各自指向不同仓库（`cwd` 不同） |
+
+> 有上面没列到的错？先看服务日志（stdio 模式的 stderr、或客户端日志），多数错误自带修复指引
+> （索引不存在会提示「运行 `kb_index` 构建」，未建库会提示「按 SKILL.md 流程生成」）。
 
 ## 输出格式示例
 
