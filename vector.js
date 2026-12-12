@@ -83,12 +83,15 @@ export async function search(targetPath, query, { topN = 5, kind = null, algorit
   // vec 列占数据量一半以上，但只有最后进结果的那几条真正用到它。
   // 因此读库时不带 vec，等存活集确定后按 path 单条取——见下面的语义分支。
   // 老库可能没有 vec 列（迁移失败）：探测失败即视为无语义，检索降级为纯词袋。
-  let rows, hasVec = false;
+  let rows, hasVec = false, hasTf = false;
   try {
     try { db.prepare("SELECT vec FROM chunks LIMIT 1"); hasVec = true; } catch (inner) { hasVec = false; }
+    try { db.prepare("SELECT tf FROM chunks LIMIT 1"); hasTf = true; } catch (inner) { hasTf = false; }
+    // tf/dl 是预计算产物：老库没有这两列时只读 tokens，检索端退回现算（不得因此报错）
+    const cols = "path, kind, tokens" + (hasTf ? ", tf, dl" : "");
     rows = kind
-      ? db.prepare("SELECT path, kind, tokens FROM chunks WHERE kind = ?").all(kind)
-      : db.prepare("SELECT path, kind, tokens FROM chunks").all();
+      ? db.prepare(`SELECT ${cols} FROM chunks WHERE kind = ?`).all(kind)
+      : db.prepare(`SELECT ${cols} FROM chunks`).all();
   } catch (e) {
     db.close();
     return { ok: false, error: { code: "index_schema_mismatch", message: "索引结构不匹配，请运行 kb_index 重建" } };
