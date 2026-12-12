@@ -1,31 +1,12 @@
 // embedding.js —— 语义 embedding 可插拔接口（IMPROVEMENTS.md #6 骨架）
-// ---------------------------------------------------------------------------
-// 职责：探测本机可用的 embedding 方案，返回统一 embedder 对象；没有任何可用
-//       方案时【降级】返回 null，检索继续走 vector.js 的 CJK 二元组哈希向量。
-//
-// 探测顺序（优先后）：
-//   1. 本地 ONNX runtime（onnxruntime-node，需 WIKI_EMBED_MODEL 指向 onnx 模型目录）
-//   2. transformers.js（@huggingface/transformers，WIKI_EMBED_MODEL 传模型名/路径）
-//   3. OpenAI 兼容 embedding API（需 API Key）
-//   4. 降级：返回 null（哈希向量检索保持原样）
-//
-// 环境变量约定（均可选，未配置则跳过对应方案）：
-//   WIKI_EMBED_MODEL      本地 ONNX 模型目录 或 transformers.js 模型名（如 BAAI/bge-small-zh-v1.5）
-//   WIKI_EMBED_DIM        向量维度兜底值（模型/API 探测不到维度时使用，默认 512）
-//   OPENAI_API_KEY        通用 OpenAI 兼容密钥（也认 WIKI_EMBED_API_KEY）
-//   WIKI_EMBED_API_URL    OpenAI 兼容端点（默认 https://api.openai.com/v1）
-//   WIKI_EMBED_API_MODEL  API 模型名（默认 text-embedding-3-small）
-//
-// 接入说明：vector.js 的 ensureFresh / search 中调用 getEmbedder()，见 vector.js
-// 对应注释。本模块不依赖任何第三方包——所有可选依赖均用动态 import 探测，
-// 缺失时静默降级，不影响 server.mjs / vector.js 现有主流程。
+// 职责：探测本机可用的 embedding 方案并返回统一 embedder；无可用方案时返回 null 降级。
+// 探测顺序：onnxruntime-node → transformers.js → OpenAI 兼容 API → 降级 null（走哈希向量）。
+// 环境变量：WIKI_EMBED_MODEL / WIKI_EMBED_DIM / OPENAI_API_KEY / WIKI_EMBED_API_URL / WIKI_EMBED_API_MODEL
+// 接入点：vector.js 的 ensureFresh / search 调用 getEmbedder()；可选依赖全用动态 import，缺失静默降级。
 
-// 日志一律走 stderr（console.error），不走 stdout。
-// 原因：stdio MCP 模式下 stdout 是 JSON-RPC 协议通道，写任何非 JSON 内容都会破坏协议
-// （本模块在每次 ensureFresh/search 都会被调到，探测日志必然产生）。HTTP 模式下 stderr
-// 同样被 journald/终端收集，可观测性不降级——所以统一走 stderr 比「按模式分支」更简单，
-// 也不需要每个调用点都知道自己在哪种模式下。
-//
+// 日志一律走 stderr：stdio MCP 模式下 stdout 是 JSON-RPC 协议通道，写非 JSON 内容会破坏协议。
+import { fileURLToPath } from "node:url";
+
 // 模块级缓存：进程内只探测一次，避免每次检索重复探测（force=true 可强制重探）
 let cachedEmbedder = undefined; // undefined=未探测；null=已探测但无可用方案；对象=可用
 let probePromise = null;       // 并发探测去重：多次调用共享同一个探测 Promise
@@ -105,12 +86,9 @@ async function detectTransformersJs() {
   }
   const modelName = process.env.WIKI_EMBED_MODEL || "Xenova/bge-small-zh-v1.5";
   try {
-    // 镜像与缓存目录必须显式配置，否则在国内网络下必然 fetch failed。
-    // 注意 transformers.js **不认 HF_ENDPOINT**（那是 huggingface_hub 的环境变量），
-    // 只认 env.remoteHost —— 实测设置 HF_ENDPOINT 完全无效，报错是含糊的 "fetch failed"。
-    // 缓存目录默认在 ~/.cache 下，服务以 www 用户运行时往往不可写（EACCES mkdir），
-    // 所以默认放进仓库内 .cache/hf（随仓库走，换机器不用重新下载）。
-    const cacheDir = process.env.WIKI_EMBED_CACHE || new URL("./.cache/hf", import.meta.url).pathname;
+    // 镜像走 env.remoteHost（不认 HF_ENDPOINT）；缓存落仓库内 .cache/hf，避开 ~/.cache 不可写。
+    // 必须 fileURLToPath：Windows 下 URL.pathname 带前导斜杠（/E:/...），拼盘符会变成 E:\E:\...
+    const cacheDir = process.env.WIKI_EMBED_CACHE || fileURLToPath(new URL("./.cache/hf", import.meta.url));
     try {
       if (tf.env) {
         if (process.env.WIKI_EMBED_HOST) tf.env.remoteHost = process.env.WIKI_EMBED_HOST;
@@ -185,12 +163,7 @@ async function probe() {
   return null;
 }
 
-/**
- * 获取 embedder 对象（可插拔入口）
- * @param {{force?: boolean}} [opts] force=true 时忽略缓存强制重新探测
- * @returns {Promise<{name:string, provider:string, dim:number, embed:(texts:string[])=>Promise<number[][]>}|null>}
- *           有可用方案返回 embedder；无可用方案返回 null（降级标记）
- */
+/** 获取 embedder（可插拔入口）；force=true 忽略缓存重探；无可用方案返回 null 表示降级 */
 export async function getEmbedder({ force = false } = {}) {
   if (!force && cachedEmbedder !== undefined) return cachedEmbedder;
   // 并发去重：探测进行中时后续调用直接复用同一个 Promise

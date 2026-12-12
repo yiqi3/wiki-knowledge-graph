@@ -14,6 +14,8 @@ import { writeProtected } from "../lib/write.mjs";
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), "writeowner-")); }
 
 test("writeProtected：已有文件属主保持不变（含 .bak 备份）", async (t) => {
+  // 属主是 POSIX 概念：Windows 没有 process.getuid 也没有 chown，本用例只会报错
+  if (process.platform === "win32") { t.skip("Windows 无 POSIX 属主：process.getuid 不存在，fs.chown 也不生效，测不到属主保持语义"); return; }
   const dir = tmpDir();
   try {
     const f = path.join(dir, "a.md");
@@ -37,7 +39,9 @@ test("writeProtected：已有文件属主保持不变（含 .bak 备份）", asy
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("writeProtected：新文件跟随父目录属主", async () => {
+test("writeProtected：新文件跟随父目录属主", async (t) => {
+  // 同一条理由：新文件跟随父目录属主只能在 POSIX 下观察
+  if (process.platform === "win32") { t.skip("Windows 无 POSIX 属主：process.getuid 不存在，测不到新文件跟随父目录属主"); return; }
   const dir = tmpDir();
   try {
     const sub = path.join(dir, "wiki", "memory");

@@ -16,6 +16,8 @@ function tmpDir() {
 }
 
 test("writeSnapshot：已有文件的属主在写入后保持不变", async (t) => {
+  // 属主是 POSIX 概念：Windows 没有 process.getuid 也没有 chown，本用例只会报错
+  if (process.platform === "win32") { t.skip("Windows 无 POSIX 属主：process.getuid 不存在，fs.chown 也不生效，测不到写入后属主保持"); return; }
   const dir = tmpDir();
   try {
     const snapPath = path.join(dir, "file-snapshot.json");
@@ -45,7 +47,9 @@ test("writeSnapshot：已有文件的属主在写入后保持不变", async (t) 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("writeSnapshot：新文件跟随父目录属主", async () => {
+test("writeSnapshot：新文件跟随父目录属主", async (t) => {
+  // 同一条理由：新文件跟随父目录属主只能在 POSIX 下观察
+  if (process.platform === "win32") { t.skip("Windows 无 POSIX 属主：process.getuid 不存在，测不到新文件跟随父目录属主"); return; }
   const dir = tmpDir();
   try {
     const snapPath = path.join(dir, "sub", "file-snapshot.json");

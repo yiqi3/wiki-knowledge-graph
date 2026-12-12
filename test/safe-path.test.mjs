@@ -115,9 +115,18 @@ test("含 NUL 字节的路径被拒绝", async () => {
 test("符号链接指向仓库外被拒绝（realpath 层拦截）", async () => {
   const { base, root } = makeFixture();
   try {
-    const link = path.join(root, "knowledge", "escape.md");
-    fs.symlinkSync(path.join(base, "outside", "secret.md"), link);
-    const r = await safeReadUnder(root, "knowledge/escape.md");
+    // Windows 建符号链接要管理员或开发者模式（否则 EPERM），改用 junction：
+    // junction 免提权，指向仓库外的目录后拼上文件名，一样是「链接指向外部」，
+    // 第 4 层 fs.realpath 拦下它的路径与普通 symlink 完全相同。
+    let rel;
+    if (process.platform === "win32") {
+      fs.symlinkSync(path.join(base, "outside"), path.join(root, "knowledge", "escape-dir"), "junction");
+      rel = "knowledge/escape-dir/secret.md";
+    } else {
+      fs.symlinkSync(path.join(base, "outside", "secret.md"), path.join(root, "knowledge", "escape.md"));
+      rel = "knowledge/escape.md";
+    }
+    const r = await safeReadUnder(root, rel);
     assert.equal(r.ok, false);
     // 字符串层看不出问题（link 就在 root 下），必须由 realpath 层拦下
     assert.equal(r.code, "OUT_OF_ROOT");

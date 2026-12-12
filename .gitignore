@@ -14,3 +14,6 @@ wiki/.meta/
 
 # 语义模型缓存（91MB，超 Gitee 单文件限制）：用 npm run fetch-model 下载，不进仓库
 .cache/hf/
+
+# 外部分发用户回传的适配报告（个人环境路径/机器信息），不当仓库资产
+适配报告.md

@@ -9,7 +9,7 @@
     "start": "node server.mjs",
     "web": "node bin/wiki.mjs web",
     "service": "node bin/wiki.mjs service",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.mjs\"",
     "fetch-model": "node bin/fetch-model.mjs"
   },
   "keywords": [],

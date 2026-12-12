@@ -15,6 +15,8 @@ import { atomicWrite } from "../memory-edit.js";
 function tmpDir() { return fs.mkdtempSync(path.join(os.tmpdir(), "awowner-")); }
 
 test("atomicWrite：rename 后正文属主保持（不是 tmp 的 root）", async (t) => {
+  // 属主是 POSIX 概念：Windows 没有 process.getuid 也没有 chown，本用例只会报错
+  if (process.platform === "win32") { t.skip("Windows 无 POSIX 属主：process.getuid 不存在，fs.chown 也不生效，测不到 rename 后属主保持"); return; }
   const dir = tmpDir();
   try {
     const f = path.join(dir, "PROJECT.md");
@@ -39,7 +41,9 @@ test("atomicWrite：rename 后正文属主保持（不是 tmp 的 root）", asyn
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("atomicWrite：新文件跟随父目录属主", async () => {
+test("atomicWrite：新文件跟随父目录属主", async (t) => {
+  // 同一条理由：新文件跟随父目录属主只能在 POSIX 下观察
+  if (process.platform === "win32") { t.skip("Windows 无 POSIX 属主：process.getuid 不存在，测不到新文件跟随父目录属主"); return; }
   const dir = tmpDir();
   try {
     const sub = path.join(dir, "domains");

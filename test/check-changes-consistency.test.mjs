@@ -46,9 +46,12 @@ test("autoRefresh 必须区分「刷新了」与「被限频跳过」", async ()
 test("pipeline.refresh 的 skipped 语义不被 autoRefresh 吞掉", async () => {
   const base = makeProject();
   try {
-    const r1 = await refresh(base, { force: true });
+    // 限频窗口必须显式放大：默认 5 秒在慢机器/并发下会让首次 refresh 耗时接近窗口，
+    // 第二次调用时窗口已过 → 断言偶发失败。这里验证的是 skipped 语义而非 5 秒这个数字。
+    const WINDOW = 60000;
+    const r1 = await refresh(base, { force: true, minIntervalMs: WINDOW });
     assert.equal(r1.skipped, false);
-    const r2 = await refresh(base);
+    const r2 = await refresh(base, { minIntervalMs: WINDOW });
     assert.equal(r2.skipped, true);
     // 关键：skipped=true 时 ok 仍是 true（不是错误），但 autoRefresh 必须能识别出来
     assert.equal(r2.ok, true);

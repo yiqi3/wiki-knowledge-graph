@@ -91,6 +91,43 @@ WIKI_MCP_PORT=9112 node server.mjs
 
 远程 HTTP 连接用 `http://127.0.0.1:9112/mcp`。
 
+### DeepSeek Harness (DSH) 集成
+
+本项目是**通用 MCP stdio 服务器**，不绑定任何客户端。DSH 通过官方桥接插件
+`@deepseek-ai/dsh-mcp-client` 接入——它负责 spawn 子进程、走 stdio 讲 MCP 协议，
+再把工具注册成 `mcp__<serverName>__<工具名>`。若用 bundle 方式分发，对应配置写在
+bundle 的 `cordis.patch.yml` 的 `insert` 列表里：
+
+```yaml
+- insert:
+    - id: wiki-knowledge-mcp
+      name: "@deepseek-ai/dsh-mcp-client"
+      config:
+        serverName: wiki          # 工具名前缀 → mcp__wiki__kb_stats
+        transport: stdio
+        command: node
+        args: [server.mjs]
+        cwd: /root/wiki-knowledge-graph   # 必须：改成你自己的仓库根绝对路径
+        failOnStartupError: false # 仓库缺失时不拖垮 DSH 启动
+        reconnect:
+          enabled: true
+          initialDelayMs: 500
+          maxDelayMs: 30000
+          maxAttempts: 10
+```
+
+关键取值理由：
+
+| 配置项 | 取值 | 理由 |
+|--------|------|------|
+| `failOnStartupError` | `false` | 仓库路径由用户自填，填错时只应让这个 server 不可用，不应导致整个 DSH profile 启动失败 |
+| `cwd` | 仓库根**绝对路径** | `server.mjs` 依赖相对路径定位 `wiki/` 与 `.cache/`，cwd 落在别处会读错知识库 |
+| `serverName` | `wiki` | 与上面「MCP 客户端配置」里的 `"wiki"` 键名保持一致，工具名统一为 `mcp__wiki__*` |
+
+**验证是否接通**：安装后工具列表里应出现 19 个形如 `mcp__wiki__kb_stats` 的工具名。
+调用一次 `mcp__wiki__kb_stats`，看到真实的库规模数字（页面数 / 卡片数 / 索引块数 / 覆盖率）
+即为接通；返回报错或工具列表为空说明 `command` / `args` / `cwd` 有问题。
+
 ### 环境变量
 
 | 变量 | 默认值 | 说明 |
