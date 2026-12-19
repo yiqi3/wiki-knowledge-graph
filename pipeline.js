@@ -19,20 +19,22 @@ export async function refresh(targetPath, { force = false, minIntervalMs = 5000,
 
   const out = { ok: true, skipped: false };
   const incremental = Array.isArray(files) && files.length > 0;
-  out.vector = incremental
-    ? await vector.ensureFresh(targetPath, { force: true, files })
-    : await vector.ensureFresh(targetPath, { force });
+  // 整个刷新（向量 + 图谱）进同一个闸门：并发调用不叠加，后到的排队等待
+  return heavyGate(targetPath)(async () => {
+    out.vector = incremental
+      ? await vector.ensureFresh(targetPath, { force: true, files })
+      : await vector.ensureFresh(targetPath, { force });
 
-  // 图：增量模式跳过（见上方注释）；否则强制重建，或向量有实际变化时重建（限频）
-  const lastGraph = lastRefresh.get("graph:" + targetPath) || 0;
-  const changed = (out.vector.added || 0) + (out.vector.updated || 0) + (out.vector.removed || 0);
-  if (!incremental && (force || (changed > 0 && now - lastGraph >= GRAPH_MIN_INTERVAL))) {
-    // 建图与索引刷新共用同一个闸门：大项目里两个重活不叠加，否则 CPU 直接被打满
-    out.graph = await heavyGate(targetPath)(() => graph.buildGraph(targetPath));
-    lastRefresh.set("graph:" + targetPath, now);
-  }
+    // 图：增量模式跳过（见上方注释）；否则强制重建，或向量有实际变化时重建（限频）
+    const lastGraph = lastRefresh.get("graph:" + targetPath) || 0;
+    const changed = (out.vector.added || 0) + (out.vector.updated || 0) + (out.vector.removed || 0);
+    if (!incremental && (force || (changed > 0 && now - lastGraph >= GRAPH_MIN_INTERVAL))) {
+      out.graph = await graph.buildGraph(targetPath);
+      lastRefresh.set("graph:" + targetPath, now);
+    }
 
-  return out;
+    return out;
+  });
 }
 
 export async function rebuild(targetPath) {
