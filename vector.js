@@ -53,12 +53,17 @@ function memWeight(rel) {
 //   调用 getEmbedder() 时探测失败/无方案 → enabled=false，主流程完全不受影响；
 //   有方案 → 只记录维度与来源，供返回值与日志观测。getEmbedder 内部有进程级
 //   缓存，多次调用开销≈0，不会拖慢检索。
+// 就绪日志只在 embedder 首次加载成功时打一次：每次检索都打会让日志看起来像反复初始化。
+let readyLogged = false;
 async function embeddingStatus() {
   try {
     const e = await getEmbedder();
     if (!e) return { enabled: false, reason: "未检测到可用 embedding，保持哈希向量检索" };
-    // 走 stderr：检索可能发生在 stdio MCP 会话里，stdout 是 JSON-RPC 通道，不能写日志
-    console.error(`[embedding] 检索增强已就绪：${e.name}（dim=${e.dim}），哈希向量检索保持为主流程`);
+    if (!readyLogged) {
+      // 走 stderr：检索可能发生在 stdio MCP 会话里，stdout 是 JSON-RPC 通道，不能写日志
+      console.error(`[embedding] 检索增强已就绪：${e.name}（dim=${e.dim}），哈希向量检索保持为主流程`);
+      readyLogged = true;
+    }
     return { enabled: true, provider: e.provider, name: e.name, dim: e.dim };
   } catch (err) {
     // 探测容错：任何异常都不得影响索引/检索主流程

@@ -12,6 +12,19 @@ import { fileURLToPath } from "node:url";
 let cachedEmbedder; // undefined=未成功过；对象=可用 embedder
 let probePromise = null; // 并发探测去重：多次调用共享同一个探测 Promise
 
+// 推理线程上限：本地模型默认吃满所有核，大项目批量向量化时会把整台机器拖死。
+// 环境变量 WIKI_EMBED_THREADS 可调；单核机器取 1，避免 0 线程导致会话报错。
+const EMBED_THREADS = (() => {
+  const raw = Number(process.env.WIKI_EMBED_THREADS);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 2;
+})();
+
+// 把线程上限塞进 onnxruntime 的 session 选项；不支持的字段会被忽略。
+// 只在探测处拼一次，embed 调用路径不再改全局 env（避免请求之间互相影响）。
+function withThreadOptions(sessionOptions = {}) {
+  return { ...sessionOptions, intraOpNumThreads: EMBED_THREADS, interOpNumThreads: 1 };
+}
+
 /**
  * 归一化向量（L2）：API/本地模型输出原始向量时归一化，便于后续余弦比较
  * @param {number[]} vec 原始向量
@@ -101,8 +114,13 @@ async function detectTransformersJs() {
       }
     } catch (_) { /* env 结构变化时不影响主流程 */ }
     // feature-extraction pipeline：输出句子向量（mean pooling + L2 归一化）
-    const extractor = await tf.pipeline("feature-extraction", modelName, { pooling: "mean", normalize: true });
-    console.error(`[embedding] 已接入 transformers.js：${modelName}`);
+    // session_options 限制推理线程数：不传时 onnxruntime 默认吃满全部核。
+    const extractor = await tf.pipeline("feature-extraction", modelName, {
+      pooling: "mean",
+      normalize: true,
+      session_options: withThreadOptions(),
+    });
+    console.error(`[embedding] 已接入 transformers.js：${modelName}（线程上限=${EMBED_THREADS}）`);
     return {
       name: `transformers:${modelName}`,
       provider: "local",

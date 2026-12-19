@@ -5,7 +5,7 @@
 //   ② 并发数必须有上限（否则上万个文件同时打开会撞 EMFILE / OOM）。
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mapPool, FS_CONCURRENCY } from "../lib/concurrency.mjs";
+import { mapPool, FS_CONCURRENCY, heavyGate } from "../lib/concurrency.mjs";
 
 test("mapPool：结果顺序与输入顺序一致（不因并发而乱序）", async () => {
   const items = Array.from({ length: 50 }, (_, i) => i);
@@ -61,4 +61,28 @@ test("mapPool：单个任务抛错会向上传播（不静默吞掉）", async (
 test("FS_CONCURRENCY：默认并发数在合理区间（够快又不撞文件句柄上限）", () => {
   assert.ok(FS_CONCURRENCY >= 8, "太低则并发没意义");
   assert.ok(FS_CONCURRENCY <= 128, "太高则上万个文件会撞 EMFILE");
+});
+
+test("heavyGate：同一项目同时只跑一个重活（后来的排队等待）", async () => {
+  const gate = heavyGate("/tmp/gate-test-" + process.pid);
+  let running = 0;
+  let peak = 0;
+  const run = (n) => gate(async () => {
+    running += 1;
+    peak = Math.max(peak, running);
+    await new Promise((r) => setTimeout(r, 5));
+    running -= 1;
+    return n;
+  });
+  const out = await Promise.all([run(1), run(2), run(3)]);
+  assert.deepEqual(out, [1, 2, 3], "排队不丢活、结果顺序与提交顺序一致");
+  assert.equal(peak, 1, "峰值并发必须是 1，实际 " + peak);
+});
+
+test("heavyGate：前一个任务抛错不会堵死后面的等待者", async () => {
+  const gate = heavyGate("/tmp/gate-err-" + process.pid);
+  const first = gate(async () => { throw new Error("boom"); });
+  const second = gate(async () => "ok");
+  await assert.rejects(() => first, /boom/);
+  assert.equal(await second, "ok");
 });
