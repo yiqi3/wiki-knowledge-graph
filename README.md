@@ -136,12 +136,25 @@ v7 项目库增加图谱节点名、路径和入边索引。查询按层读取�
 
 ## 测试
 
-Windows amd64 本机和离线 QEMU 中的 Alpine Linux amd64 均已运行全部 18 个测试包。Streamable HTTP 测试在临时端口用两条独立客户端会话分别通过 Bearer 和 X-API-Token 鉴权，并发写入同一项目。初始化数据库时会在取得写锁后复核版本，首次切换 WAL 遇到忙锁会有限重试。
+Windows amd64 本机和离线 QEMU 中的 Alpine Linux amd64 均已运行全部 20 个测试包。Streamable HTTP 测试在临时端口用两条独立客户端会话分别通过 Bearer 和 X-API-Token 鉴权，并发写入同一项目。进程内按数据库路径排队初始化，在取得写锁后复核版本，首次切换 WAL 遇到忙锁会有限重试。
 
-Windows 上已用 TRAE CN 客户端库及 Codex App Server 实测 STDIO 接入。Linux 来宾系统已完成 18 个测试包的竞态检测。Windows 本机的 Zig 环境无法运行竞态检测，最后一条命令需要支持 Go 竞态检测的 C 工具链。详见[双平台验收记录](docs/verification/platforms.md)。
+Windows 上已用 TRAE CN 客户端库及 Codex App Server 实测 STDIO 接入。Linux 来宾系统的竞态测试采用单独的 glibc 环境。Windows 本机使用测试专用链接设置通过 20 包竞态检测。详见[双平台验收记录](docs/verification/platforms.md)。
 
 ```bash
 go vet ./...
 go test ./...
 go test -race ./...
 ```
+
+## 离线调用图与可选 AI 说明
+
+先对目标工作区运行 scan。输出是一份可复核的调用关系说明，尚不具备整库 Wiki 页面生成和知识卡片导出能力。在同一数据目录下执行以下命令，默认只写标准输出。图中 N 编号对应文件和定义行，E 编号对应真实调用点。
+
+```powershell
+bin/repo-wiki.exe wiki -repo . -node Sync -mode impact -depth 3
+bin/repo-wiki.exe wiki -repo . -node Sync -mode deps -depth 3 -json
+```
+
+需要 AI 草稿时，在进程环境里设置 RW_AI_URL（兼容 Chat Completions 的完整 HTTPS 地址）、RW_AI_MODELS（主模型、备用模型用英文逗号隔开）及服务需要的 RW_AI_KEY。确认服务有权接收符号名后，在第一条命令末尾加 `-ai`。该选项会把查询结果的调用双方名称按顺序发给该地址。符号名也可能涉及商业信息。每个模型最多等待 6 秒，不跟随重定向。超过 60 条边时只列调用点，省略 Mermaid 图并跳过 AI。调用对数据超过 16 KiB 时也跳过 AI。失败时保留本地图谱。草稿未核实，不能当作已验证证据，不自动写入项目库。普通 MCP 查询不触发模型。
+
+第六项目的独立评测用 `go run ./test/retrieval/cmd/eval encoding`，加 `-check` 可执行质量门槛，目前未达标。

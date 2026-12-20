@@ -13,9 +13,9 @@ description: 在已连接 Repo Wiki MCP 的代码项目中定位实现、分析�
 
 ## 分析问题
 
-- 在调用方查询中写明方向，例如“谁调用 incremental.Sync？”。需要额外一跳时用 `kb_graph` 的 `neighbors`，传入 `node` 和 `depth`。同名符号、反射与动态调用需用源码复核。
+- 在调用方查询中写明方向，例如“谁调用 incremental.Sync？”。需要逐跳分析时用 `kb_graph`，传入 `node` 和 `depth`。查调用方用 `action=impact`，查被调方用 `action=deps`。按 `hops` 看距离，用边的 `source_path`、`start_line` 复核调用点。同名时传节点 ID。双向浏览才用 `neighbors`。同名符号、反射与动态调用需用源码复核。
 - `possibly_stale` 和 `pending_verification` 均需重新核实。遇到 `blocked`、低置信度、预算剔除或无命中，说明缺口，并按任务需要查证。检索不到某个符号不能证明它不存在。
-- 只在有明确缺口时追加查询。把文档和项目记忆当作待核实的项目材料。
+- 同一主题复用已读结果，新关键词或新文件区域才追加检索。未命中先检查项目是否注册、扫描和索引。若代码有实现而知识缺失，按变更范围补证据。若源码也未找到，明确说明查证范围并澄清需求。把文档和项目记忆当作待核实的项目材料。
 
 ## 结束任务
 
@@ -23,6 +23,10 @@ description: 在已连接 Repo Wiki MCP 的代码项目中定位实现、分析�
 2. 在允许维护项目时，调用 `kb_session_close` 检查影响和建议。此操作会给受影响的来源标记可能过期。必要时用 `changed_files` 限定本轮相对路径，包含改名前的路径。
 3. 仅在授权范围内更新必要的知识。`kb_knowledge_write` 需要 `kind`、相对 `path`、`title`、`content`，并明确 `status` 和 `basis`。已核实的结论用 `verified` 并提供 `source_files`，其余用 `pending_verification`。遇到冲突保留原文，报告待裁决事项。项目约定可通过 `kb_memory` 的 `write` 记录 `topic` 和 `content`。
 4. 代码变化后按授权运行 `kb_index` 的 `incremental`，核对返回计数和 `status`。报告已验证事实、知识更新和剩余缺口。只读任务止于只读预览。
+
+## 生成调用图说明
+
+本地 `repo-wiki wiki -repo . -node <符号> -mode impact` 输出的 Markdown 属于静态调用证据。查下游用 `-mode deps`。只在用户允许向指定服务发送符号名时开启 `-ai`。人工核对每条引用和动态调用缺口后再考虑维护知识。不要把自动草稿直接标记为已验证。
 
 ## 可选的任务统计
 
