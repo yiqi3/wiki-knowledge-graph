@@ -12,6 +12,7 @@ import (
 
 // 文件位置仅用于本地回填，远端只接收编号与抽取的函数片段。
 type snippet struct {
+	trace     *allocationFact
 	Effect    string `json:"effect,omitempty"`
 	ID        int    `json:"id"`
 	Code      string `json:"code,omitempty"`

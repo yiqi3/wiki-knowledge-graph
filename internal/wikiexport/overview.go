@@ -27,7 +27,7 @@ type overviewPlan struct {
 }
 
 func (o *overviewPlan) prompt() Prompt {
-	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links, Format: "七项，每项字数约120，每项只选最直接的1至6个整数编号。第四项只使用引用组的 package 和 entry 给出的公开函数，写成包名.函数名，禁止额外写包名.类型名，参数用中文解释，不复述类型签名。类型写字节切片，不出现半角方括号、反引号、尖括号。各组摘要可能截断，不能将省略内容视为事实。成本仅列举有完整依据的具体函数和分支，保留数值类型、条件与范围，不把单个入口推广到整包，不推断主要瓶颈。"}
+	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links, Format: "面向开发者写，不提摘要、分组编号和生成过程。方法名须保留接收者。结论仅归纳具体用法，不添加新的调用关系。七项，每项字数约120，每项只选最直接的1至6个整数编号。第四项只使用引用组的 package 和 entry 给出的公开函数，写成包名.函数名，禁止额外写包名.类型名，优先演示多个不同包的用法，参数用中文解释，不复述类型签名。类型写字节切片，不出现半角方括号、反引号、尖括号。各组摘要可能截断，不能将省略内容视为事实。成本仅列举有完整依据的具体函数和分支，保留数值类型、条件与范围，不把单个入口推广到整包，不推断主要瓶颈。"}
 }
 
 // 续跑时给出与校验器相同的入口及编号，避免同包的多个分组互相借用引用。
@@ -92,12 +92,7 @@ func (m *unit) brief(limit int) snippet {
 		primary = m.excerpts[doc.Sections[0].Refs[0]-1]
 	}
 	s := snippet{Package: primary.Package, Test: primary.Test, Condition: primary.Condition, file: primary.file, line: primary.line, module: m}
-	for _, ex := range m.excerpts {
-		if ex.Effect != "" {
-			s.Effect = ex.Effect
-			break
-		}
-	}
+	s.Effect = m.costScope()
 	for _, ex := range m.excerpts {
 		if entry := signature(ex); entry != "" {
 			s.Entry = entry

@@ -42,6 +42,7 @@ func (m *unit) overviewRefs(i int, used map[string]bool) string {
 		}
 	}
 	var edges []sourceChoice
+	var trace []string
 	if i == 2 || i == 4 {
 		for _, b := range m.bridges {
 			e := b.site
@@ -84,6 +85,13 @@ func (m *unit) overviewRefs(i int, used map[string]bool) string {
 			if name := declarationName.FindStringSubmatch(s.Code); len(name) > 1 && words[name[1]] {
 				score += 6
 			}
+			if name := s.qualifiedName(); strings.Contains(name, ".") && strings.Contains(sec.Text, name) {
+				score += 20
+			}
+			if i == 5 && cited && s.effectMatches(words) {
+				score += 15
+				trace = append(trace, s.trace.refs...)
+			}
 			add(sourceChoice{ex.Package, s.file, s.line, score})
 		}
 		for _, f := range sub.Files {
@@ -122,6 +130,12 @@ func (m *unit) overviewRefs(i int, used map[string]bool) string {
 	}
 	for _, e := range edges {
 		emit(e)
+	}
+	for _, l := range trace {
+		if !seen[l] {
+			refs = append(refs, l)
+			seen[l] = true
+		}
 	}
 	return strings.Join(refs, "、")
 }

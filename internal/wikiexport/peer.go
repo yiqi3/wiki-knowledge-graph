@@ -160,6 +160,13 @@ func reviewStage(ctx context.Context, units []*unit, next *manifest, o Options, 
 			p.Focus, _ = strconv.Atoi(issues[:1])
 		} else if issues != "" {
 			p.Format = "须修订的节号为 " + issues + "。删除无测量依据的性能定性、主次排序和栈堆放置断言，改写为可见操作和分支条件。"
+			if p.Overview {
+				for _, ex := range p.Excerpts {
+					if internalPath(ex.file) {
+						p.Format += " " + ex.Package + " 是内部包，不可推荐给外部使用者，快速上手或结论中删除对它的使用建议。"
+					}
+				}
+			}
 		}
 		p.Candidate, _ = json.Marshal(doc)
 		jobs = append(jobs, task{id: m.ID, key: d.Source, input: p})
@@ -169,15 +176,26 @@ func reviewStage(ctx context.Context, units []*unit, next *manifest, o Options, 
 		if evidence.Focus != 0 {
 			return evidence.repairAudited(ctx, o.Peer)
 		}
+		original := job.input
 		// 已有首稿只缺复核时保留全部编号和尾部，避免再次提交相同的长请求。
 		if prior, ok := o.pending[job.id]; ok && !evidence.Overview && prior.Source == job.key && prior.Provider == o.Provider {
+			// 初稿从未通过整篇复核。局部修复后仍需单独审完七节才可签收。
+			if evidence.Format != "" {
+				revised, ok := evidence.repairAudited(ctx, o.Peer)
+				if !ok {
+					return "", false
+				}
+				evidence.Candidate = json.RawMessage(revised)
+				evidence.Format = ""
+				original = evidence
+			}
 			evidence = evidence.Compact()
 		}
 		reply, ok := o.Peer(ctx, evidence)
 		if !ok {
 			return "", false
 		}
-		return job.input.Revise(reply)
+		return original.Revise(reply)
 	}, func(job task, text string, ok bool) {
 		if !ok {
 			r.MissedChecks++

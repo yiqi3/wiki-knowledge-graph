@@ -92,6 +92,7 @@ func (c *catalog) traceAllocations(a *goAudit) {
 			}
 			if fact, ok := known[funcLocation{s.Path, ex.line, name[1]}]; ok {
 				s.samples[i].Effect = shorten(fact.label(), 120)
+				s.samples[i].trace = &fact
 				s.facts = append(s.facts, fact)
 			}
 		}

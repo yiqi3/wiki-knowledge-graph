@@ -10,6 +10,17 @@ import (
 // 静态片段没有逃逸分析或运行测量数据。只拦截明确的性能断言，保留否定和待核验的限定。
 var unfoundedCost = regexp.MustCompile(`高性能|低依赖|零分配|零开销|在栈上|用栈上|栈上分配|分配在堆上|只分配|仅分配|(?:性能|耗时|开销|成本)(?:瓶颈|主要来自|主要在)|必然复用|不会扩容`)
 var uncertainCost = regexp.MustCompile(`无法|未能|不能|不足以|不保证|待验证|未证明|不代表|是否|不确定|不能据此|有待|需验证`)
+var reuseScope = regexp.MustCompile(`切片|底层数组|append|缓冲区`)
+var reuseGuard = regexp.MustCompile(`容量[^。；]{0,14}(?:足|够|能容纳|不足|充裕|允许|不小于)|未超过[^。；]{0,10}容量|不超过[^。；]{0,10}容量|取决于[^。；]{0,10}容量|可能[^。；]{0,6}(?:扩容|重新分配)|不能保证复用|不保证复用`)
+
+func missingCapacity(s string) bool {
+	for _, line := range strings.Split(s, "。") {
+		if strings.Contains(line, "复用") && reuseScope.MatchString(line) && !reuseGuard.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
 
 var methodDecl = regexp.MustCompile(`^func\s*\([^)]+\)\s*([A-Z][A-Za-z_0-9]*)\s*\(`)
 var ambiguousMeasure = regexp.MustCompile(`字符长度|(?:做|执行|产生|发生|进行)(?:一次|两次|[0-9]+次)[^，。；]{0,6}分配`)
@@ -40,7 +51,15 @@ func (p Prompt) ambiguousMethod(s articleSection) bool {
 func (p Prompt) flagged(doc *article) string {
 	var ids []string
 	for i, s := range doc.Sections {
-		if (i == 5 && (p.mixedCosts(s) || p.foreignCost(s))) || p.fixedClaim(s) || p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
+		if p.Overview && i == 6 && changedComparison(doc.Sections[3].Text, s.Text) {
+			ids = append(ids, "7")
+			continue
+		}
+		if (i == 3 || i == 6) && p.recommendsInternal(s.Text) {
+			ids = append(ids, strconv.Itoa(i+1))
+			continue
+		}
+		if missingCapacity(s.Text) || (i == 5 && (p.mixedCosts(s) || p.foreignCost(s))) || p.fixedClaim(s) || p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
 			ids = append(ids, strconv.Itoa(i+1))
 			continue
 		}

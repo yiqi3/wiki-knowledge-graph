@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestGuardedSliceClaims(t *testing.T) {
+	for _, s := range []string{"非空时复用底层数组", "先初始化容量，后续 append 复用切片", "只要切片不是 nil 就能复用。"} {
+		if !missingCapacity(s) {
+			t.Fatal(s)
+		}
+	}
+	for _, s := range []string{"剩余容量足够时 append 复用底层数组。", "复用编解码器。", "不能保证复用切片。"} {
+		if missingCapacity(s) {
+			t.Fatal(s)
+		}
+	}
+}
+
 func TestTraceAllocationsAndNegatedClaim(t *testing.T) {
 	a := newAudit("example.org/b")
 	f := &source{FileEntry: model.FileEntry{Path: "load.go"}}
