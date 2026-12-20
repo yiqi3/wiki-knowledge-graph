@@ -3,6 +3,7 @@ package migrate
 
 import (
 	"errors"
+	"os"
 	"strings"
 
 	"repo-wiki/internal/security"
@@ -32,6 +33,9 @@ func Import(store *storage.Store, opts Options) (Report, error) {
 		return rep, errors.New("旧仓库下没有 wiki 目录，无法迁移")
 	}
 	if opts.KnowledgeDir != "" {
+		if err := os.MkdirAll(opts.KnowledgeDir, 0o700); err != nil {
+			return rep, errors.New("创建目标知识目录失败")
+		}
 		if _, err := security.ResolveForWrite(opts.KnowledgeDir, "placeholder"); err != nil {
 			return rep, errors.New("目标知识目录不合法")
 		}
