@@ -122,7 +122,7 @@ v7 项目库增加图谱节点名、路径和入边索引。查询按层读取�
 
 当用户在 `kb_context` 中明确列出多个 Go 标识符时，已匹配的名字见 `task.related_symbols`，部分未匹配时返回 `gaps.status=partial`。查阅 `gaps.items[].symbol` 和 `symbol_not_matched` 可核对拼写、可见范围或索引进度。未命中不能证明符号不存在。
 
-查 Go 工具注册和输入参数时，`kb_context` 可沿显式注册名定位同一包内的处理函数与入参类型。只找到部分绑定时查看 `registration_incomplete`。查询表或字段读写时可写 `表名.字段名`，静态 SQL 结果的 `why` 给出源码行。适用范围和示例见[实际开发问题回归](docs/quality/真实项目检索.md#实际开发问题回归)。
+查 Go 工具注册和输入参数时，`kb_context` 可沿显式注册名定位同一包内的处理函数与入参类型。只找到部分绑定时查看 `registration_incomplete`。查询表或字段读写时可写 `表名.字段名`，静态 SQL 结果的 `why` 给出源码行。带上 `include_history=true` 可以查看已录入的相关决策及其证据状态。适用范围和示例见[实际开发问题回归](docs/quality/真实项目检索.md#实际开发问题回归)。
 
 ### 真实项目检索评测
 

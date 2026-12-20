@@ -16,7 +16,7 @@ func operationSources(t *testing.T) map[string]string {
 	t.Helper()
 	root := filepath.Join("..", "..", "..")
 	paths := []string{"go.mod", "README.md", "AGENTS.md", "docs/architecture/REPO-WIKI-2.0.md", "docs/architecture/REPO-WIKI-2.0/README.md"}
-	for _, folder := range []string{"internal/mcp", "internal/storage", "internal/cmd"} {
+	for _, folder := range []string{"internal/mcp", "internal/storage", "internal/cmd", "internal/graph", "internal/security"} {
 		files, err := os.ReadDir(filepath.Join(root, folder))
 		if err != nil {
 			t.Fatal(err)
