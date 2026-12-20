@@ -40,12 +40,13 @@ func OpenRegistry(dataDir string) (*Registry, error) {
 	if err := os.MkdirAll(abs, 0o700); err != nil {
 		return nil, errors.New("创建数据目录失败")
 	}
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(abs, "registry.db")))
+	file := filepath.Join(abs, "registry.db")
+	db, err := sql.Open("sqlite", sqliteDSN(file))
 	if err != nil {
 		return nil, errors.New("打开注册表失败")
 	}
 	db.SetMaxOpenConns(1)
-	if err := initializeSQLite(func() error {
+	if err := initializeSQLite(file, func() error {
 		_, err := db.Exec(`CREATE TABLE IF NOT EXISTS projects(
 		project_id TEXT PRIMARY KEY,
 		repo_root TEXT NOT NULL UNIQUE,

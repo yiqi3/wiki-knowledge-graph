@@ -53,7 +53,7 @@ func openDatabase(file, projectID string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{namespace: projectID + "|" + file, pool: db, db: db, projectID: projectID}
-	if err := initializeSQLite(s.migrate); err != nil {
+	if err := initializeSQLite(file, s.migrate); err != nil {
 		db.Close()
 		return nil, err
 	}

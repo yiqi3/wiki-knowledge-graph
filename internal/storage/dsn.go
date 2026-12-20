@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"modernc.org/sqlite"
@@ -27,8 +28,22 @@ func sqliteDSN(path string) string {
 	return u.String()
 }
 
-// 新库切换 WAL 时可能立即返回 SQLITE_BUSY。只对可重复的初始化重试，用户写入不重放。
-func initializeSQLite(init func() error) error {
+var opening sync.Map
+
+// 同一文件按到达顺序初始化，避免首次迁移尚未提交就耗尽其他连接的忙等待时间。
+// 仅队尾清除记录。不同数据库不互相等待，跨进程竞争仍由 SQLite 处理。
+func initializeSQLite(file string, init func() error) error {
+	done := make(chan struct{})
+	prev, waiting := opening.Swap(file, done)
+	if waiting {
+		<-prev.(chan struct{})
+	}
+	defer func() {
+		opening.CompareAndDelete(file, done)
+		close(done)
+	}()
+
+	// 只重试可重复的初始化，用户写入不重放。
 	deadline := time.Now().Add(5 * time.Second)
 	for delay := 5 * time.Millisecond; ; delay = min(delay*2, 100*time.Millisecond) {
 		err := init()
