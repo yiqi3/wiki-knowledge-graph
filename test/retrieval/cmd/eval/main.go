@@ -20,6 +20,16 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 {
+		if len(os.Args) != 2 || os.Args[1] != "tasks" {
+			return fmt.Errorf("用法：eval [tasks]")
+		}
+		report, err := quality.SummarizeTasks(os.Stdin)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(report)
+	}
 	root, err := findRepoRoot()
 	if err != nil {
 		return err
