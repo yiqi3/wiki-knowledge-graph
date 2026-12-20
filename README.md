@@ -120,7 +120,7 @@ v7 项目库增加图谱节点名、路径和入边索引。查询按层读取�
 
 ### 真实项目检索评测
 
-在上述离线环境下运行 `go run ./test/retrieval/cmd/eval real`。评测器校验本机模块缓存中的 ZIP 与 `go.sum` 后，索引 UUID、OAuth2、MCP Go SDK 和本仓库的 Go 源码及同包测试。共 92 题和 24 条调用链。详见[题集、评分及复现](docs/quality/真实项目检索.md)。旧 35 题仍使用无参数的评测命令。
+在上述离线环境下运行 `go run ./test/retrieval/cmd/eval real`。评测器校验本机模块缓存中的 ZIP 与 `go.sum` 后，索引 UUID、OAuth2、MCP Go SDK 和本仓库的 Go 源码及同包测试。共 92 题和 24 条调用链。追加 `-check` 可执行分组回归检查。80 道正例的 Recall@5 为 98.75%，固定分母 Precision@5 为 70%（上限 70%）。其中至少有五个答案的 48 道题精度为 100%。12 道拒答和 24 条调用链均通过。详见[题集、评分及复现](docs/quality/真实项目检索.md)。旧 35 题仍使用无参数的评测命令。
 
 ## 测试
 

@@ -51,7 +51,16 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 		return preferProduction(hits, query), nil
 	}
 	if exact, err := e.namedSources(query, ids); err != nil || len(exact) > 0 {
+		if err == nil && orderedTopics.MatchString(query) && relatedUses.MatchString(query) {
+			more, err := e.topicHits(ctx, query, ids, limit)
+			return append(exact, more...), err
+		}
 		return exact, err
+	}
+	if orderedTopics.MatchString(query) && len(queryNames(query, ids)) == 0 {
+		if hits, err := e.topicHits(ctx, query, ids, limit); err != nil || len(hits) > 0 {
+			return hits, err
+		}
 	}
 	hits, err := e.store.SearchDocs(tokens, limit)
 	if err != nil {

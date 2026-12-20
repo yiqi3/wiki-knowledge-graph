@@ -59,3 +59,52 @@ func TestMultiNameUsesImportEvidence(t *testing.T) {
 		t.Fatal(paths)
 	}
 }
+
+func TestConceptTranslationWithScope(t *testing.T) {
+	env := newProject(t, map[string]string{
+		"api/all.go":           "package api\nfunc CacheRemote(){}\nfunc LogRemote(){}",
+		"worker/evict.go":      "package worker\nfunc CacheEvict(){}",
+		"worker/trace.go":      "package worker\nfunc LogEvent(){}",
+		"worker/debug_test.go": "package worker\nfunc LogDebug(){}",
+		"worker/other.go":      "package worker\nfunc Catalog(){}\nfunc News(){}",
+	})
+	e := ctxeng.New(env.store, ctxeng.DefaultOptions())
+	for _, tc := range []struct {
+		q    string
+		want []string
+	}{
+		{"缓存、日志分别在哪里实现？", []string{"worker/evict.go", "worker/trace.go"}},
+		{"MissingFeature 的缓存、日志分别在哪里实现？", nil},
+		{"NO_SUCH_API 的缓存、日志分别在哪里实现？", nil},
+	} {
+		r, err := e.Build(context.Background(), ctxeng.Request{Query: tc.q, Scope: "path:worker"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := pathsOf(r)
+		slices.Sort(got)
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s 命中 %v", tc.q, got)
+		}
+	}
+	if hits, err := env.store.ConceptSymbols("new", 10); err != nil || len(hits) != 0 {
+		t.Fatalf("词边界错误 %v %v", hits, err)
+	}
+	for _, bad := range []string{"", "X", "lo*", "cache?", "[a-z]"} {
+		if hits, err := env.store.ConceptSymbols(bad, 5); err != nil || len(hits) > 0 {
+			t.Fatal(bad, hits, err)
+		}
+	}
+}
+
+func TestActionAndObjectOnSameLine(t *testing.T) {
+	env := newProject(t, map[string]string{
+		"catalog.go": "package app\n// 读取商品库存失败。\nfunc Catalog(){}",
+		"update.go":  "package app\n// 读取参数。\n// 更新商品库存。\nfunc Update(){}",
+	})
+	for q, want := range map[string]string{"从哪里读取商品库存？": "catalog.go", "在哪里更新商品库存？": "update.go"} {
+		if got := pathsOf(ask(t, env.store, q, false)); !slices.Equal(got, []string{want}) {
+			t.Errorf("%s 命中 %v", q, got)
+		}
+	}
+}

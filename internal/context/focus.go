@@ -22,6 +22,9 @@ func (e *Engine) focus(query string, ids []string, hits []model.DocHit, limit in
 	if strings.Contains(query, "为什么") || strings.Contains(query, "为何") {
 		return e.withCauseEvidence(hits, limit)
 	}
+	if len(ids) == 0 && len(hits) > 1 && preciseAction.MatchString(query) {
+		return e.actionEvidence(query, hits)
+	}
 	if len(ids) == 1 && strings.TrimSpace(query) != ids[0] && compoundName.MatchString(ids[0]) {
 		var definitions []model.DocHit
 		found := false
@@ -66,6 +69,10 @@ func declarationFiles(query string, hits []model.DocHit) []model.DocHit {
 	return hits
 }
 
+type documentReader interface {
+	GetDoc(string) (model.Doc, bool, error)
+}
+
 type sourceCalls interface {
 	EvidenceCalls(string, int) ([]model.DocHit, error)
 }
@@ -101,9 +108,7 @@ func (e *Engine) nearTerms(query string, hits []model.DocHit) ([]model.DocHit, e
 			return hits, nil
 		}
 	}
-	s, ok := e.store.(interface {
-		GetDoc(string) (model.Doc, bool, error)
-	})
+	s, ok := e.store.(documentReader)
 	if !ok {
 		return hits, nil
 	}
@@ -139,4 +144,57 @@ func sameLine(line string, words []string) bool {
 		}
 	}
 	return true
+}
+
+var preciseAction = regexp.MustCompile(`(?:哪里|在哪|哪个).{0,3}(读取|写入|创建|保存|删除|加载|更新|注册|解析|生成)`)
+
+// 单点定位操作时优先采用同一行里的动作和对象，分散在多处的词不作为强证据。
+func (e *Engine) actionEvidence(query string, hits []model.DocHit) ([]model.DocHit, error) {
+	terms := questionTerms(query)
+	action := preciseAction.FindStringSubmatch(query)[1]
+	s, ok := e.store.(documentReader)
+	if !ok || len(terms) < 3 || len(hits) > 32 {
+		return hits, nil
+	}
+	var selected []model.DocHit
+	best := 3
+	for _, h := range hits {
+		if h.Kind != "file" {
+			return hits, nil
+		}
+		doc, ok, err := s.GetDoc(h.Key)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			continue
+		}
+		score := 0
+		for line := range strings.SplitSeq(doc.Body, "\n") {
+			if len(line) > 512 || !strings.Contains(line, action) {
+				continue
+			}
+			n := 0
+			for _, term := range terms {
+				if strings.Contains(line, term) {
+					n++
+				}
+			}
+			if n > score {
+				score = n
+				h.Snippet = strings.TrimSpace(line)
+			}
+		}
+		if score > best {
+			best = score
+			selected = nil
+		}
+		if score == best {
+			selected = append(selected, h)
+		}
+	}
+	if len(selected) > 0 {
+		return selected, nil
+	}
+	return hits, nil
 }

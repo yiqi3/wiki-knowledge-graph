@@ -29,7 +29,11 @@ func (s *Store) SearchSymbol(name string, callers bool, limit int) ([]model.DocH
 	if err != nil {
 		return nil, err
 	}
-	return symbolHits(rows, !callers)
+	kind := exactName
+	if callers {
+		kind = callSite
+	}
+	return symbolHits(rows, kind)
 }
 
 func (s *Store) CalleeFiles(paths []string, limit int) ([]model.DocHit, error) {
@@ -54,10 +58,18 @@ func (s *Store) CalleeFiles(paths []string, limit int) ([]model.DocHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	return symbolHits(rows, false)
+	return symbolHits(rows, callSite)
 }
 
-func symbolHits(rows *sql.Rows, exact bool) ([]model.DocHit, error) {
+type symbolEvidence uint8
+
+const (
+	exactName symbolEvidence = iota
+	callSite
+	translatedTerm
+)
+
+func symbolHits(rows *sql.Rows, evidence symbolEvidence) ([]model.DocHit, error) {
 	defer rows.Close()
 	var hits []model.DocHit
 	for rows.Next() {
@@ -72,10 +84,8 @@ func symbolHits(rows *sql.Rows, exact bool) ([]model.DocHit, error) {
 			continue
 		}
 		h.Snippet = strings.Join(lines[max(0, line-2):min(len(lines), line+1)], "\n")
-		h.ExactSymbol = exact
-		if !exact {
-			h.StaticCall = true
-		}
+		h.ExactSymbol = evidence == exactName
+		h.StaticCall = evidence == callSite
 		hits = append(hits, h)
 	}
 	return hits, rows.Err()
@@ -104,7 +114,7 @@ func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	return symbolHits(rows, false)
+	return symbolHits(rows, callSite)
 }
 
 // 多标识符按并集召回，声明和引用分别保留证据行。单个请求限制解析文件数和总字节。
