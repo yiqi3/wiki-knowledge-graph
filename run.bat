@@ -1,10 +1,13 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
+rem 监听地址与端口：需要改端口时只改下面两行（网页对所有地址开放，MCP 仅本机与局域网）。
+set "PORT=21873"
+set "LISTEN_ADDR=0.0.0.0:%PORT%"
 rem repo-wiki 统一启动脚本（Windows）：从同目录 repo-wiki.bundle 取出 windows-amd64 程序并启动。
 rem 端口固定 0.0.0.0:21873（网页对外，MCP 仅本机与局域网），不接受参数；配置由程序首次启动自动生成。
 if not "%~1"=="" (
-  echo 用法: run.bat（不接受参数，固定监听 0.0.0.0:21873） 1>&2
+  echo 用法: run.bat（不接受参数，固定监听 %LISTEN_ADDR%） 1>&2
   exit /b 2
 )
 set "APP_DIR=%~dp0"
@@ -25,9 +28,9 @@ if errorlevel 1 (
   exit /b 1
 )
 cd /d "%APP_DIR%"
-"%BIN%" serve -addr "0.0.0.0:21873" -config "%APP_DIR%config.yaml"
+"%BIN%" serve -addr "%LISTEN_ADDR%" -config "%APP_DIR%config.yaml"
 if errorlevel 1 (
-  echo 启动失败：请检查 config.yaml 是否可写、端口 21873 是否被占用。 1>&2
+  echo 启动失败：请检查 config.yaml 是否可写、端口 %PORT% 是否被占用。 1>&2
   pause
   exit /b 1
 )
