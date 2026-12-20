@@ -14,6 +14,11 @@ func (m *unit) references(i int) string {
 
 // 每段先选文中明确提及的函数，再选尚未引用的来源，保持章节来源紧邻对应正文。
 func (m *unit) pageReferences(i int, used map[string]bool) string {
+	if m.ID == "project" {
+		if refs := m.overviewRefs(i, used); refs != "" {
+			return refs
+		}
+	}
 	var ranks [3][]string
 	words := map[string]bool{}
 	for _, w := range identifier.FindAllString(m.article.Sections[i].Text, -1) {
@@ -71,7 +76,7 @@ func (m *unit) pageReferences(i int, used map[string]bool) string {
 	var refs []string
 	for _, group := range ranks {
 		for _, l := range group {
-			if len(refs) >= 3 {
+			if len(refs) >= max(3, len(ranks[0])) {
 				break
 			}
 			if used != nil {
@@ -100,9 +105,19 @@ func (m *unit) citedFiles() []string {
 		}
 	}
 	for _, s := range m.excerpts {
-		add(s.file)
+		if !s.Test {
+			add(s.file)
+		}
 	}
 	for _, f := range m.Files {
+		if f.production() {
+			add(f.Path)
+		}
+	}
+	for _, f := range m.Files {
+		if len(files) >= 5 {
+			break
+		}
 		add(f.Path)
 	}
 	return files

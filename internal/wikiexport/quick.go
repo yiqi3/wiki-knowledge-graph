@@ -11,10 +11,10 @@ import (
 )
 
 type quickFile struct {
-	pkg, file, decl string
-	line, score     int
-	demo            quickDemo
-	example         string
+	pkg, file, decl, usage string
+	line, score            int
+	demo                   quickDemo
+	example                string
 }
 
 // 全部生产声明都参与选择，避免取决于模型的函数抽样、章节引用和请求顺序。
@@ -24,7 +24,7 @@ func (a *goAudit) prepareQuick(c *catalog) {
 	}
 	byFile := map[string]*source{}
 	for _, f := range c.Whole.Files {
-		if f.production() && !slices.ContainsFunc(strings.Split(path.Dir(f.Path), "/"), func(part string) bool {
+		if f.production() && !internalPath(f.Path) && !slices.ContainsFunc(strings.Split(path.Dir(f.Path), "/"), func(part string) bool {
 			switch strings.ToLower(part) {
 			case "vendor", "third_party", "third-party", "thirdparty":
 				return true
@@ -102,6 +102,7 @@ func (a *goAudit) quickDecl(e *quickFile, pkg *types.Package, d ast.Decl, exampl
 			e.score += 3
 		}
 	}
+	e.usage = usageLine(a.fs, e.pkg, fn, e.demo)
 	return true
 }
 
@@ -176,6 +177,9 @@ func (m *unit) quickStart() string {
 			decl = "未找到公开包级函数或导出类型"
 		}
 		item := fmt.Sprintf("%s（%s） %s · %s", literal(e.pkg), literal(path.Dir(e.file)), decl, link(e.file, e.line))
+		if e.usage != "" {
+			item += "。" + e.usage
+		}
 		if e.example != "" {
 			item += " · Example 调用 " + e.example
 		}
@@ -190,7 +194,7 @@ func (m *unit) quickStart() string {
 	}
 	stride := (len(items) + rows - 1) / rows
 	var b strings.Builder
-	b.WriteString("### 生产入口与示例\n\n按目录和包名各列一处。优先选择可用基本值调用、返回错误或有 Example 调用的函数。\n")
+	b.WriteString("### 生产入口与示例\n\n表中的形参需由调用方按声明准备。示例值只演示调用形式，可能触发输入校验。\n")
 	for chunk := range slices.Chunk(items, stride) {
 		b.WriteString("\n- " + strings.Join(chunk, "；"))
 	}

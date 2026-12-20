@@ -58,15 +58,11 @@ func (p Prompt) validOverview(doc *article, coverage map[int]bool) bool {
 
 func (c *catalog) navigation() string {
 	var b strings.Builder
-	n := 0
 	wanted := map[*unit]snippet{}
 	for _, s := range c.overview.modules {
 		wanted[s.module] = s
-		if s.module.article != nil {
-			n++
-		}
 	}
-	fmt.Fprintf(&b, "### 模块导读\n\n全库 %d 组，汇总输入包括 %d 组模型分析、%d 组仅有静态证据。下列导航最多列出 80 组。\n\n", len(c.Units), n, len(c.overview.modules)-n)
+	b.WriteString("### 模块导读\n\n")
 	used := map[*unit]bool{}
 	if doc := c.Whole.article; doc != nil {
 		for _, sec := range doc.Sections {
@@ -84,7 +80,7 @@ func (c *catalog) navigation() string {
 			}
 		}
 	}
-	fmt.Fprintf(&b, "含生产源码的分组共 %d 个，总览正文引用 %d 个。未引用组仍保留模块入口与独立说明。\n\n", total, cited)
+	fmt.Fprintf(&b, "含生产源码的分组共 %d 个，总览正文引用 %d 个。\n\n", total, cited)
 	for _, m := range c.Units[:min(80, len(c.Units))] {
 		target := "../../../knowledge/zh/" + m.ID + "/概述.md"
 		if len(m.Files) >= 3 {
@@ -93,6 +89,8 @@ func (c *catalog) navigation() string {
 		suffix := ""
 		if !m.hasProduction() {
 			suffix = " · 非生产"
+		} else if internalPath(m.Files[0].Path) {
+			suffix = " · 内部实现"
 		} else if !used[m] {
 			suffix = " · 正文未引"
 		}
@@ -109,7 +107,7 @@ func (c *catalog) navigation() string {
 // 包含关系与静态调用分别绘制。图只使用本地目录和已复核的实际调用点。
 func (c *catalog) architecture() string {
 	var b strings.Builder
-	b.WriteString("虚线表示目录归属，实线表示跨目录静态调用样例。图中最多展示 32 个当前构建下的生产目录和 32 对调用。\n\n```mermaid\ngraph TB\n R[\"项目\"]\n")
+	b.WriteString("虚线表示目录归属，实线表示跨目录静态调用样例。\n\n```mermaid\ngraph TB\n R[\"项目\"]\n")
 	ids := map[string]int{}
 	var refs []string
 	for _, f := range c.Whole.Files {
@@ -144,7 +142,7 @@ func (c *catalog) architecture() string {
 		}
 		seen[pair] = true
 		fmt.Fprintf(&b, " P%d -->|调用 %s| P%d\n", a, graphLabel(e.To.Name), bID)
-		if len(refs) < 5 {
+		if len(refs) < 34 {
 			refs = append(refs, link(e.From.Path, e.Line))
 		}
 		examples = append(examples, e)

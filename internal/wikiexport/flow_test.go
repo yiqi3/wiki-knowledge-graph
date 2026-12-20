@@ -44,7 +44,7 @@ func end(x int, s string) int { return x }
 	end := flowNode(src.Path, "end", 15)
 	m := unit{Files: []*source{src}, Calls: []call{{step, end, 12}, {start, step, 6}}}
 	got := m.flowAnalysis()
-	for _, want := range []string{"从 `Run` 到 `end`", "func(n int) int", "n < 0", "return -1", "n > 0", "step(n + 1)", "v == 0", "不成立", "2 个实参表达式", "return x", "**图表来源**", "F0 -->|调用 L6| F1", "F1 -->|调用 L12| F2"} {
+	for _, want := range []string{"从 `Run` 到 `end`", "func(n int) int", "n < 0", "return -1", "n > 0", "step(n + 1)", "v == 0", "不成立", "调用 `end`", "return x", "**图表来源**", "F0 -->|调用 L6| F1", "F1 -->|调用 L12| F2"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺少 %s\n%s", want, got)
 		}

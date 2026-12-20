@@ -76,6 +76,11 @@ func (f *flowFile) describe(n model.GraphNode, e *call, cite func(int) string) s
 		return ""
 	}
 	var b strings.Builder
+	if fn.Recv != nil && len(fn.Recv.List) > 0 {
+		if typ := excerpt(f.fs, fn.Recv.List[0].Type); typ != "" {
+			b.WriteString("接收者 " + literal(typ) + "。")
+		}
+	}
 	if sig := excerpt(f.fs, fn.Type); sig != "" {
 		b.WriteString("签名 " + literal(sig) + "。")
 	}
@@ -84,7 +89,11 @@ func (f *flowFile) describe(n model.GraphNode, e *call, cite func(int) string) s
 		site = f.site(e)
 	}
 	if site != nil {
+		b.WriteString(f.enclosing(fn, site, cite))
 		b.WriteString(f.callContext(fn, site, cite))
+		if exit := f.exitAfter(fn, site, cite); exit != "" {
+			return b.String() + exit
+		}
 	}
 	b.WriteString(f.localReturn(fn, site, cite))
 	return b.String()
@@ -130,7 +139,7 @@ func (f *flowFile) callContext(fn *ast.FuncDecl, site *ast.CallExpr, cite func(i
 	if text := excerpt(f.fs, statement); text != "" {
 		return condition + mode + "调用见 " + literal(text) + "。"
 	}
-	return condition + fmt.Sprintf("%s调用带 %d 个实参表达式。", mode, len(site.Args))
+	return condition + mode + f.callShape(site)
 }
 
 // 仅展示函数体第一层的单语句返回分支，避免将嵌套约束展开成独立判断。

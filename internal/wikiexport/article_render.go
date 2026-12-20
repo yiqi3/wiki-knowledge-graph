@@ -61,7 +61,7 @@ func (m *unit) authored(section func(int, string)) {
 	if m.ID == "project" {
 		section(0, "本页由模型汇总模块分析，内容待验证。"+m.stats())
 		section(1, m.directory)
-		section(2, m.architecture)
+		section(2, m.architecture+m.entryDiagram())
 		section(3, m.quickStart()+"\n"+m.flowAnalysis())
 		section(4, m.importEvidence())
 		section(5, m.costEvidence())
@@ -125,5 +125,5 @@ func (m *unit) importEvidence() string {
 	if b.Len() == 0 {
 		return ""
 	}
-	return "### 本地导入证据\n\n上文模型只收到模块摘要和选定调用。下列带域名的直接导入来自本地当前生产路径，排除已识别的当前模块，最多列出十二项。是否参与构建还取决于构建条件。\n\n" + b.String()
+	return "### 本地导入证据\n\n以下外部包由当前构建范围内的生产文件直接导入。\n\n" + b.String()
 }

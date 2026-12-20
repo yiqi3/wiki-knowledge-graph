@@ -15,7 +15,7 @@ func (m *unit) flowAnalysis() string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n### 调用路径与分支\n\n优先选取跨目录、多跳的生产调用，兼顾公开名称与本节引用的入口。箭头按静态调用方向连接，每步只摘录局部条件，实际可达性取决于输入和前置分支。\n")
+	b.WriteString("\n### 调用路径与分支\n\n箭头表示静态调用。分支条件、循环是否有元素以及提前返回都会影响实际执行路径。\n")
 	g.writePath(&b, p)
 	if m.ID == "project" {
 		if other := g.choose(p); len(other) > 0 {
