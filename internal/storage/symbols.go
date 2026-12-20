@@ -3,13 +3,11 @@ package storage
 import (
 	"database/sql"
 	"encoding/json"
-	"go/token"
 	"path"
 	"strings"
 
-	"repo-wiki/internal/retrieval"
-
 	"repo-wiki/internal/model"
+	"repo-wiki/internal/retrieval"
 )
 
 // SearchSymbol 只采用精确符号定义或有静态调用证据的文件，避免注释提及的名字被当作定义。
@@ -119,46 +117,10 @@ func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
 
 // 多标识符按并集召回，声明和引用分别保留证据行。单个请求限制解析文件数和总字节。
 func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error) {
-	var terms, exact []string
-	for _, name := range names {
-		if len(name) > 128 || !token.IsIdentifier(name) || strings.Trim(name, "_") == "" {
-			return nil, nil
-		}
-		terms = append(terms, `"`+name+`"`)
-		exact = append(exact, "instr(d.body,?)>0")
-	}
-	if len(terms) == 0 || len(terms) > 12 {
-		return nil, nil
-	}
-	// FTS 忽略大小写，必须在截断前排除仅大小写相异的文件，语法解析再剔除注释与字符串。
-	params := []any{"body : (" + strings.Join(terms, " OR ") + ")"}
-	for _, name := range names {
-		params = append(params, name)
-	}
-	filter, args := s.scopeSQL(params)
-	rows, err := s.db.Query(`SELECT d.key,d.kind,d.path,d.title,d.body FROM docs_fts JOIN docs d ON d.key=docs_fts.key
-        WHERE docs_fts MATCH ? AND d.kind='file' AND d.path GLOB '*.go' AND (`+strings.Join(exact, ` OR `)+`)`+filter+
-		` ORDER BY d.path GLOB '*_test.go',bm25(docs_fts),d.path LIMIT 96`, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 	hits := map[string][]model.DocHit{}
-	remaining := 8 << 20
 	imports := map[string][]string{}
-	for rows.Next() {
-		if err := s.Context().Err(); err != nil {
-			return nil, err
-		}
-		var h model.DocHit
-		var body string
-		if err := rows.Scan(&h.Key, &h.Kind, &h.Path, &h.Title, &body); err != nil {
-			return nil, err
-		}
-		remaining -= len(body)
-		if remaining < 0 {
-			break
-		}
+	budget := goFileBudget()
+	err := s.eachGoFile(names, "", true, &budget, func(h model.DocHit, body string) {
 		lines := strings.Split(body, "\n")
 		matches := retrieval.GoNames(body, names)
 		// 多处同名时，共同出现的其他指定符号是消歧证据。
@@ -172,7 +134,11 @@ func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error)
 			h.Snippet = strings.Join(lines[max(0, m.Line-2):min(len(lines), m.Line+1)], "\n")
 			hits[m.Name] = append(hits[m.Name], h)
 		}
+	})
+	if err != nil {
+		return nil, err
 	}
+
 	// 当多个定义同名时，其他查询符号所在文件的显式导入能帮助选择正确的包。
 	for name, sources := range imports {
 		for i, h := range hits[name] {
@@ -186,5 +152,5 @@ func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error)
 			}
 		}
 	}
-	return hits, rows.Err()
+	return hits, nil
 }

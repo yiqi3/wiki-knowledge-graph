@@ -48,6 +48,9 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 		}
 		return preferProduction(hits, query), nil
 	}
+	if sites, err := e.sourceSites(query, ids, resp); err != nil || len(sites) > 0 {
+		return sites, err
+	}
 	if exact, err := e.namedSources(query, ids, resp); err != nil || len(exact) > 0 {
 		if err == nil && orderedTopics.MatchString(query) && relatedUses.MatchString(query) {
 			more, err := e.topicHits(ctx, query, ids, limit)

@@ -55,6 +55,9 @@ func RankWithWeights(hits []model.DocHit, taskType model.TaskType, weights Weigh
 			Score: sig.score, Confidence: itemConfidence(sig.score),
 			Why: buildWhy(sig, taskType),
 		}
+		if hit.SourceHint != "" {
+			item.Why = fmt.Sprintf("%s，相关度 %.2f", hit.SourceHint, sig.score)
+		}
 		key := hit.Path
 		if key == "" || (hit.Kind == "memory" && hit.Key != "") {
 			key = "\x00key:" + hit.Key
