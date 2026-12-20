@@ -10,6 +10,7 @@ func TestIsIgnoredDir(t *testing.T) {
 		extra []string
 		want  bool
 	}{
+		{".repo-wiki-data", nil, true},
 		{"node_modules", nil, true},
 		{".git", nil, true},
 		{"dist", nil, true},

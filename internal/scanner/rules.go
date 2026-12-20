@@ -7,7 +7,7 @@ import (
 
 // ignoreDirNames 按目录名忽略；与原有源码集合口径保持一致。
 var ignoreDirNames = map[string]struct{}{
-	"node_modules": {}, ".git": {}, ".svn": {}, "dist": {}, "build": {}, "vendor": {},
+	".repo-wiki-data": {}, "node_modules": {}, ".git": {}, ".svn": {}, "dist": {}, "build": {}, "vendor": {},
 	".idea": {}, ".vscode": {}, ".opencode": {}, ".mimocode": {}, ".reasonix": {}, ".claude": {},
 	"wiki": {}, "storage": {}, "cache": {}, "uploads": {}, "tmp": {}, "temp": {}, "logs": {},
 	"coverage": {}, "runtime": {}, ".next": {}, ".nuxt": {}, "bower_components": {},

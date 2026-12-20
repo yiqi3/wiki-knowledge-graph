@@ -1,0 +1,134 @@
+package wikiexport
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode"
+)
+
+type Prompt struct {
+	Symbols []string    `json:"symbols"`
+	Calls   [][2]string `json:"calls"`
+}
+type Author func(context.Context, Prompt) (string, bool)
+type Draft struct {
+	Source   string `json:"source"`
+	Provider string `json:"provider"`
+	Text     string `json:"text"`
+}
+type task struct {
+	id    string
+	key   string
+	input Prompt
+}
+
+// 不带路径、注释、正文、项目标识或历史记录。证据顺序与本地页面相同。
+func (m *unit) prompt() Prompt {
+	var p Prompt
+	for _, e := range m.sample(12) {
+		p.Calls = append(p.Calls, [2]string{e.From.Name, e.To.Name})
+	}
+	for _, f := range m.Files {
+		for _, n := range f.Symbols {
+			p.Symbols = append(p.Symbols, n.Name)
+			if len(p.Symbols) == 12 {
+				return p
+			}
+		}
+	}
+	return p
+}
+
+var reference = regexp.MustCompile(`[ES]([0-9]+)`)
+
+func (p Prompt) Valid(text string) bool {
+	if len(text) > 8192 || strings.Contains(text, "<!--") || strings.Contains(text, "://") {
+		return false
+	}
+	refs := reference.FindAllString(text, -1)
+	for _, ref := range refs {
+		n, err := strconv.Atoi(ref[1:])
+		if err != nil || n < 1 || ref[0] == 'E' && n > len(p.Calls) || ref[0] == 'S' && n > len(p.Symbols) {
+			return false
+		}
+	}
+	return len(refs) > 0
+}
+
+func (m *unit) symbolList() string {
+	var parts []string
+	for _, f := range m.Files {
+		for _, n := range f.Symbols {
+			parts = append(parts, fmt.Sprintf("S%d %s %s", len(parts)+1, literal(n.Name), link(f.Path, n.StartLine)))
+			if len(parts) == 12 {
+				return strings.Join(parts, "、")
+			}
+		}
+	}
+	return strings.Join(parts, "、")
+}
+
+func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []task {
+	var tasks []task
+	next.Drafts = map[string]Draft{}
+	for _, m := range c.Units {
+		p := m.prompt()
+		if len(p.Symbols)+len(p.Calls) == 0 {
+			continue
+		}
+		data, _ := json.Marshal(p)
+		for _, f := range m.Files {
+			data = append(data, []byte(f.Hash)...)
+		}
+		key := digest(data)
+		prev := old.Drafts[m.ID]
+		if prev.Source == key && p.Valid(prev.Text) && (o.Author == nil || prev.Provider == o.Provider) {
+			next.Drafts[m.ID] = prev
+			r.Cached++
+		} else if o.Author != nil {
+			tasks = append(tasks, task{m.ID, key, p})
+		}
+	}
+	return tasks
+}
+
+// 单个模块失败只影响本模块的草稿，使用固定数量的工作协程限制并发与内存。
+func (c *catalog) drafts(ctx context.Context, old manifest, next *manifest, o Options, r *Result) error {
+	tasks := c.tasks(old, next, o, r)
+	if len(tasks) == 0 {
+		return ctx.Err()
+	}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	jobs := make(chan task)
+	for range min(max(1, o.Workers), len(tasks), 8) {
+		wg.Go(func() {
+			for job := range jobs {
+				if ctx.Err() != nil {
+					continue
+				}
+				text, ok := o.Author(ctx, job.input)
+				text = strings.TrimSpace(text)
+				mu.Lock()
+				if !ok || !job.input.Valid(text) || strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) >= 0 {
+					r.Failed++
+				} else {
+					next.Drafts[job.id] = Draft{job.key, o.Provider, text}
+					r.Generated++
+				}
+				mu.Unlock()
+			}
+		})
+	}
+	for _, job := range tasks {
+		jobs <- job
+	}
+	close(jobs)
+	wg.Wait()
+	return ctx.Err()
+}
