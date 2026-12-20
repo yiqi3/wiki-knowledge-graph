@@ -114,3 +114,14 @@ Windows 普通和竞态测试分别通过 21 包。最后的局部复核修订�
 
 - Windows SHA-256 为 `DA0D27355115651C8A4DE2E8832170EAC2B1553192C5A4FC5D65669298D6E684`。
 - Linux SHA-256 为 `A00742AB9ABC19428C7255DEADE3A76438575F06B752B98A0DF1725E60D6C96D`。
+
+## v13 调用语境和 MCP 取证
+
+Windows amd64 和 Linux amd64 的 go vet 通过。Windows 普通和竞态测试均通过 21 个包，最后一次用途核对调整后重跑 cmd 和 wikiexport 两包普通、竞态及 vet。实际 STDIO 客户端连接结果见[真实项目检索](../quality/真实项目检索.md)。HTTP 测试包含鉴权、请求大小、本地路径限制和并发客户端。
+
+Linux amd64 在禁用外网的 QEMU 中分批运行。普通测试 21 包均通过，含 TestMixedIncrementalParity。竞态测试运行 graph、storage、incremental、cmd、wikiexport、mcp 六包，均通过。其他包本轮未在 Linux 做竞态测试。Linux 交付程序对独立三文件样例实际执行 wiki plan、离线构建、重复构建和 wiki check，首次写入 9 项，复跑未写入。真实第三方调度和独立题库命令在 Windows 执行，未复测两平台报告字节一致性。
+
+- Windows SHA-256 为 `B8A1E8A78B3655F116B9D5EB3D67A85CB067EC6626498E0139CE07938039FAA6`。
+- Linux SHA-256 为 `0DE8C8A8C16A4F4A49A8EC934BD4D9A40843AEDE0D05D6E7291CDD0AFF435E27`。
+
+指定的 Linux 提交检查脚本在本机不可用。另行检查了 Git 根、身份、格式、变更行数与差异空白。
