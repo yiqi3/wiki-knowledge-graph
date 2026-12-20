@@ -18,7 +18,7 @@ func registerTools(s *mcp.Server, deps Deps) {
 		handleKnowledgeWrite)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_memory", Description: "读写项目级长期记忆"},
 		handleMemory)
-	addGuarded(s, deps, &mcp.Tool{Name: "kb_graph", Description: "知识图谱查询，impact 追溯调用方，deps 追踪被调方，node 为名称或节点 ID，depth 为 1 到 5"},
+	addGuarded(s, deps, &mcp.Tool{Name: "kb_graph", Description: "知识图谱查询（调用链、依赖链、影响分析）"},
 		handleGraph)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_index", Description: "增量索引、全量索引、索引状态与重建"},
 		handleIndex)

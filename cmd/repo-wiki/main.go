@@ -12,7 +12,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "用法: repo-wiki <init|scan|index|check|sync|migrate|usage|serve|web> [参数]")
+		fmt.Fprintln(os.Stderr, "用法: repo-wiki <init|scan|index|check|sync|migrate|usage|wiki|serve|web> [参数]")
 		os.Exit(2)
 	}
 	if err := cmd.Run(context.Background(), os.Args[1], os.Args[2:], os.Stdout, os.Stderr); err != nil {

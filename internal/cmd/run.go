@@ -14,6 +14,8 @@ import (
 // Run 按子命令名分发；未知命令返回明确错误。
 func Run(ctx context.Context, name string, args []string, stdout, stderr io.Writer) error {
 	switch name {
+	case "wiki":
+		return runWiki(ctx, args, stdout, stderr)
 	case "usage":
 		return runUsage(ctx, args, stdout, stderr)
 	case "init":
