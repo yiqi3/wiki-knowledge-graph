@@ -107,3 +107,10 @@ Windows 两次全量检查分别执行普通和竞态测试，均为 21 个包�
 
 - Windows SHA-256 为 `84BDF0F11EEDD29823BBFDECD5AFE059C9B7A383C380C61D224409A9E56BBE6A`。
 - Linux SHA-256 为 `BF7E1CA42007FA27EB9E016C4467456A65509D81933E2ABA60A0AE585E3A17A0`。
+
+## 构建约束与交叉复核
+
+Windows 普通和竞态测试分别通过 21 包。最后的局部复核修订后，Windows 和 QEMU 内的 Linux amd64 另测 cmd、wikiexport 两包的普通和竞态测试，两平台均通过 go vet。Linux 本轮也运行过 storage、graph、incremental 三包的普通和竞态测试。未重跑 Linux 全量套件。未找到指定的 Linux 提交脚本，使用 gofmt、行数、差异空白、身份与工作目录检查以及上述测试替代。
+
+- Windows SHA-256 为 `DA0D27355115651C8A4DE2E8832170EAC2B1553192C5A4FC5D65669298D6E684`。
+- Linux SHA-256 为 `A00742AB9ABC19428C7255DEADE3A76438575F06B752B98A0DF1725E60D6C96D`。
