@@ -2,12 +2,15 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"repo-wiki/internal/wikiexport"
 )
 
 func TestDraftFallback(t *testing.T) {
@@ -27,7 +30,8 @@ func TestDraftFallback(t *testing.T) {
 	}))
 	defer srv.Close()
 	pairs := [][2]string{{"Caller", "Callee"}}
-	got, ok := requestDraft(context.Background(), srv.Client(), srv.URL, []string{"one", "two"}, pairs)
+	data, _ := json.Marshal(pairs)
+	got, ok := chat(context.Background(), srv.Client(), srv.URL, []string{"one", "two"}, data, pairPrompt, nil)
 	if !ok || got != "E1 调用" || n != 2 {
 		t.Fatal(got, n)
 	}
@@ -37,7 +41,34 @@ func TestDraftFallback(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, ok := requestDraft(ctx, srv.Client(), srv.URL, []string{"one"}, pairs); ok || n != 2 {
+	if _, ok := chat(ctx, srv.Client(), srv.URL, []string{"one"}, data, pairPrompt, nil); ok || n != 2 {
 		t.Fatal("取消后仍调度")
+	}
+}
+
+func TestBookRejectsInventedReferencesBeforeFallback(t *testing.T) {
+	t.Setenv("RW_AI_KEY", "")
+	p := wikiexport.Prompt{Symbols: []string{"Process"}}
+	data, _ := json.Marshal(p)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Model    string
+			Messages []struct{ Content string }
+		}
+		if json.NewDecoder(r.Body).Decode(&req) != nil || len(req.Messages) != 2 || req.Messages[0].Content != bookPrompt || req.Messages[1].Content != string(data) {
+			t.Error("请求与本地符号范围不一致")
+			w.WriteHeader(400)
+			return
+		}
+		ref := "S99"
+		if req.Model == "backup" {
+			ref = "S1"
+		}
+		fmt.Fprintf(w, `{"choices":[{"message":{"content":"%s 入口"}}]}`, ref)
+	}))
+	defer srv.Close()
+	got, ok := chat(context.Background(), srv.Client(), srv.URL, []string{"first", "backup"}, data, bookPrompt, p.Valid)
+	if !ok || got != "S1 入口" {
+		t.Fatal(got)
 	}
 }

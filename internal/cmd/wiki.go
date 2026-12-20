@@ -10,6 +10,9 @@ import (
 )
 
 func runWiki(ctx context.Context, args []string, out, diag io.Writer) error {
+	if len(args) > 0 && (args[0] == "plan" || args[0] == "build" || args[0] == "check") {
+		return runBook(ctx, args[0], args[1:], out, diag)
+	}
 	fs := newFlagSet("wiki", diag)
 	var c commonFlags
 	addCommonFlags(fs, &c)
