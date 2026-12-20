@@ -29,6 +29,18 @@ func openTestRegistry(t *testing.T) *Registry {
 	return reg
 }
 
+func TestRegistryPathEscaping(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "目录 #100% & data")
+	reg, err := OpenRegistry(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reg.Close()
+	if _, err := os.Stat(filepath.Join(dir, "registry.db")); err != nil {
+		t.Fatalf("数据库必须保存在指定目录: %v", err)
+	}
+}
+
 func TestRegisterProjectIdempotent(t *testing.T) {
 	reg := openTestRegistry(t)
 	repo := newGitRepo(t)

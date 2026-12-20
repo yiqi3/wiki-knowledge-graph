@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"repo-wiki/internal/storage"
 )
 
 func TestMCPContextAndGraphIsolated(t *testing.T) {
@@ -163,9 +161,7 @@ func TestMCPChangesAndDeleteIsolated(t *testing.T) {
 	if _, isErr := client.call("kb_project", map[string]any{"action": "status", "project_id": idA}); !isErr {
 		t.Fatal("旧 project_id 删除后仍可访问")
 	}
-	if _, err := storage.OpenProjectStore(f.dataDir, newA); err != nil {
-		t.Fatalf("新项目库应可打开: %v", err)
-	}
+	f.openStore(newA)
 }
 
 // toJSONText 把上下文知识条目压成文本做串库关键字检查。

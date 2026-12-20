@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	gomcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -55,7 +56,7 @@ func TestToolSchemaStable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读取工具 schema 基线失败: %v", err)
 	}
-	if got != string(want) {
+	if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
 		t.Fatalf("工具名或参数 schema 发生变化，违反验收要求。\n=== 当前 ===\n%s\n=== 基线 ===\n%s", got, string(want))
 	}
 	wantNames := []string{"kb_changes", "kb_context", "kb_graph", "kb_index", "kb_knowledge_write",

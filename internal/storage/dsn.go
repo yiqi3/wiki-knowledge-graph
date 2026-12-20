@@ -7,7 +7,12 @@ import (
 )
 
 func sqliteDSN(path string) string {
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path)}
+	// SQLite 的本地盘符 URI 必须是 file:///C:/...，否则盘符会被解析成主机名。
+	local := filepath.ToSlash(path)
+	if filepath.VolumeName(path) != "" && local[0] != '/' {
+		local = "/" + local
+	}
+	u := url.URL{Scheme: "file", Path: local}
 	q := url.Values{}
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "busy_timeout(5000)")

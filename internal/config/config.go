@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"go.yaml.in/yaml/v3"
@@ -60,17 +61,19 @@ func Load(path string) (Config, error) {
 	if path == "" {
 		return cfg, nil
 	}
-	info, err := os.Stat(path)
+	file, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return cfg, nil
 		}
 		return cfg, fmt.Errorf("读取配置文件失败: %w", err)
 	}
-	if info.Mode().Perm()&0077 != 0 {
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() || !privateConfig(file, info) {
 		return cfg, errors.New("配置文件权限过宽，须设置为仅运行账号可读写")
 	}
-	data, err := os.ReadFile(path)
+	data, err := io.ReadAll(file)
 	if err != nil {
 		return cfg, fmt.Errorf("读取配置文件失败: %w", err)
 	}

@@ -113,6 +113,38 @@ func TestIsRepoRoot(t *testing.T) {
 		t.Fatal("子目录不是仓库根，必须拒绝")
 	}
 }
+
+func TestRejectRootedPaths(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "exists.md"), []byte("data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"/exists.md", string(filepath.Separator) + "exists.md", filepath.Join(root, "exists.md")} {
+		for _, resolve := range []func(string, string) (string, error){ResolveInside, ResolveForWrite} {
+			if _, err := resolve(root, rel); !errors.Is(err, ErrOutOfRoot) {
+				t.Fatalf("必须在拼接前拒绝根路径 %q: %v", rel, err)
+			}
+		}
+	}
+}
+
+func TestResolveForWriteRejectsLeafSymlink(t *testing.T) {
+	root, outside := t.TempDir(), t.TempDir()
+	target := filepath.Join(outside, "outside.md")
+	if err := os.Symlink(target, filepath.Join(root, "link.md")); err != nil {
+		t.Skipf("不支持符号链接: %v", err)
+	}
+	if _, err := ResolveForWrite(root, "link.md"); !errors.Is(err, ErrOutOfRoot) {
+		t.Fatalf("必须拒绝悬空链接: %v", err)
+	}
+	if err := os.WriteFile(target, []byte("data"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ResolveForWrite(root, "link.md"); !errors.Is(err, ErrOutOfRoot) {
+		t.Fatalf("必须拒绝指向根外的已有链接: %v", err)
+	}
+}
+
 func TestResolveForWriteAllowsNewFile(t *testing.T) {
 	root := t.TempDir()
 	got, err := ResolveForWrite(root, "card/arch/overview.md")

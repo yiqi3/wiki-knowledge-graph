@@ -6,7 +6,27 @@
 
 ## 构建与运行
 
+需要 Go 1.26 或更高版本、Git 和支持 CGO 的 C 编译器。Linux 可用 GCC，Windows 可用 MinGW-w64 或 Zig 0.14.1。运行时无需安装编译器。以下构建命令假设已按 `go.sum` 准备模块缓存。
+
+Windows PowerShell 示例（Zig 已加入当前进程 PATH）
+
+```powershell
+$env:GOMODCACHE = Join-Path $env:TEMP 'rw-probe/gomod'
+$env:GOCACHE = Join-Path $env:TEMP 'rw-probe/gocache'
+$env:GOTOOLCHAIN = 'local'
+$env:GOPROXY = 'off'
+$env:CGO_ENABLED = '1'
+$env:CC = 'zig cc'
+$env:CXX = 'zig c++'
+go build -o bin/repo-wiki.exe ./cmd/repo-wiki
+.\bin\repo-wiki.exe init -repo D:\project
+.\bin\repo-wiki.exe index -repo D:\project
+```
+
+Linux Bash 示例
+
 ```bash
+export GOMODCACHE=/tmp/rw-probe/gomod GOCACHE=/tmp/rw-probe/gocache GOTOOLCHAIN=local GOPROXY=off CGO_ENABLED=1
 go build -o bin/repo-wiki ./cmd/repo-wiki
 ./bin/repo-wiki init -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki scan -repo /path/to/repo -config config.yaml
@@ -22,7 +42,15 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 
 ## 配置
 
-默认值见 `internal/config/config.go`；配置文件为 YAML，权限须为 0600，未知字段会被拒绝。
+默认值见 `internal/config/config.go`。配置文件为 YAML，未知字段会被拒绝。Linux 使用 `chmod 600 config.yaml`。Windows 检查文件所有者与 DACL，只允许当前账号、SYSTEM 和本机 Administrators。创建新配置时先限制访问再填入令牌，例如在 PowerShell 中执行以下命令。
+
+```powershell
+New-Item -ItemType File -Path config.yaml -ErrorAction Stop
+$account = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+icacls.exe config.yaml /inheritance:r /grant:r "${account}:(F)"
+```
+
+确认权限设置成功后编辑该文件。未配置时可直接使用 STDIO。
 关键参数登记见 `docs/关键参数登记.md`。
 
 ## 目录
