@@ -96,7 +96,7 @@ func (d *dispatcher) dispatch(ctx context.Context, data []byte, system string, v
 }
 
 func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint string, models []string, data []byte, system string, valid func(string) bool) (string, bool) {
-	if len(data) > 16384 {
+	if len(data) > 32768 || len(data) > 16384 && system != peerPrompt {
 		return "", false
 	}
 
@@ -116,6 +116,10 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 	}
 	if r.model == "" {
 		return "", false
+	}
+	if system == peerPrompt && backup != "" {
+		r.model, backup = backup, r.model
+		r.route = 1
 	}
 	text, reason := d.attempt(ctx, client, endpoint, r)
 	if reason == "" {
@@ -158,7 +162,7 @@ func (r *draftRequest) adjust(reason, backup string) bool {
 	}
 	if backup != "" {
 		r.model = backup
-		r.route = 1
+		r.route = 1 - r.route
 		return true
 	}
 	return r.repair

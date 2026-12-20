@@ -33,7 +33,7 @@ func (c *catalog) authorPages(ctx context.Context, dir string, old manifest, nex
 		next.progress = data
 	}
 	err = c.drafts(ctx, old, next, o, r)
-	if err == nil || r.Generated == 0 {
+	if err == nil || r.Generated == 0 && r.Checked == 0 {
 		return err
 	}
 	body, _ := json.Marshal(progress{"repo-wiki-progress-v1", next.Drafts})

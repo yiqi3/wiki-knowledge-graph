@@ -14,15 +14,18 @@ import (
 )
 
 type Prompt struct {
-	Format   string      `json:"format,omitempty"`
-	Excerpts []snippet   `json:"excerpts,omitempty"`
-	Links    []bridge    `json:"links,omitempty"`
-	Overview bool        `json:"overview,omitempty"`
-	Symbols  []string    `json:"symbols"`
-	Calls    [][2]string `json:"calls"`
+	Focus     int             `json:"focus,omitempty"`
+	Candidate json.RawMessage `json:"candidate,omitempty"`
+	Format    string          `json:"format,omitempty"`
+	Excerpts  []snippet       `json:"excerpts,omitempty"`
+	Links     []bridge        `json:"links,omitempty"`
+	Overview  bool            `json:"overview,omitempty"`
+	Symbols   []string        `json:"symbols"`
+	Calls     [][2]string     `json:"calls"`
 }
 type Author func(context.Context, Prompt) (string, bool)
 type Draft struct {
+	Audit    string `json:"audit,omitempty"`
 	Article  bool   `json:"article,omitempty"`
 	Source   string `json:"source"`
 	Provider string `json:"provider"`
@@ -127,40 +130,60 @@ func (c *catalog) drafts(ctx context.Context, old manifest, next *manifest, o Op
 	if err := dispatchTasks(ctx, c.tasks(units, old, next, o, r), next, o, r); err != nil {
 		return err
 	}
+	if err := reviewStage(ctx, units, next, o, r); err != nil {
+		return err
+	}
 	if !whole || !next.SourceMode {
 		return nil
 	}
 	c.overview = c.summarize(next.Drafts)
+	c.Whole.bridges = c.overview.links
 	for _, s := range c.overview.modules {
 		if s.module.article != nil {
 			r.Summarized++
 		}
 	}
-	return dispatchTasks(ctx, c.tasks([]*unit{&c.Whole}, old, next, o, r), next, o, r)
+	all := []*unit{&c.Whole}
+	if err := dispatchTasks(ctx, c.tasks(all, old, next, o, r), next, o, r); err != nil {
+		return err
+	}
+	return reviewStage(ctx, all, next, o, r)
 }
 
 func dispatchTasks(ctx context.Context, tasks []task, next *manifest, o Options, r *Result) error {
+	return parallelJobs(ctx, tasks, o.Workers, func(job task) (string, bool) {
+		// 续跑只补缺稿，优先用短输入保留编号和入口，复核仍使用原始片段。
+		if len(o.pending) > 0 && o.Peer != nil && !job.input.Overview && len(job.input.Excerpts) > 0 {
+			return o.Author(ctx, job.input.Compact())
+		}
+		return o.Author(ctx, job.input)
+	}, func(job task, text string, ok bool) {
+		text = strings.TrimSpace(text)
+		if !ok || !job.input.Valid(text) || o.Review != nil && !o.Review(job.input, text) || strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) >= 0 {
+			r.Failed++
+		} else {
+			next.Drafts[job.id] = Draft{Article: len(job.input.Excerpts) > 0, Source: job.key, Provider: o.Provider, Text: text}
+			r.Generated++
+		}
+	})
+}
+
+func parallelJobs(ctx context.Context, tasks []task, workers int, run func(task) (string, bool), save func(task, string, bool)) error {
 	if len(tasks) == 0 {
 		return ctx.Err()
 	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	jobs := make(chan task)
-	for range min(max(1, o.Workers), len(tasks), 8) {
+	for range min(max(1, workers), len(tasks), 8) {
 		wg.Go(func() {
 			for job := range jobs {
 				if ctx.Err() != nil {
 					continue
 				}
-				text, ok := o.Author(ctx, job.input)
-				text = strings.TrimSpace(text)
+				text, ok := run(job)
 				mu.Lock()
-				if !ok || !job.input.Valid(text) || o.Review != nil && !o.Review(job.input, text) || strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) >= 0 {
-					r.Failed++
-				} else {
-					next.Drafts[job.id] = Draft{Article: len(job.input.Excerpts) > 0, Source: job.key, Provider: o.Provider, Text: text}
-					r.Generated++
-				}
+				save(job, text, ok)
 				mu.Unlock()
 			}
 		})
