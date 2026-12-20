@@ -67,8 +67,9 @@ go test ./...
 
 - 图谱静态分析只抽取文件/符号节点与 defines、calls 边；动态调用、反射、跨语言不生成边，不编造 confirmed 关系。
 - 增量图谱不会重算未变文件指向被改符号的旧调用边，可能过期（已在代码与结果注明）。
-- 设计里的 AST 缓存与多项目并发任务闸门尚未实现。
-- 未在 Windows 上验证；验收清单多项未做，状态以设计索引页为准。
+- AST 缓存与多项目并发任务闸门已实现（`internal/graph/ast_cache.go`、`internal/mcp/scheduler.go`），仍有未完成项见设计索引页。
+- 双平台验收记录见 `docs/verification/platforms.md`；Windows 为历史实测，Linux 原生普通测试已在 2026-12-20 复跑 23 包。
+- 语义评测（`test/semantic`）与卡片入库（`repo-wiki ingest`）已建立；语义判定器仍为本地启发式，自动审校与语义准确率仍需人工抽查。
 
 ## 8. Git
 

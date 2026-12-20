@@ -125,3 +125,7 @@ Linux amd64 在禁用外网的 QEMU 中分批运行。普通测试 21 包均通�
 - Linux SHA-256 为 `0DE8C8A8C16A4F4A49A8EC934BD4D9A40843AEDE0D05D6E7291CDD0AFF435E27`。
 
 指定的 Linux 提交检查脚本在本机不可用。另行检查了 Git 根、身份、格式、变更行数与差异空白。
+
+## 2026-12-20 语义评测与卡片入库
+
+Linux 原生环境（Ubuntu 24.04、Go 1.27.4、GCC 13.3）离线执行 `go vet ./...` 与 `go test -count=1 ./...`，23 个测试包全部通过；`go run ./test/semantic/cmd/eval -check` 退出码 0（主集 48/48、留出集 24/24、诊断集 6/12）。需要临时仓库与数据库的测试在沙箱下默认 `/tmp` 会报 database file，本次改用工作区内临时目录后通过，属环境限制而非代码问题。未运行竞态测试，也未在 Windows 复测本轮新增内容。
