@@ -95,17 +95,18 @@ type rankedItem struct {
 }
 
 type hitSignals struct {
-	coverage   float64
-	staticCall bool
-	raw        float64
-	body       float64
-	exact      float64
-	title      float64
-	auth       float64
-	kind       string
-	kindF      float64
-	pathF      float64
-	score      float64
+	identifierUse bool
+	coverage      float64
+	staticCall    bool
+	raw           float64
+	body          float64
+	exact         float64
+	title         float64
+	auth          float64
+	kind          string
+	kindF         float64
+	pathF         float64
+	score         float64
 }
 
 // scoreHit 计算单条命中的相关度：基础分是可用维度信号的加权平均，再按任务与路径因子做
@@ -129,6 +130,10 @@ func scoreHit(hit model.DocHit, task model.TaskType, weights Weights) (hitSignal
 	// 小语料中高频词的 BM25 接近零，独立的结构证据仍然有效。
 	if hit.ExactSymbol {
 		base = max(base, 0.72)
+	}
+	if hit.IdentifierUse {
+		sig.identifierUse = true
+		base = max(base, 0.48)
 	}
 	if hit.StaticCall {
 		sig.staticCall = true
@@ -197,6 +202,9 @@ func buildWhy(sig hitSignals, task model.TaskType) string {
 	}
 	if sig.pathF != 1 {
 		fmt.Fprintf(&b, "；路径加权 ×%.2f", sig.pathF)
+	}
+	if sig.identifierUse {
+		b.WriteString("，源码标识符引用")
 	}
 	if sig.staticCall {
 		b.WriteString("；静态调用关联")

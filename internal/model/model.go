@@ -82,16 +82,17 @@ type Doc struct {
 
 // DocHit 是全文检索的一条命中，分数由存储层按字段权重算出。
 type DocHit struct {
-	Status      string  `json:"-"`
-	StaticCall  bool    `json:"-"`
-	ExactSymbol bool    `json:"-"`
-	Coverage    float64 `json:"-"`
-	Key         string  `json:"key"`
-	Kind        string  `json:"kind"`
-	Path        string  `json:"path"`
-	Title       string  `json:"title"`
-	Snippet     string  `json:"snippet"`
-	Score       float64 `json:"score"`
+	IdentifierUse bool    `json:"-"`
+	Status        string  `json:"-"`
+	StaticCall    bool    `json:"-"`
+	ExactSymbol   bool    `json:"-"`
+	Coverage      float64 `json:"-"`
+	Key           string  `json:"key"`
+	Kind          string  `json:"kind"`
+	Path          string  `json:"path"`
+	Title         string  `json:"title"`
+	Snippet       string  `json:"snippet"`
+	Score         float64 `json:"score"`
 }
 
 // DocMeta 是知识文档的生命周期元数据：状态、证据、版本与时间。

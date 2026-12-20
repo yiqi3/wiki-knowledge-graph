@@ -25,7 +25,7 @@ func CapabilityNotes() []CapabilityNote {
 	return []CapabilityNote{
 		{Code: "dynamic_call", Detail: "eval、call_user_func、getattr 等动态调用不生成边"},
 		{Code: "reflection", Detail: "反射与依赖注入目标无法静态确定，宁可不给边也不编造"},
-		{Code: "import_alias", Detail: "跨文件调用仅按同语言同名符号匹配，未匹配时不生成边"},
+		{Code: "import_alias", Detail: "Go 显式包调用按根模块和导入目录匹配，其余跨文件调用按同语言同名推断"},
 		{Code: "cross_language", Detail: "调用只在同语言内解析，不生成跨语言边"},
 		{Code: "syntax_error", Detail: "存在语法错误或二进制内容的文件被跳过并计入 files_skipped"},
 	}

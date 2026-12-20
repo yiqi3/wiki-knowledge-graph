@@ -36,7 +36,7 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 	}
 	ids := identifiers.FindAllString(query, maxKeywords)
 	g, hasGraph := e.store.(symbolStore)
-	if hasGraph && len(ids) > 0 && asksCaller.MatchString(query) {
+	if hasGraph && len(ids) > 0 && asksCaller.MatchString(query) && !combinedIntent.MatchString(query) {
 		name := ids[len(ids)-1]
 		hits, err := g.SearchSymbol(name, true, limit)
 		if err != nil {
@@ -49,6 +49,9 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 			}
 		}
 		return preferProduction(hits, query), nil
+	}
+	if exact, err := e.namedSources(query, ids); err != nil || len(exact) > 0 {
+		return exact, err
 	}
 	hits, err := e.store.SearchDocs(tokens, limit)
 	if err != nil {
@@ -121,7 +124,7 @@ func withSymbolEvidence(g symbolStore, hits []model.DocHit, query, id string, li
 
 // 显式询问测试时保留测试文件。普通查询只有测试命中时也保留线索。
 func preferProduction(hits []model.DocHit, query string) []model.DocHit {
-	if strings.Contains(query, "文档") || strings.Contains(query, "测试") || strings.Contains(strings.ToLower(query), "test") {
+	if wantsTests(query) {
 		return hits
 	}
 	var primary, implementation []model.DocHit
@@ -144,7 +147,7 @@ func preferProduction(hits []model.DocHit, query string) []model.DocHit {
 	if sourceQuery && len(implementation) > 0 {
 		return implementation
 	}
-	if len(primary) > 0 {
+	if len(primary) > 0 || excludesTests.MatchString(query) {
 		return primary
 	}
 	return hits
@@ -212,6 +215,16 @@ func questionTerms(query string) []string {
 		out = append(out, word)
 		if len(out) == 16 {
 			break
+		}
+	}
+	return out
+}
+
+func declarations(hits []model.DocHit) []model.DocHit {
+	var out []model.DocHit
+	for _, h := range hits {
+		if h.ExactSymbol {
+			out = append(out, h)
 		}
 	}
 	return out

@@ -1,0 +1,94 @@
+package context
+
+import (
+	"regexp"
+	"strings"
+
+	"repo-wiki/internal/model"
+)
+
+var combinedIntent = regexp.MustCompile(`(?:声明|定义|实现).{0,5}(?:调用|使用|引用)|(?:调用|使用|引用).{0,5}(?:声明|定义|实现)`)
+var changesAcrossFiles = regexp.MustCompile(`影响|涉及|核对|复查|检查|引用|使用|分布|传递|调用位置|哪些.{0,10}(?:文件|代码)|(?i:\b(?:usages?|references?|impact)\b)`)
+var locateName = regexp.MustCompile(`(?:定义|声明|实现|入口|各自|分别|找出|在哪|哪里|(?i:\b(?:defined|declared|implemented|definition)\b))`)
+var testIntent = regexp.MustCompile(`测试|(?i:\btests?\b|_test\.go)`)
+var excludesTests = regexp.MustCompile(`非测试|(?:不含|排除|忽略|不要|不包括)测试`)
+
+func wantsTests(query string) bool {
+	return testIntent.MatchString(query) && !excludesTests.MatchString(query)
+}
+
+type goNameStore interface {
+	SearchGoNames(names []string) (map[string][]model.DocHit, error)
+}
+
+// 中文问句里的源码名字仍按原始大小写匹配。定位任务只取声明，影响分析同时保留使用点。
+func (e *Engine) namedSources(query string, ids []string) ([]model.DocHit, error) {
+	s, ok := e.store.(goNameStore)
+	if !ok || len(ids) == 0 {
+		return nil, nil
+	}
+	uses := combinedIntent.MatchString(query) || changesAcrossFiles.MatchString(query) && !specificLocation(query)
+	if !uses && !locateName.MatchString(query) {
+		return nil, nil
+	}
+	names := queryNames(query, ids)
+	if len(names) == 0 {
+		return nil, nil
+	}
+	groups, err := s.SearchGoNames(names)
+	if err != nil {
+		return nil, err
+	}
+	var out []model.DocHit
+	for _, name := range names {
+		matches := preferProduction(groups[name], query)
+		if !uses {
+			matches = declarations(matches)
+			if len(names) > 1 {
+				prioritizeDistinct(matches)
+			}
+		}
+		if len(matches) == 0 {
+			return nil, nil
+		}
+		out = append(out, matches...)
+	}
+	return out, nil
+}
+
+func specificLocation(query string) bool {
+	return strings.Contains(query, "哪些文件定义") || strings.Contains(query, "哪些文件声明") || strings.Contains(query, "分别") || strings.Contains(query, "各在") || strings.Contains(query, "各自") || strings.Contains(query, "的定义") || strings.Contains(query, "哪里实现")
+}
+
+func queryNames(query string, ids []string) []string {
+	var names []string
+	seen := map[string]bool{}
+	for i, name := range ids {
+		if seen[name] || strings.ToUpper(name) == name || len(name) < 2 {
+			continue
+		}
+		if i+1 < len(ids) && strings.Contains(query, name+"."+ids[i+1]) {
+			continue
+		}
+		switch strings.ToLower(name) {
+		case "windows", "linux", "macos", "golang", "go", "where", "is", "are", "the", "and", "in", "of", "which", "files", "find", "for", "implemented", "defined", "declared", "definition", "reference", "references", "usages", "impact", "test", "tests":
+			continue
+		}
+		seen[name] = true
+		names = append(names, name)
+	}
+	return names
+}
+
+// 多个名字一起定位时，先给每个名字最有依据的声明留出排序空间。并列候选仍保留。
+func prioritizeDistinct(hits []model.DocHit) {
+	best := 0.0
+	for _, h := range hits {
+		best = max(best, h.Score)
+	}
+	for i := range hits {
+		if hits[i].Score < best {
+			hits[i].Score = 0
+		}
+	}
+}

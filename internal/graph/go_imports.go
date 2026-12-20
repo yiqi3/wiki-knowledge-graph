@@ -6,13 +6,13 @@ import (
 	"go/token"
 	"io"
 	"os"
-	"path"
 	"strconv"
 	"strings"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
 	"repo-wiki/internal/model"
+	"repo-wiki/internal/retrieval"
 	"repo-wiki/internal/security"
 	"repo-wiki/internal/storage"
 )
@@ -55,18 +55,7 @@ func goImports(src []byte, module string) map[string]string {
 		return nil
 	}
 	dirs := map[string]string{}
-	for _, spec := range f.Imports {
-		value, err := strconv.Unquote(spec.Path.Value)
-		if err != nil {
-			continue
-		}
-		alias := path.Base(value)
-		if spec.Name != nil {
-			alias = spec.Name.Name
-		}
-		if alias == "." || alias == "_" {
-			continue
-		}
+	for alias, value := range retrieval.ImportPaths(f) {
 		switch {
 		case value == module:
 			dirs[alias] = "."

@@ -3,7 +3,11 @@ package storage
 import (
 	"database/sql"
 	"encoding/json"
+	"go/token"
+	"path"
 	"strings"
+
+	"repo-wiki/internal/retrieval"
 
 	"repo-wiki/internal/model"
 )
@@ -101,4 +105,70 @@ func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
 		return nil, err
 	}
 	return symbolHits(rows, false)
+}
+
+// 多标识符按并集召回，声明和引用分别保留证据行。单个请求限制解析文件数和总字节。
+func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error) {
+	var terms []string
+	for _, name := range names {
+		if len(name) > 128 || !token.IsIdentifier(name) || strings.Trim(name, "_") == "" {
+			return nil, nil
+		}
+		terms = append(terms, `"`+name+`"`)
+	}
+	if len(terms) == 0 || len(terms) > 12 {
+		return nil, nil
+	}
+	filter, args := s.scopeSQL([]any{"body : (" + strings.Join(terms, " OR ") + ")"})
+	rows, err := s.db.Query(`SELECT d.key,d.kind,d.path,d.title,d.body FROM docs_fts JOIN docs d ON d.key=docs_fts.key
+        WHERE docs_fts MATCH ? AND d.kind='file' AND d.path GLOB '*.go'`+filter+
+		` ORDER BY d.path GLOB '*_test.go',bm25(docs_fts),d.path LIMIT 96`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	hits := map[string][]model.DocHit{}
+	remaining := 8 << 20
+	imports := map[string][]string{}
+	for rows.Next() {
+		if err := s.Context().Err(); err != nil {
+			return nil, err
+		}
+		var h model.DocHit
+		var body string
+		if err := rows.Scan(&h.Key, &h.Kind, &h.Path, &h.Title, &body); err != nil {
+			return nil, err
+		}
+		remaining -= len(body)
+		if remaining < 0 {
+			break
+		}
+		lines := strings.Split(body, "\n")
+		matches := retrieval.GoNames(body, names)
+		// 多处同名时，共同出现的其他指定符号是消歧证据。
+		h.Score = float64(len(matches))
+		for _, m := range matches {
+			if m.Import != "" && len(matches) > 1 {
+				imports[m.Name] = append(imports[m.Name], m.Import)
+			}
+			h.ExactSymbol = m.Declaration
+			h.IdentifierUse = !m.Declaration
+			h.Snippet = strings.Join(lines[max(0, m.Line-2):min(len(lines), m.Line+1)], "\n")
+			hits[m.Name] = append(hits[m.Name], h)
+		}
+	}
+	// 当多个定义同名时，其他查询符号所在文件的显式导入能帮助选择正确的包。
+	for name, sources := range imports {
+		for i, h := range hits[name] {
+			if !h.ExactSymbol {
+				continue
+			}
+			for _, pkg := range sources {
+				if strings.HasSuffix(pkg, "/"+path.Dir(h.Path)) || pkg == path.Dir(h.Path) {
+					hits[name][i].Score += float64(len(names))
+				}
+			}
+		}
+	}
+	return hits, rows.Err()
 }
