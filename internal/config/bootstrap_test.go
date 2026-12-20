@@ -55,7 +55,7 @@ func TestEnsureCreatesConfigWithTokens(t *testing.T) {
 	if err != nil {
 		t.Fatalf("生成的配置必须能通过 Load: %v", err)
 	}
-	if loaded.DataDir != cfg.DataDir || loaded.HTTPAddr != cfg.HTTPAddr ||
+	if loaded.DataDir != cfg.DataDir ||
 		loaded.AuthToken != cfg.AuthToken || loaded.AdminToken != cfg.AdminToken {
 		t.Fatalf("写出的配置与返回不一致: %+v 对比 %+v", loaded, cfg)
 	}
@@ -73,7 +73,7 @@ func TestEnsureCreatesConfigWithTokens(t *testing.T) {
 
 func TestEnsureFillsMissingTokens(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	body := "data_dir: /tmp/rw-custom\nhttp_addr: 127.0.0.1:21999\nauth_token: keep-me\n"
+	body := "data_dir: /tmp/rw-custom\nauth_token: keep-me\n"
 	writeConfig(t, path, body, true)
 	cfg, created, err := Ensure(path)
 	if err != nil {
@@ -82,7 +82,7 @@ func TestEnsureFillsMissingTokens(t *testing.T) {
 	if created {
 		t.Fatal("已有文件不能报新建")
 	}
-	if cfg.DataDir != "/tmp/rw-custom" || cfg.HTTPAddr != "127.0.0.1:21999" {
+	if cfg.DataDir != "/tmp/rw-custom" {
 		t.Fatalf("已有配置被改动: %+v", cfg)
 	}
 	if cfg.AuthToken != "keep-me" {
@@ -95,7 +95,7 @@ func TestEnsureFillsMissingTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.DataDir != "/tmp/rw-custom" || loaded.HTTPAddr != "127.0.0.1:21999" ||
+	if loaded.DataDir != "/tmp/rw-custom" ||
 		loaded.AuthToken != "keep-me" || loaded.AdminToken != cfg.AdminToken {
 		t.Fatalf("补写结果未保留或未落盘: %+v", loaded)
 	}

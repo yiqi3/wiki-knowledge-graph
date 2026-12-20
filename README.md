@@ -48,7 +48,7 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 
 最终交付只需三个文件：`repo-wiki.bundle`（一个单文件包，内含 Linux 与 Windows 两个平台的程序）、`run.sh`（Linux）和 `run.bat`（Windows）。把三个文件放在同一目录即可分发：
 
-- Linux 执行 `./run.sh`（宝塔入口同样调用它）；Windows 双击 `run.bat`。两个脚本都固定监听 `0.0.0.0:21873`（对所有网卡开放），不接受端口参数，并会从单文件包中取出当前平台的程序到 `.repo-wiki-runtime/<系统>-<架构>/`（校验一致时复用），再从应用目录启动。
+- Linux 执行 `./run.sh`（宝塔入口同样调用它）；Windows 双击 `run.bat`。监听地址和端口只在两个脚本顶部定义（`PORT` 与 `LISTEN_ADDR`，当前为 `0.0.0.0:21873`），程序本身没有默认监听地址、配置文件也不接受该项；要改端口只改脚本这两行。脚本不接受端口参数，并会从单文件包中取出当前平台的程序到 `.repo-wiki-runtime/<系统>-<架构>/`（校验一致时复用），再从应用目录启动。
 - 首次启动时若目录下没有 `config.yaml`，程序会自动生成一份权限仅当前账号可读写、带两个随机令牌的配置。终端只在这次启动打印访问地址和令牌；请保存好 `config.yaml` 或记录令牌，不要把令牌发给别人。
 - 浏览器打开 `http://127.0.0.1:21873/admin`，用 `admin_token` 登录后可以：查看项目列表与索引文件/文档数量、新增项目（填服务器上的 Git 仓库根路径）、对项目执行增量扫描或重建索引、按关键字筛选和搜索知识文档。
 - 同一端口的 `/mcp` 仍是 MCP 接口，但**只允许本机与局域网来源访问**：公网直连会被拒绝（403）；经反向代理转发的请求按代理转发的真实来源判断，真实来源在公网同样被拒绝。使用反向代理时请确保代理传递 `X-Forwarded-For`（多层代理取最右一项，即代理实际看到的来源）或 `X-Real-IP`，否则程序无法判断真实来源；也可以在代理层直接拒绝公网访问 `/mcp` 作为第二道限制。请求头需带 `Authorization: Bearer <auth_token>` 或 `X-API-Token: <auth_token>`（`config.yaml` 中的 `auth_token`）。
@@ -58,7 +58,7 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 
 ## 配置
 
-默认值见 `internal/config/config.go`。配置文件为 YAML，未知字段会被拒绝。HTTP 模式首次启动时会自动生成 `config.yaml`（含 `auth_token` 与 `admin_token`），权限仅当前账号可读写；已有配置缺令牌时会自动补写缺失项。Linux 也可手动 `chmod 600 config.yaml`。Windows 检查文件所有者与 DACL，只允许当前账号、SYSTEM 和本机 Administrators。手动创建新配置时先限制访问再填入令牌，例如在 PowerShell 中执行以下命令。
+默认值见 `internal/config/config.go`。配置文件为 YAML，未知字段会被拒绝（旧版自动生成配置里的 `http_addr` 与 `retrieval.weights` 会被忽略，以便平滑升级）。HTTP 模式首次启动时会自动生成 `config.yaml`（含 `auth_token` 与 `admin_token`），权限仅当前账号可读写；已有配置缺令牌时会自动补写缺失项。Linux 也可手动 `chmod 600 config.yaml`。Windows 检查文件所有者与 DACL，只允许当前账号、SYSTEM 和本机 Administrators。手动创建新配置时先限制访问再填入令牌，例如在 PowerShell 中执行以下命令。
 
 ```powershell
 New-Item -ItemType File -Path config.yaml -ErrorAction Stop

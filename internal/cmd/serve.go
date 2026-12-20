@@ -35,9 +35,6 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
-	if *addr != "" {
-		cfg.HTTPAddr = *addr
-	}
 	if *addr == "" {
 		return mcp.RunStdio(ctx, cfg, c.configPath)
 	}

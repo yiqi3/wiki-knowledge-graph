@@ -34,13 +34,13 @@ func TestLoadRejectsUnknownField(t *testing.T) {
 
 func TestLoadParsesValues(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.yaml")
-	content := "data_dir: /tmp/rw-data\nhttp_addr: 127.0.0.1:21999\nmax_items: 8\ntoken_budget: 3000\n"
+	content := "data_dir: /tmp/rw-data\nmax_items: 8\ntoken_budget: 3000\n"
 	writeConfig(t, p, content, true)
 	cfg, err := Load(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.DataDir != "/tmp/rw-data" || cfg.HTTPAddr != "127.0.0.1:21999" || cfg.MaxItems != 8 || cfg.TokenBudget != 3000 {
+	if cfg.DataDir != "/tmp/rw-data" || cfg.MaxItems != 8 || cfg.TokenBudget != 3000 {
 		t.Fatalf("解析结果不对: %+v", cfg)
 	}
 	if cfg.MaxConcurrency != 4 {

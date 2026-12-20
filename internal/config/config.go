@@ -17,7 +17,6 @@ import (
 // Config 是 repo-wiki 的运行配置。
 type Config struct {
 	DataDir            string       `yaml:"data_dir"`
-	HTTPAddr           string       `yaml:"http_addr"`
 	AuthToken          string       `yaml:"auth_token"`
 	AdminToken         string       `yaml:"admin_token"`
 	LogLevel           string       `yaml:"log_level"`
@@ -37,17 +36,15 @@ type ScanConfig struct {
 	MaxFileBytes    int64    `yaml:"max_file_bytes"`
 }
 
-// SearchConfig 是检索权重与阈值参数。
+// SearchConfig 是检索最低分参数。
 type SearchConfig struct {
-	MinScore float64            `yaml:"min_score"`
-	Weights  map[string]float64 `yaml:"weights"`
+	MinScore float64 `yaml:"min_score"`
 }
 
 // 默认目录相对启动目录，切换目录时应显式指定同一份配置。
 func Default() Config {
 	return Config{
 		DataDir:        ".repo-wiki-data",
-		HTTPAddr:       "0.0.0.0:21873",
 		LogLevel:       "info",
 		MaxConcurrency: 4, TaskTimeoutSeconds: 300,
 		MaxRequestBytes: 1 << 20,
@@ -81,6 +78,10 @@ func Load(path string) (Config, error) {
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return cfg, fmt.Errorf("读取配置文件失败: %w", err)
+	}
+	data, err = dropLegacyFields(data)
+	if err != nil {
+		return cfg, fmt.Errorf("解析配置文件失败: %w", err)
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)

@@ -97,7 +97,7 @@ func TestAnnounceFirstStart(t *testing.T) {
 func TestExistingConfigFillsAdminToken(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	body := "auth_token: keep-me\nhttp_addr: 127.0.0.1:21999\n"
+	body := "auth_token: keep-me\n"
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
