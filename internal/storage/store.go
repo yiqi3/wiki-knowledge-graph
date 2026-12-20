@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const schemaVersion = 6
+const schemaVersion = 7
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
@@ -162,6 +162,18 @@ func (s *Store) migrate() error {
 		if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS version_evidence(
             key TEXT NOT NULL, version INTEGER NOT NULL, metadata TEXT NOT NULL, PRIMARY KEY(key, version))`); err != nil {
 			return err
+		}
+	}
+	if ver < 7 {
+		for _, q := range []string{
+			`CREATE INDEX IF NOT EXISTS graph_name ON graph_nodes(name)`,
+			`CREATE INDEX IF NOT EXISTS graph_path ON graph_nodes(path)`,
+			`CREATE INDEX IF NOT EXISTS graph_target ON graph_edges(dst,rel_type)`,
+			`CREATE INDEX IF NOT EXISTS graph_source ON graph_edges(source_path)`,
+		} {
+			if _, err := tx.Exec(q); err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {

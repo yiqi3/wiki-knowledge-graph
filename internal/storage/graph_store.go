@@ -4,7 +4,7 @@ package storage
 import (
 	"database/sql"
 	"errors"
-	"strings"
+
 	"time"
 
 	"repo-wiki/internal/model"
@@ -114,80 +114,6 @@ func (s *Store) ListGraphEdges() ([]model.GraphEdge, error) {
 		out = append(out, e)
 	}
 	return out, rows.Err()
-}
-
-// GraphNeighbors 按节点名做双向广度遍历，返回可达节点与边（含起点、层数）。
-func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []model.GraphEdge, error) {
-	if strings.TrimSpace(name) == "" {
-		return nil, nil, errors.New("节点名不能为空")
-	}
-	if depth <= 0 || depth > 5 {
-		depth = 2
-	}
-	nodes, err := s.ListGraphNodes()
-	if err != nil {
-		return nil, nil, err
-	}
-	edges, err := s.ListGraphEdges()
-	if err != nil {
-		return nil, nil, err
-	}
-	byID := make(map[string]model.GraphNode, len(nodes))
-	for _, n := range nodes {
-		byID[n.ID] = n
-	}
-	frontier := make([]string, 0)
-	seen := make(map[string]bool)
-	for _, n := range nodes {
-		if n.Name == name || n.ID == name {
-			seen[n.ID] = true
-			frontier = append(frontier, n.ID)
-		}
-	}
-	if len(frontier) == 0 {
-		return nil, nil, nil
-	}
-	usedEdges := make(map[int64]bool)
-	for hop := 0; hop < depth && len(frontier) > 0; hop++ {
-		next := make([]string, 0)
-		for _, cur := range frontier {
-			for _, e := range edges {
-				var other string
-				switch {
-				case e.Src == cur:
-					other = e.Dst
-				case e.Dst == cur:
-					other = e.Src
-				default:
-					continue
-				}
-				if byID[other].ID == "" {
-					continue
-				}
-				if !usedEdges[e.ID] {
-					usedEdges[e.ID] = true
-				}
-				if !seen[other] {
-					seen[other] = true
-					next = append(next, other)
-				}
-			}
-		}
-		frontier = next
-	}
-	outNodes := make([]model.GraphNode, 0, len(seen))
-	for id := range seen {
-		if n, ok := byID[id]; ok {
-			outNodes = append(outNodes, n)
-		}
-	}
-	outEdges := make([]model.GraphEdge, 0, len(usedEdges))
-	for _, e := range edges {
-		if usedEdges[e.ID] {
-			outEdges = append(outEdges, e)
-		}
-	}
-	return outNodes, outEdges, nil
 }
 
 func validEvidenceType(v string) bool {

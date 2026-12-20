@@ -21,10 +21,10 @@ func (s *Store) UpsertDocs(docs []model.Doc) error {
 			if d.Key == "" || d.Path == "" {
 				return errors.New("文档标识与路径不能为空")
 			}
-			if _, err := tx.Exec(`DELETE FROM docs WHERE key = ?`, d.Key); err != nil {
+			if err := s.Context().Err(); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key = ?`, d.Key); err != nil {
+			if err := deleteExistingDoc(tx, d.Key); err != nil {
 				return err
 			}
 			tokens := strings.Join(d.Tokens, " ")
@@ -48,10 +48,7 @@ func (s *Store) DeleteDocs(keys []string) error {
 	}
 	return s.write(func(tx *sql.Tx) error {
 		for _, k := range keys {
-			if _, err := tx.Exec(`DELETE FROM docs WHERE key = ?`, k); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key = ?`, k); err != nil {
+			if err := deleteExistingDoc(tx, k); err != nil {
 				return err
 			}
 		}
@@ -147,4 +144,14 @@ func (s *Store) GetDoc(key string) (model.Doc, bool, error) {
 	}
 	doc.Tokens = strings.Fields(tokens)
 	return doc, err == nil, err
+}
+
+// FTS5 的 key 列没有索引，首次入库时逐项扫描会使耗时随文件数呈平方增长。
+func deleteExistingDoc(tx *sql.Tx, key string) error {
+	n, err := countAffected(tx.Exec(`DELETE FROM docs WHERE key=?`, key))
+	if err != nil || n == 0 {
+		return err
+	}
+	_, err = tx.Exec(`DELETE FROM docs_fts WHERE key=?`, key)
+	return err
 }

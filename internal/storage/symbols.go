@@ -73,3 +73,20 @@ func symbolHits(rows *sql.Rows, exact bool) ([]model.DocHit, error) {
 	}
 	return hits, rows.Err()
 }
+
+// 来源清单的两端都必须有记录，拒绝把无关项目文件或推测关系当成原因。
+func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
+	rows, err := s.db.Query(`WITH sources AS (
+        SELECT value FROM doc_meta m,json_each(m.source_files)
+        WHERE m.key=? AND m.status='verified')
+        SELECT d.key,d.kind,d.path,d.title,d.body,min(e.start_line)
+        FROM graph_edges e JOIN graph_nodes n ON n.id=e.dst
+        JOIN docs d ON d.key='file:'||e.source_path
+        WHERE e.source_path IN sources AND n.path IN sources AND e.source_path<>n.path
+        AND e.rel_type='calls' AND e.evidence_type='static_analysis' AND d.kind='file'
+        GROUP BY d.key ORDER BY d.path LIMIT ?`, key, limit)
+	if err != nil {
+		return nil, err
+	}
+	return symbolHits(rows, false)
+}

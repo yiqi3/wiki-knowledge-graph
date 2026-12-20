@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/scanner"
@@ -131,7 +132,7 @@ func copyTree(src, dst string, skip map[string]bool) error {
 		if rel == "." {
 			return nil
 		}
-		if skip[filepath.ToSlash(rel)] {
+		if skip[filepath.ToSlash(rel)] || strings.HasPrefix(d.Name(), ".tmp-") || d.Name() == ".repo-wiki-data" {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}

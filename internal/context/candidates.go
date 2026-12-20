@@ -84,7 +84,7 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 	if strings.Contains(query, "链路") || strings.Contains(query, "调用链") {
 		return e.expandChain(hits, limit)
 	}
-	return hits, nil
+	return e.focus(query, ids, hits, limit)
 }
 
 // 点名符号时优先给出定义和静态调用方。带额外条件时只增强已经匹配条件的文件。
@@ -114,7 +114,7 @@ func withSymbolEvidence(g symbolStore, hits []model.DocHit, query, id string, li
 		paths[d.Path] = true
 	}
 	for i := range hits {
-		hits[i].ExactSymbol = paths[hits[i].Path]
+		hits[i].ExactSymbol = hits[i].Kind == "file" && paths[hits[i].Path]
 	}
 	return hits, nil
 }

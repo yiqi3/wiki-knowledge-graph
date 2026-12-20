@@ -90,6 +90,8 @@ icacls.exe config.yaml /inheritance:r /grant:r "${account}:(F)"
 
 扫描默认忽略运行时数据目录。对于根目录含 `go.mod` 的项目，`internal/storage` 和 `pkg/storage` 下的直属普通 Go 文件会被索引，子目录和数据文件仍跳过。配置 `scan.extra_ignore_dirs: [storage]` 可完全跳过这些目录。
 
+v7 项目库增加图谱节点名、路径和入边索引。查询按层读取相关边。首次新增文档跳过无索引的全文表删除。定位实现和配置时优先保留有定义或文件名证据的候选，因果问句也会检查已验证卡片的来源文件之间是否有静态调用。
+
 [检索质量复测](docs/quality/检索质量评估.md) 记录 35 道题的指标、局限和复现方法。设计验收尚未全部完成。
 
 ## 测试
