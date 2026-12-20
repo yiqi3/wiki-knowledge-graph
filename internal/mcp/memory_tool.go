@@ -77,7 +77,7 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 			return errResult("读取已有记忆失败"), nil, nil
 		}
 		rel := "memory/PROJECT.md"
-		out, err := saveKnowledgeFile(store, lifecycle.WriteInput{DocKey: "memory:" + in.Topic, Kind: "memory", Path: rel, Title: in.Topic, Body: in.Content, Status: model.StatusPending, Actor: "ai", Basis: "项目会话记忆，待核实"}, target, content)
+		out, err := lifecycle.WriteKnowledgeFile(store, lifecycle.WriteInput{DocKey: "memory:" + in.Topic, Kind: "memory", Path: rel, Title: in.Topic, Body: in.Content, Status: model.StatusPending, Actor: "ai", Basis: "项目会话记忆，待核实"}, target, content)
 		if err != nil {
 			return errResult("写入记忆失败"), nil, nil
 		}

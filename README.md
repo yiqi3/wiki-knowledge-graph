@@ -177,6 +177,8 @@ bin/repo-wiki.exe wiki check -repo .
 
 从 `wiki/README.md` 浏览项目概述、模块页、静态调用图和知识卡片。每组生成概述、架构设计、技术栈和编码规范四张卡。少于三个不同来源的组只出卡，在 `insufficient_page_sources` 列出。预览仅计模块卡，构建时根据实际导入另生成跨模块依赖卡。导出为待验证材料，审核后才能通过知识写入流程入库。
 
+审核入库使用 `bin/repo-wiki ingest -repo . -wiki ./wiki`，默认只预览每张卡片是新增、更新、未变还是与已验证知识冲突；确认后追加 `-apply` 才写入项目库并落盘。导出一律以 `pending_verification` 入库，不会自动标为 `verified`；与已验证知识冲突时保留原文并计数，可用 `kb_maintenance` 查看冲突与回滚版本。
+
 重复构建会重新核验并渲染，只写有差异的文件。人工补充请放在 Markdown 末尾的 `<!-- human-edited: start id="note" -->` 和 `<!-- human-edited: end -->` 之间。标记外手改会阻止覆盖，退役的生成文件移入 `wiki/.archive`。敏感项目请先审查导出物再决定是否分享。
 
 默认离线。如已获准向指定服务发送符号名，按上一节配置环境变量后运行 `bin/repo-wiki.exe wiki build -repo . -ai -workers 2`。同一 HTTPS 服务按主备顺序尝试两个模型，每组最多发送 12 个符号和 12 对调用名。并发参数为 1 到 8，受配置 max_concurrency 限制。整库单次请求超时默认为 15 秒，用 `-ai-timeout 25` 调整（1–60 秒）。每组最多一次调整，主备切换和空答补救共用这次机会。401 或 403 终止后续调度。429 暂停本次构建的所有新请求，按 Retry-After 或退避时间等候。并发上限减半，恢复时只放行一个探测请求，连续成功后逐步增加并发，连续两次探测仍限流则中断构建，保留合格进度。任务总时限包含等待时间。详见[生成与审核边界](docs/architecture/REPO-WIKI-2.0/10-有向图谱与模型调度.md)。

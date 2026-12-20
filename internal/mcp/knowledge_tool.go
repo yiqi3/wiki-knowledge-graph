@@ -10,7 +10,6 @@ import (
 
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/security"
-	"repo-wiki/internal/storage"
 )
 
 func knowledgeRoot(cfgDataDir, projectID string) (string, error) {
@@ -54,7 +53,7 @@ func handleKnowledgeWrite(ctx context.Context, deps Deps, in knowledgeWriteInput
 	if err != nil {
 		return errResult("知识路径不合法或超出允许目录"), nil, nil
 	}
-	out, err := saveKnowledgeFile(store, lifecycle.WriteInput{
+	out, err := lifecycle.WriteKnowledgeFile(store, lifecycle.WriteInput{
 		DocKey: in.Kind + ":" + rel, Path: rel, Kind: in.Kind, Title: in.Title, Body: in.Content,
 		Status: status, Basis: in.Basis, SourceFiles: in.SourceFiles, Module: in.Module, Symbols: in.Symbols, Summary: in.Summary, Actor: "ai",
 	}, target, []byte(in.Content))
@@ -71,46 +70,4 @@ func handleKnowledgeWrite(ctx context.Context, deps Deps, in knowledgeWriteInput
 		"project_id": p.ProjectID, "kind": in.Kind, "path": rel, "written": true,
 		"status": out.Status, "version": out.Version, "source_files": in.SourceFiles, "basis": in.Basis,
 	}), nil, nil
-}
-
-// 先写同目录临时文件。文件发布失败时数据库回滚，冲突不会修改磁盘原文。
-func saveKnowledgeFile(store *storage.Store, in lifecycle.WriteInput, target string, data []byte) (lifecycle.WriteOutcome, error) {
-	var out lifecycle.WriteOutcome
-	err := store.Transaction(func(tx *storage.Store) error {
-		var err error
-		out, err = lifecycle.WriteKnowledge(tx, in, "")
-		if err != nil || !out.Written {
-			return err
-		}
-		return publishFile(tx, target, data)
-
-	})
-	if err != nil {
-		return lifecycle.WriteOutcome{}, err
-	}
-	return out, nil
-}
-
-func publishFile(tx *storage.Store, target string, data []byte) error {
-	dir := filepath.Dir(target)
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	f, err := os.CreateTemp(dir, ".knowledge-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(data)
-	closeErr := f.Close()
-	if err != nil {
-		return err
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if err := tx.Context().Err(); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), target)
 }

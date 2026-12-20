@@ -18,6 +18,8 @@ func Run(ctx context.Context, name string, args []string, stdout, stderr io.Writ
 		return runWiki(ctx, args, stdout, stderr)
 	case "usage":
 		return runUsage(ctx, args, stdout, stderr)
+	case "ingest":
+		return runIngest(ctx, args, stdout, stderr)
 	case "init":
 		return runInit(args, stdout, stderr)
 	case "scan":

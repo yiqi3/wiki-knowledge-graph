@@ -50,7 +50,7 @@ func rollbackKnowledge(store *storage.Store, dataDir, id string, in maintenanceI
 				return err
 			}
 		}
-		return publishFile(tx, target, data)
+		return lifecycle.PublishFile(tx, target, data)
 	})
 	if err != nil {
 		return lifecycle.WriteOutcome{}, errors.New("回滚失败，请检查版本、路径与目录写权限")
