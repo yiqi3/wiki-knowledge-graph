@@ -1,7 +1,9 @@
 package gitdiff
 
 import (
+	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -56,5 +58,25 @@ func TestHeadCommitTracksCurrentHead(t *testing.T) {
 	}
 	if second == first || second != r.git("rev-parse", "HEAD") {
 		t.Fatalf("提交后 HEAD 应更新: 得到 %q", second)
+	}
+}
+
+func TestIndexRejectsParentAndIgnoresExternalGitDir(t *testing.T) {
+	parent := newTestRepo(t)
+	parent.write("nested/local.go", "package example")
+	child := filepath.Join(parent.dir, "nested")
+	if err := os.Mkdir(filepath.Join(child, ".git"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Index(context.Background(), child); !errors.Is(err, ErrNotGitRepo) {
+		t.Fatalf("误用了父仓库 %v", err)
+	}
+	other := newTestRepo(t)
+	other.write("other.go", "package other")
+	t.Setenv("GIT_DIR", filepath.Join(parent.dir, ".git"))
+	t.Setenv("GIT_WORK_TREE", parent.dir)
+	paths, err := Index(context.Background(), other.dir)
+	if _, ok := paths["other.go"]; err != nil || !ok || len(paths) != 1 {
+		t.Fatalf("误用环境变量 %v %v", paths, err)
 	}
 }

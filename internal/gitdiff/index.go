@@ -10,7 +10,11 @@ import (
 // Index 以工作区路径为键。只有干净的普通文件才带可复用的 Git 对象标识。
 // 未跟踪文件沿用扫描器过滤规则，避免 .gitignore 变化使增量与重建结果不同。
 func Index(ctx context.Context, root string) (map[string]string, error) {
-	out, err := runGitContext(ctx, root, "ls-files", "-z", "-t", "-v", "--stage", "--cached", "--modified", "--others", "--full-name")
+	real, err := ensureRootContext(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	out, err := runGitContext(ctx, real, "ls-files", "-z", "-t", "-v", "--stage", "--cached", "--modified", "--others", "--full-name")
 	if err != nil {
 		return nil, err
 	}

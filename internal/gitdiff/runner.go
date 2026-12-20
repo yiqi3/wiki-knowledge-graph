@@ -14,6 +14,10 @@ import (
 
 // ensureRepoRoot 校验 repoRoot 正是 Git 仓库根；只接受根目录，输出路径才相对仓库根。
 func ensureRepoRoot(repoRoot string) (string, error) {
+	return ensureRootContext(context.Background(), repoRoot)
+}
+
+func ensureRootContext(ctx context.Context, repoRoot string) (string, error) {
 	if strings.TrimSpace(repoRoot) == "" {
 		return "", errors.New("仓库根目录不能为空")
 	}
@@ -29,7 +33,7 @@ func ensureRepoRoot(repoRoot string) (string, error) {
 	if err != nil {
 		return "", errors.New("仓库根目录不可解析")
 	}
-	out, err := runGit(real, "rev-parse", "--show-toplevel")
+	out, err := runGitContext(ctx, real, "rev-parse", "--show-toplevel")
 	if err != nil {
 		if errors.Is(err, ErrGitUnavailable) {
 			return "", err
@@ -40,7 +44,8 @@ func ensureRepoRoot(repoRoot string) (string, error) {
 	if err != nil {
 		return "", ErrNotGitRepo
 	}
-	if filepath.Clean(top) != filepath.Clean(real) {
+	topInfo, err := os.Stat(top)
+	if err != nil || !os.SameFile(info, topInfo) {
 		return "", fmt.Errorf("%w: 需要传入仓库根目录", ErrNotGitRepo)
 	}
 	return real, nil
@@ -53,7 +58,16 @@ func runGit(dir string, args ...string) ([]byte, error) {
 func runGitContext(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
+	// 从 Git 钩子或 IDE 启动服务时，不能沿用父进程指定的工作树和暂存区。
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		switch strings.ToUpper(key) {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX":
+			continue
+		}
+		cmd.Env = append(cmd.Env, entry)
+	}
+	cmd.Env = append(cmd.Env, "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = io.Discard
