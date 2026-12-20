@@ -35,8 +35,10 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 | `internal/gitdiff` | Git 变更检测（工作区与提交间差异） |
 | `internal/storage` | 项目注册表与每项目独立 SQLite/FTS5 |
 | `internal/retrieval` | 中文规范化、排序、过滤、置信度 |
-| `internal/context` | 任务上下文组织与预算 |
-| `internal/mcp` | MCP 工具、Resources、Prompts |
+| `internal/context` | 任务上下文组织、预算与关系段 |
+| `internal/graph` | 知识图谱静态分析（Tree-sitter 抽取、证据与置信状态） |
+| `internal/lifecycle` | 知识生命周期（证据写入、冲突保留、状态流转、任务结束维护） |
+| `internal/mcp` | MCP 工具（9 个，含任务结束维护）、Resources、Prompts |
 
 ## 测试
 
