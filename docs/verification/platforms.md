@@ -87,3 +87,7 @@ Windows 实际 STDIO 发现 9 个工具，在独立副本调用 kb_context 和 k
 交付程序采用普通构建，Windows SHA-256 为 `EFBCE3D28980E3A430E9F1BD8B1FA890AC17D4AE4B90814BAAB05FF7C36F7ED5`，Linux 为 `1FEF0D79B20CBB6AB1C940FAB1AE859CAB6412F07883549AAFBD5C27A13341FC`。
 
 Linux QEMU 普通测试共 21/21 包通过。real、holdout、encoding 在同版源码和对应的报告格式下与 Windows 结果逐字节一致（比较时统一 LF）。报告统一紧凑格式后，Windows 全部四套重跑，逐字段比对除时间戳外一致，独立报告审计通过。Linux 另用最新源码和紧凑格式复核 real、encoding，通过逐字节比较。holdout 的跨平台对照使用压缩前格式。encoding 仅验证数据一致，其质量门槛仍失败。
+
+## 真实网关与导出证据更新
+
+[第六库生成记录](encoding-ai.md)包含本次实测。Windows 全量普通测试 21 包通过。Windows 与 Linux QEMU 上的 cmd、graph、wikiexport 均通过普通与竞态测试。两个目标 go vet 通过，Linux CLI 离线样例构建和校验通过。真实网关仅在 Windows 使用。本次 Windows 程序 SHA-256 为 `31C7470A57607F1B7D15B8DEA0B31CDE56618182198FB1985403BDC52C992984`，Linux 为 `DF78BEB9A19E227B0B6C46CA95C372B0DFC4E02C8771203427F278AE4DDEE1FE`。

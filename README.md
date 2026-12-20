@@ -173,4 +173,18 @@ bin/repo-wiki.exe wiki check -repo .
 
 重复构建会重新核验并渲染，只写有差异的文件。人工补充请放在 Markdown 末尾的 `<!-- human-edited: start id="note" -->` 和 `<!-- human-edited: end -->` 之间。标记外手改会阻止覆盖，退役的生成文件移入 `wiki/.archive`。敏感项目请先审查导出物再决定是否分享。
 
-默认离线。如已获准向指定服务发送符号名，按上一节配置环境变量后运行 `bin/repo-wiki.exe wiki build -repo . -ai -workers 2`。同一 HTTPS 服务按主备顺序尝试两个模型，每组最多发送 12 个符号和 12 对调用名。并发参数为 1 到 8，受配置 max_concurrency 限制。越界证据编号触发重试备用模型，两个模型均失败仍保留本地分析。引用编号有效不代表文字准确。详见[生成与审核边界](docs/architecture/REPO-WIKI-2.0/10-有向图谱与模型调度.md)。
+默认离线。如已获准向指定服务发送符号名，按上一节配置环境变量后运行 `bin/repo-wiki.exe wiki build -repo . -ai -workers 2`。同一 HTTPS 服务按主备顺序尝试两个模型，每组最多发送 12 个符号和 12 对调用名。并发参数为 1 到 8，受配置 max_concurrency 限制。整库单次请求超时默认为 15 秒，用 `-ai-timeout 25` 调整（1–60 秒）。越界编号、标识符与所选证据不符、回复截断等情况触发备用入口。401 终止后续调度，失败的组保留本地分析。详见[生成与审核边界](docs/architecture/REPO-WIKI-2.0/10-有向图谱与模型调度.md)。
+
+PowerShell 7 下可用下列方式临时设置密钥。先在当前进程设置 `RW_AI_URL` 和 `RW_AI_MODELS`，按服务实际提供的模型名选择主备。以下命令会在目标仓库生成文件。
+
+```powershell
+$env:RW_AI_KEY = Read-Host '网关密钥' -MaskInput
+try {
+    bin/repo-wiki.exe wiki build -repo . -ai -workers 4 -ai-timeout 20
+} finally {
+    Remove-Item Env:RW_AI_KEY
+}
+bin/repo-wiki.exe wiki check -repo .
+```
+
+`ai_dispatch` 汇总本次请求、主备采纳数、失败原因和服务上报的 token 数。遇到 `ai_unavailable` 可重跑，完整的缓存命中不再请求模型。核查建议保持待验证，Go 分支和返回值仅在本地提取。详见[真实模型生成实测](docs/verification/encoding-ai.md)。
