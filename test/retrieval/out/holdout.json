@@ -12,11 +12,11 @@
   ],
   "aggregate": {
     "irrelevant_ratio": 0,
-    "mrr": 0.925,
-    "precision_at_5": 0.8400000000000002,
+    "mrr": 1,
+    "precision_at_5": 0.8550000000000004,
     "precision_at_5_ceiling": 0.8550000000000004,
-    "precision_at_k": 0.925,
-    "recall_at_5": 0.9125,
+    "precision_at_k": 1,
+    "recall_at_5": 0.9875,
     "recall_at_5_ceiling": 0.9875
   },
   "five_or_more": {
@@ -43,11 +43,11 @@
     "lookup": {
       "count": 8,
       "irrelevant_ratio": 0,
-      "mrr": 0.625,
-      "precision_at_5": 0.2,
+      "mrr": 1,
+      "precision_at_5": 0.27499999999999997,
       "precision_at_5_ceiling": 0.27499999999999997,
-      "precision_at_k": 0.625,
-      "recall_at_5": 0.625,
+      "precision_at_k": 1,
+      "recall_at_5": 1,
       "recall_at_5_ceiling": 1
     },
     "workflow": {
@@ -65,11 +65,11 @@
     "sys": {
       "count": 40,
       "irrelevant_ratio": 0,
-      "mrr": 0.925,
-      "precision_at_5": 0.8400000000000002,
+      "mrr": 1,
+      "precision_at_5": 0.8550000000000004,
       "precision_at_5_ceiling": 0.8550000000000004,
-      "precision_at_k": 0.925,
-      "recall_at_5": 0.9125,
+      "precision_at_k": 1,
+      "recall_at_5": 0.9875,
       "recall_at_5_ceiling": 0.9875
     }
   },
@@ -1399,16 +1399,19 @@
       ],
       "expected_symbols": [],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
+      "returned_paths": [
+        "windows/registry/value.go"
+      ],
+      "relevant_paths": [
+        "windows/registry/value.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
       "symbol_hits": [],
       "symbol_recall": 0,
       "card_hit": false
@@ -1424,16 +1427,19 @@
       ],
       "expected_symbols": [],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
+      "returned_paths": [
+        "execabs/execabs.go"
+      ],
+      "relevant_paths": [
+        "execabs/execabs.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
       "symbol_hits": [],
       "symbol_recall": 0,
       "card_hit": false
@@ -1511,16 +1517,19 @@
       ],
       "expected_symbols": [],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
+      "returned_paths": [
+        "unix/affinity_linux.go"
+      ],
+      "relevant_paths": [
+        "unix/affinity_linux.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
       "symbol_hits": [],
       "symbol_recall": 0,
       "card_hit": false

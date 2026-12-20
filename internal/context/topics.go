@@ -10,49 +10,9 @@ import (
 	"repo-wiki/internal/model"
 )
 
-// 并列子问题可能分布在不同文件。只对列举型问题扩展常见技术概念，同义词共用一次命中。
-var concepts = []struct{ zh, en string }{
-	{"解析", "parse parser"}, {"十六进制", "hex hexadecimal"}, {"二进制", "binary"}, {"字符串", "string"},
-	{"文本", "text"}, {"编码|编解码|序列化", "encode marshal"}, {"解码|编解码|反序列化", "decode unmarshal"},
-	{"空值|可空", "null nullable"}, {"数据库", "database sql"}, {"扫描", "scan scanner"}, {"驱动", "driver"},
-	{"时间", "time"}, {"时钟", "clock"}, {"节点", "node"}, {"接口", "interface"}, {"版本", "version"},
-	{"随机", "random rand"}, {"散列|哈希", "hash"}, {"生成器|构造器|生成方式", "new generate"},
-	{"文件", "file"}, {"网址|链接", "url"}, {"可执行", "executable exec"}, {"回调", "callback programmatic"},
-	{"服务端|服务器", "server"}, {"客户端", "client"}, {"会话", "session"}, {"传输", "transport"},
-	{"配置", "config settings"}, {"缓存", "cache"}, {"日志", "log logging"}, {"权限", "permissions"},
-	{"路由", "router routes"}, {"中间件", "middleware"}, {"请求", "request"}, {"响应", "response"},
-	{"导入", "import"}, {"导出", "export"}, {"读取", "read reader"}, {"写入", "write writer"},
-}
-
 var numbers = regexp.MustCompile(`[0-9]+`)
 var relatedUses = regexp.MustCompile(`(?:并|还|和|及|也|或|、).{0,4}(?:使用|用|依赖|引用|调用)`)
 var orderedTopics = regexp.MustCompile(`、|分别|各自|一并|一起看|同时检查`)
-
-func conceptGroups(query string, ids []string) [][]string {
-	var out [][]string
-	for _, pair := range concepts {
-		for _, key := range strings.Split(pair.zh, "|") {
-			if strings.Contains(query, key) {
-				out = append(out, strings.Fields(pair.en))
-				break
-			}
-		}
-	}
-	seen := map[string]bool{}
-	for _, group := range out {
-		for _, term := range group {
-			seen[term] = true
-		}
-	}
-	for _, id := range ids {
-		word := strings.ToLower(id)
-		if strings.ToUpper(id) == id && len(id) > 1 && !seen[word] {
-			out = append(out, []string{id})
-			seen[word] = true
-		}
-	}
-	return out[:min(16, len(out))]
-}
 
 type topicFile struct {
 	hit         model.DocHit
@@ -96,8 +56,16 @@ func (e *Engine) topicHits(ctx context.Context, query string, ids []string, limi
 	if matched < 2 {
 		return nil, nil
 	}
+	return rankConcepts(files, query), nil
+}
+
+func rankConcepts(files map[string]*topicFile, query string) []model.DocHit {
 	var hits []model.DocHit
+	single := !orderedTopics.MatchString(query)
 	for _, f := range files {
+		if single && f.groups < 2 {
+			continue
+		}
 		if f.peak < 4 && (f.groups < 2 || f.score < 3) {
 			continue
 		}
@@ -106,7 +74,16 @@ func (e *Engine) topicHits(ctx context.Context, query string, ids []string, limi
 		h.Coverage = min(1, h.Score/8)
 		hits = append(hits, h)
 	}
-	return preferProduction(hits, query), nil
+	hits = preferProduction(hits, query)
+	if single {
+		best := 0.0
+		for _, h := range hits {
+			best = max(best, h.Score)
+		}
+		// 定位单个实现时，分散在多个文件里的宽泛词不能相互作证。
+		hits = slices.DeleteFunc(hits, func(h model.DocHit) bool { return h.Score < best })
+	}
+	return hits
 }
 
 type conceptStore interface {
@@ -130,7 +107,7 @@ func (e *Engine) searchConcept(ctx context.Context, words, digits []string, limi
 			}
 			score := conceptScore(h, word, digits, term != word)
 			// 只在一处正文出现的专有概念不能被四处分布的通用方法名淹没。
-			if len(matches) == 1 && score == 3 {
+			if len(matches) == 1 && score > 0 && score < 4 && strings.Contains(strings.ToLower(h.Snippet), word) {
 				score = 6
 			}
 			if found[h.Key].score < score {
@@ -176,4 +153,16 @@ func conceptScore(h model.DocHit, word string, digits []string, acronym bool) in
 	default:
 		return 1
 	}
+}
+
+func canTranslate(query string, ids []string) bool {
+	if orderedTopics.MatchString(query) || !questions.MatchString(query) {
+		return false
+	}
+	for _, id := range queryNames(query, ids) {
+		if id != strings.ToUpper(id) || strings.Contains(id, "_") {
+			return false
+		}
+	}
+	return true
 }

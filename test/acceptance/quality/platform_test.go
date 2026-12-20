@@ -55,3 +55,26 @@ func TestCaseSensitiveCandidateLimit(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTechnicalLocationFromDescription(t *testing.T) {
+	env := newProject(t, map[string]string{
+		"queue/connection.go":      "package queue\nfunc RetryConnection(){ /* Configure retry timeout. */ }",
+		"queue/storage.go":         "package queue\nfunc WriteLog(){}",
+		"queue/connection_test.go": "package queue\nfunc TestRetryTimeout(){}",
+		"queue/reader.go":          "package queue\nfunc OpenFile(){}",
+	})
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"哪里实现连接超时重试？", []string{"queue/connection.go"}},
+		{"UnknownClient 哪里实现连接超时重试？", nil},
+		{"FAKEAPI 哪里实现连接超时重试？", nil},
+		{"文件缓存在哪里实现？", nil},
+	} {
+		got := pathsOf(ask(t, env.store, tc.query, false))
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s 命中 %v", tc.query, got)
+		}
+	}
+}

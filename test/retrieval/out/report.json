@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-20T06:59:22Z",
+  "generated_at": "2026-12-20T07:03:20Z",
   "repo_root": ".",
   "projects": [
     {
       "project": "large",
       "source": "repo",
       "repo_root": ".",
-      "files_indexed": 234,
-      "docs_indexed": 235,
+      "files_indexed": 235,
+      "docs_indexed": 236,
       "cards_written": 1,
       "question_count": 10
     },
@@ -32,7 +32,7 @@
   ],
   "aggregate": {
     "irrelevant_ratio": 0.06976744186046512,
-    "mrr": 0.9666666666666668,
+    "mrr": 0.9714285714285714,
     "precision_at_5": 0.22857142857142868,
     "precision_at_5_ceiling": 0.24000000000000007,
     "precision_at_k": 0.9714285714285714,
@@ -43,7 +43,7 @@
     "large": {
       "count": 10,
       "irrelevant_ratio": 0.13333333333333333,
-      "mrr": 0.9333333333333333,
+      "mrr": 0.95,
       "precision_at_5": 0.26000000000000006,
       "precision_at_5_ceiling": 0.30000000000000004,
       "precision_at_k": 0.95,
@@ -75,7 +75,7 @@
     "keyword": {
       "count": 22,
       "irrelevant_ratio": 0.07692307692307693,
-      "mrr": 0.9696969696969696,
+      "mrr": 0.9772727272727273,
       "precision_at_5": 0.21818181818181828,
       "precision_at_5_ceiling": 0.2363636363636365,
       "precision_at_k": 0.9772727272727273,
@@ -179,21 +179,21 @@
       "expected_cards": [],
       "returned_paths": [
         "internal/retrieval/normalize.go",
-        "internal/context/candidates.go",
         "internal/context/engine.go",
-        "internal/context/identify.go"
+        "internal/context/identify.go",
+        "internal/context/questions.go"
       ],
       "relevant_paths": [
         "internal/context/engine.go",
         "internal/context/identify.go"
       ],
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 2,
       "gaps_status": "ok",
       "confidence": "high",
       "recall_at_5": 1,
       "precision_at_5": 0.4,
       "precision_at_k": 0.5,
-      "mrr": 0.3333333333333333,
+      "mrr": 0.5,
       "symbol_hits": [
         "NormalizeQuery"
       ],

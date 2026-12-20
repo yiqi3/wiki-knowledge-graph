@@ -28,8 +28,8 @@
     {
       "project": "wiki",
       "module": "repo-wiki",
-      "source_sha256": "c7540aefd1120f94a2d0a4627bf9f224312ac95da7fe1d9303e53af7f56c5626",
-      "files_indexed": 173,
+      "source_sha256": "7920bf712a0287feaaf14ecce8c72f243fff633be51da8d89340f2f32967e526",
+      "files_indexed": 174,
       "test_files": 59
     }
   ],
@@ -782,7 +782,8 @@
         "token.go"
       ],
       "first_relevant_rank": 1,
-      "gaps_status": "ok",
+      "gaps_status": "partial",
+      "gaps_reason": "max_items",
       "confidence": "medium",
       "recall_at_5": 1,
       "precision_at_5": 1,
