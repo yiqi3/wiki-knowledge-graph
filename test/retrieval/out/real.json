@@ -28,9 +28,9 @@
     {
       "project": "wiki",
       "module": "repo-wiki",
-      "source_sha256": "3c1ae4bd399853623a3953e018a9551b56d703276e23afda173ae2adb93370a8",
-      "files_indexed": 172,
-      "test_files": 58
+      "source_sha256": "c7540aefd1120f94a2d0a4627bf9f224312ac95da7fe1d9303e53af7f56c5626",
+      "files_indexed": 173,
+      "test_files": 59
     }
   ],
   "aggregate": {

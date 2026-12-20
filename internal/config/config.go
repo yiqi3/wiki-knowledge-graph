@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"repo-wiki/internal/security"
 )
 
 // Config 是 repo-wiki 的运行配置。
@@ -51,7 +53,7 @@ func Default() Config {
 		MaxItems:        5,
 		TokenBudget:     2000,
 		MaxItemTokens:   1200,
-		Scan:            ScanConfig{MaxFileBytes: 2 << 20},
+		Scan:            ScanConfig{MaxFileBytes: security.MaxSourceBytes},
 		Retrieval:       SearchConfig{MinScore: 0.15},
 	}
 }

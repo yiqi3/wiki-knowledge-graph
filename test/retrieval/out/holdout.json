@@ -13,20 +13,20 @@
   "aggregate": {
     "irrelevant_ratio": 0,
     "mrr": 0.925,
-    "precision_at_5": 0.8350000000000002,
+    "precision_at_5": 0.8400000000000002,
     "precision_at_5_ceiling": 0.8550000000000004,
     "precision_at_k": 0.925,
-    "recall_at_5": 0.9075,
+    "recall_at_5": 0.9125,
     "recall_at_5_ceiling": 0.9875
   },
   "five_or_more": {
     "count": 32,
     "irrelevant_ratio": 0,
     "mrr": 1,
-    "precision_at_5": 0.99375,
+    "precision_at_5": 1,
     "precision_at_5_ceiling": 1,
     "precision_at_k": 1,
-    "recall_at_5": 0.978125,
+    "recall_at_5": 0.984375,
     "recall_at_5_ceiling": 0.984375
   },
   "per_kind": {
@@ -34,10 +34,10 @@
       "count": 16,
       "irrelevant_ratio": 0,
       "mrr": 1,
-      "precision_at_5": 0.9875,
+      "precision_at_5": 1,
       "precision_at_5_ceiling": 1,
       "precision_at_k": 1,
-      "recall_at_5": 0.95625,
+      "recall_at_5": 0.96875,
       "recall_at_5_ceiling": 0.96875
     },
     "lookup": {
@@ -66,10 +66,10 @@
       "count": 40,
       "irrelevant_ratio": 0,
       "mrr": 0.925,
-      "precision_at_5": 0.8350000000000002,
+      "precision_at_5": 0.8400000000000002,
       "precision_at_5_ceiling": 0.8550000000000004,
       "precision_at_k": 0.925,
-      "recall_at_5": 0.9075,
+      "recall_at_5": 0.9125,
       "recall_at_5_ceiling": 0.9875
     }
   },
@@ -172,12 +172,14 @@
       "expected_symbols": [],
       "expected_cards": [],
       "returned_paths": [
+        "windows/zerrors_windows.go",
         "windows/registry/key.go",
         "windows/registry/value.go",
         "windows/svc/mgr/mgr.go",
         "windows/svc/mgr/service.go"
       ],
       "relevant_paths": [
+        "windows/zerrors_windows.go",
         "windows/registry/key.go",
         "windows/registry/value.go",
         "windows/svc/mgr/mgr.go",
@@ -185,9 +187,9 @@
       ],
       "first_relevant_rank": 1,
       "gaps_status": "ok",
-      "confidence": "medium",
-      "recall_at_5": 0.8,
-      "precision_at_5": 0.8,
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 1,
       "precision_at_k": 1,
       "mrr": 1,
       "symbol_hits": [],

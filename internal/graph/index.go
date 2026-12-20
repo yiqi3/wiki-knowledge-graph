@@ -1,9 +1,7 @@
 package graph
 
 import (
-	"bytes"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -13,7 +11,7 @@ import (
 )
 
 // MaxSourceBytes 是单文件解析上限，超过视为过大跳过。
-const MaxSourceBytes = 1 << 20
+const MaxSourceBytes = security.MaxSourceBytes
 
 // IndexSummary 汇总一次索引写入的结果与能力边界。
 type IndexSummary struct {
@@ -57,16 +55,8 @@ func analyzeUserFile(analyzer *Analyzer, repoRoot string, f model.FileEntry) (*f
 	if lang, _ := normalizeLanguage(f.Path, f.Language); lang == "" {
 		return nil, false
 	}
-	target, err := security.ResolveInside(repoRoot, filepath.FromSlash(f.Path))
-	if err != nil {
-		return nil, false
-	}
-	info, err := os.Stat(target)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > MaxSourceBytes {
-		return nil, false
-	}
-	data, err := os.ReadFile(target)
-	if err != nil || bytes.IndexByte(data, 0) >= 0 {
+	data, ok := security.ReadSource(repoRoot, f.Path)
+	if !ok {
 		return nil, false
 	}
 	rel := filepath.ToSlash(filepath.Clean(filepath.FromSlash(f.Path)))

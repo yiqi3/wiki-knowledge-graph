@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-20T06:54:37Z",
+  "generated_at": "2026-12-20T06:59:22Z",
   "repo_root": ".",
   "projects": [
     {
       "project": "large",
       "source": "repo",
       "repo_root": ".",
-      "files_indexed": 233,
-      "docs_indexed": 234,
+      "files_indexed": 234,
+      "docs_indexed": 235,
       "cards_written": 1,
       "question_count": 10
     },
