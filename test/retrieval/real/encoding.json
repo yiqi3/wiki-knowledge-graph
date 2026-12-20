@@ -1,0 +1,162 @@
+{
+  "project": "encoding",
+  "questions": [
+    {
+      "id": "e01",
+      "kind": "lookup",
+      "query": "时间戳遇到闰年二月二十九日时在哪里校验？",
+      "basis": "日期检查调用闰年判定",
+      "evidence": [
+        "iso8601/parse.go#isLeapYear"
+      ]
+    },
+    {
+      "id": "e02",
+      "kind": "lookup",
+      "query": "How does JSON reject unknown fields?",
+      "basis": "配置开关与解码异常",
+      "evidence": [
+        "json/json.go#DisallowUnknownFields",
+        "json/decode.go#DisallowUnknownFields"
+      ]
+    },
+    {
+      "id": "e03",
+      "kind": "lookup",
+      "query": "Thrift 反序列化时缺少必填字段会返回什么错误？",
+      "basis": "必填字段检查与错误类型",
+      "evidence": [
+        "thrift/decode.go#MissingField",
+        "thrift/error.go#MissingField"
+      ]
+    },
+    {
+      "id": "e04",
+      "kind": "lookup",
+      "query": "ASCII 可打印字符的单元测试在哪里？",
+      "basis": "字节和字符串检查的测试入口",
+      "evidence": [
+        "ascii/ascii_test.go#TestValidPrint"
+      ]
+    },
+    {
+      "id": "e05",
+      "kind": "lookup",
+      "query": "Where is month out of range reported?",
+      "basis": "月份越界常量",
+      "evidence": [
+        "iso8601/parse.go#errMonthOutOfRange"
+      ]
+    },
+    {
+      "id": "e06",
+      "kind": "lookup",
+      "query": "proto 布尔值编码时缓冲区太小怎么处理？",
+      "basis": "非零值写入需要空间",
+      "evidence": [
+        "proto/bool.go#ErrShortBuffer"
+      ]
+    },
+    {
+      "id": "e07",
+      "kind": "lookup",
+      "query": "Marshal 在哪些包定义了同名序列化入口？",
+      "basis": "三个包级定义",
+      "evidence": [
+        "json/json.go#Marshal",
+        "proto/proto.go#Marshal",
+        "thrift/encode.go#Marshal"
+      ]
+    },
+    {
+      "id": "e08",
+      "kind": "lookup",
+      "query": "decodeVarlen 遇到截断数据在哪里返回错误？",
+      "basis": "长度超出剩余字节",
+      "evidence": [
+        "proto/decode.go#decodeVarlen"
+      ]
+    },
+    {
+      "id": "e09",
+      "kind": "lookup",
+      "query": "ValidPrintRune 的实现在哪？",
+      "basis": "单码点检查",
+      "evidence": [
+        "ascii/valid_print.go#ValidPrintRune"
+      ]
+    },
+    {
+      "id": "e10",
+      "kind": "impact",
+      "query": "哪些生产文件引用 Writer 标识符，包括不同包同名接口？",
+      "basis": "包含标准库和协议写入器",
+      "evidence": [
+        "json/json.go#Writer",
+        "thrift/binary.go#Writer",
+        "thrift/compact.go#Writer",
+        "thrift/debug.go#Writer",
+        "thrift/encode.go#Writer",
+        "thrift/protocol.go#Writer"
+      ],
+      "ref": "Writer"
+    },
+    {
+      "id": "e11",
+      "kind": "reject",
+      "query": "DisallowUnknownFieldStrict",
+      "basis": "不存在该近似配置",
+      "evidence": []
+    },
+    {
+      "id": "e12",
+      "kind": "reject",
+      "query": "MarshalYAML",
+      "basis": "未提供 YAML 编码入口",
+      "evidence": []
+    },
+    {
+      "id": "e13",
+      "kind": "reject",
+      "query": "decodeVarlen",
+      "basis": "限定 ASCII 包无此定义",
+      "evidence": [],
+      "scope": "ascii"
+    },
+    {
+      "id": "e14",
+      "kind": "reject",
+      "query": "ISO8601 的 Parse 调用 RedisCacheLookup 在哪里？",
+      "basis": "没有该缓存调用",
+      "evidence": []
+    }
+  ],
+  "chains": [
+    {
+      "id": "ec1",
+      "basis": "JSON 时间解析进入日期校验",
+      "nodes": [
+        "json/decode.go#decodeTime",
+        "iso8601/parse.go#Parse",
+        "iso8601/parse.go#validate",
+        "iso8601/parse.go#isLeapYear"
+      ]
+    },
+    {
+      "id": "ec2",
+      "basis": "二进制读取转换意外结束",
+      "nodes": [
+        "thrift/decode.go#readBinary",
+        "thrift/error.go#dontExpectEOF"
+      ]
+    },
+    {
+      "id": "ec3",
+      "basis": "变长数据先取长度",
+      "nodes": [
+        "proto/decode.go#decodeVarlen",
+        "proto/decode.go#decodeVarint"
+      ]
+    }
+  ]
+}
