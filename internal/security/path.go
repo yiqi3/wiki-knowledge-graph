@@ -59,14 +59,26 @@ func EnsureInside(root, target string) error {
 	if !inside(realRoot, abs) {
 		return ErrOutOfRoot
 	}
-	parent, err := filepath.EvalSymlinks(filepath.Dir(abs))
-	if err != nil {
-		return err
+	// 待创建路径的父目录可能尚不存在：向上找到最近已存在的祖先再校验，
+	// 否则 MkdirAll 之前会被 EvalSymlinks 的 ENOENT 挡住。
+	ancestor := filepath.Dir(abs)
+	for {
+		resolved, err := filepath.EvalSymlinks(ancestor)
+		if err == nil {
+			if !inside(realRoot, resolved) {
+				return ErrOutOfRoot
+			}
+			return nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		next := filepath.Dir(ancestor)
+		if next == ancestor {
+			return ErrOutOfRoot
+		}
+		ancestor = next
 	}
-	if !inside(realRoot, parent) {
-		return ErrOutOfRoot
-	}
-	return nil
 }
 
 // IsRepoRoot 校验 dir 是一个 Git 仓库根目录，防止把子目录当项目根。
