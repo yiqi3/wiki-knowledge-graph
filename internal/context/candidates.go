@@ -77,6 +77,14 @@ func (e *Engine) textCandidates(ctx context.Context, query string, ids, tokens [
 			return nil, err
 		}
 	}
+	if len(hits) == 0 {
+		if phrase := englishSubject(query); phrase != nil {
+			hits, err = e.store.SearchDocs(phrase, limit)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	if len(hits) == 0 && canTranslate(query, ids) {
 		if translated, err := e.topicHits(ctx, query, ids, limit); err != nil || len(translated) > 0 {
 			return translated, err

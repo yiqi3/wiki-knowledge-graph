@@ -14,6 +14,8 @@ var technicalNames = map[string]string{
 
 // 常见技术译词按概念分组。同义词只能相互补充，不能重复计分。
 var concepts = []struct{ zh, en string }{
+	{"闰年", "leap leapyear"}, {"校验", "validate verify validation"}, {"可打印", "print printable"}, {"单元测试", "test"},
+	{"布尔", "bool boolean"}, {"缓冲区", "buffer"}, {"必填", "required"}, {"字段", "field fields"},
 	{"解析", "parse parser"}, {"十六进制", "hex hexadecimal"}, {"二进制", "binary"}, {"字符串", "string strings"},
 	{"文本", "text"}, {"编码|编解码|序列化", "encode marshal"}, {"解码|编解码|反序列化", "decode unmarshal"},
 	{"空值|可空", "null nullable"}, {"数据库", "database sql"}, {"扫描", "scan scanner"}, {"驱动", "driver"},
@@ -30,6 +32,19 @@ var concepts = []struct{ zh, en string }{
 	{"连接", "connect connection"}, {"重试", "retry"}, {"超时", "timeout"}, {"网络", "network net"}, {"代理", "proxy"},
 	{"凭据", "credential credentials"}, {"认证", "auth authentication"}, {"登录", "login"}, {"令牌", "token"},
 	{"导入", "import"}, {"导出", "export"}, {"读取", "read reader get"}, {"写入", "write writer"},
+}
+
+// 只剥离英文定位问句的外壳，保留所有限定词，避免错误前提被忽略。
+func englishSubject(query string) []string {
+	words := strings.Fields(strings.TrimSuffix(strings.TrimSpace(query), "?"))
+	if len(words) < 5 || !strings.EqualFold(words[0], "where") || !(strings.EqualFold(words[1], "is") || strings.EqualFold(words[1], "are")) {
+		return nil
+	}
+	switch strings.ToLower(words[len(words)-1]) {
+	case "reported", "defined", "implemented", "handled", "declared", "raised", "returned":
+		return words[2 : len(words)-1]
+	}
+	return nil
 }
 
 func conceptGroups(query string, ids []string) [][]string {
