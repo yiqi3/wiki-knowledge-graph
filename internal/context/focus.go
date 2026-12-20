@@ -1,6 +1,7 @@
 package context
 
 import (
+	"fmt"
 	"path"
 	"regexp"
 	"strings"
@@ -135,6 +136,38 @@ func (e *Engine) nearTerms(query string, hits []model.DocHit) ([]model.DocHit, e
 		return near, nil
 	}
 	return hits, nil
+}
+
+// 文件级交集可能把一个函数的返回类型与另一个函数的异常拼在一起。仅对有限候选复核局部词距。
+func (e *Engine) localConditions(hits []model.DocHit, groups [][]string) ([]model.DocHit, error) {
+	reader, ok := e.store.(documentReader)
+	if !ok {
+		return hits, nil
+	}
+	out := hits[:0]
+	left := 8 << 20
+	for _, h := range hits[:min(len(hits), 24)] {
+		doc, found, err := reader.GetDoc(h.Key)
+		if err != nil {
+			return nil, err
+		}
+		left -= len(doc.Body)
+		if left < 0 {
+			break
+		}
+		if !found {
+			continue
+		}
+		lines := strings.Split(doc.Body, "\n")
+		start, end := conditionWindow(h.Path, lines, groups)
+		if start < 0 {
+			continue
+		}
+		h.SourceHint = fmt.Sprintf("条件组在第 %d–%d 行及文件路径内共同命中，需复核执行路径", start+1, end+1)
+		h.Snippet = strings.Join(lines[max(0, start-1):min(len(lines), end+2)], "\n")
+		out = append(out, h)
+	}
+	return out, nil
 }
 
 func sameLine(line string, words []string) bool {
