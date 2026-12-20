@@ -17,6 +17,8 @@ import (
 )
 
 type dispatchStats struct {
+	Peak           int            `json:"peak_parallel,omitempty"`
+	CooldownMS     int64          `json:"cooldown_ms,omitempty"`
 	Attempts       int            `json:"attempts"`
 	Primary        int            `json:"primary_accepted"`
 	Fallback       int            `json:"fallback_accepted"`
@@ -29,11 +31,16 @@ type dispatcher struct {
 	mu      sync.Mutex
 	stats   dispatchStats
 	denied  bool
+	blocked chan struct{}
+	active  int
+	gate    cooldown
 }
 
-func (d *dispatcher) record(route int, reason string, tokens int) {
+func (d *dispatcher) record(route int, reason string, tokens int, probe bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.active--
+	d.finishProbe(probe)
 	d.stats.Attempts++
 	if tokens > 0 {
 		d.stats.ReportedTokens += tokens
@@ -43,7 +50,10 @@ func (d *dispatcher) record(route int, reason string, tokens int) {
 			d.stats.Failures = map[string]int{}
 		}
 		d.stats.Failures[reason]++
-		if reason == "auth" {
+		if reason == "auth" && !d.denied {
+			if d.blocked != nil {
+				close(d.blocked)
+			}
 			d.denied = true
 		}
 	} else if route == 0 {
@@ -59,6 +69,8 @@ func dispatchDraft(ctx context.Context, pairs [][2]string) (string, bool) {
 		return "", false
 	}
 	data, _ := json.Marshal(pairs)
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
 	return (&dispatcher{timeout: 6 * time.Second}).dispatch(ctx, data, pairPrompt, nil)
 }
 
@@ -95,16 +107,13 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 			route = 0
 		}
 		model := models[route]
-		d.mu.Lock()
-		denied := d.denied
-		d.mu.Unlock()
-		if denied || ctx.Err() != nil {
-			break
-		}
 		if strings.TrimSpace(model) == "" {
 			continue
 		}
-		text, n, reason := d.requestDraft(ctx, client, endpoint, model, data, system, valid)
+		text, reason := d.attempt(ctx, client, endpoint, model, data, system, valid, route)
+		if reason == "stopped" {
+			return "", false
+		}
 		transient = reason == "server" || reason == "transport"
 		if !compact && reason == "http_400" && system == articlePrompt && i < len(models) {
 			var p wiki.Prompt
@@ -117,7 +126,6 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 				}
 			}
 		}
-		d.record(route, reason, n)
 		if reason == "" {
 			return text, true
 		}
@@ -126,7 +134,7 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 }
 
 // 响应正文和授权头不得进入错误信息。仅保留服务明确上报的用量。
-func completeDraft(ctx context.Context, client *http.Client, endpoint string, payload []byte) (string, int, string) {
+func (d *dispatcher) completeDraft(ctx context.Context, client *http.Client, endpoint string, payload []byte) (string, int, string) {
 	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return "", 0, "request"
@@ -145,6 +153,7 @@ func completeDraft(ctx context.Context, client *http.Client, endpoint string, pa
 	case 401:
 		return "", 0, "auth"
 	case 429:
+		d.throttle(res.Header.Get("Retry-After"))
 		return "", 0, "rate_limit"
 	case 200:
 	default:
@@ -183,7 +192,7 @@ func (d *dispatcher) requestDraft(ctx context.Context, client *http.Client, endp
 		{"role": "system", "content": system}, {"role": "user", "content": string(data)},
 	}})
 	part, cancel := context.WithTimeout(ctx, d.timeout)
-	text, n, reason := completeDraft(part, client, endpoint, payload)
+	text, n, reason := d.completeDraft(part, client, endpoint, payload)
 	if part.Err() != nil {
 		reason = "timeout_or_cancel"
 	}
