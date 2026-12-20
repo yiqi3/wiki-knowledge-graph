@@ -1,0 +1,105 @@
+[
+  {
+    "id": "error-01",
+    "category": "错误处理",
+    "claim": "Parse 在解码失败时用 fmt.Errorf 的 %w 包装错误。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n if len(data) == 0 { return Value{}, ErrEmpty }\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec",
+        "summary": "已检查错误并返回。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码包含 fmt.Errorf(\"...%w\", err)。"
+  },
+  {
+    "id": "error-02",
+    "category": "错误处理",
+    "claim": "Parse 在解码失败时返回错误。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n if len(data) == 0 { return Value{}, ErrEmpty }\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码有 err != nil 分支并返回错误。"
+  },
+  {
+    "id": "error-03",
+    "category": "错误处理",
+    "claim": "输入为空时 MustNormalize 触发 panic。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/must.go",
+        "line": 3,
+        "code": "func MustNormalize(input string) string {\n if input == \"\" { panic(\"empty\") }\n return input\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码在空输入分支调用 panic。"
+  },
+  {
+    "id": "error-04",
+    "category": "错误处理",
+    "claim": "Parse 遇到解码错误时直接 panic。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n if len(data) == 0 { return Value{}, ErrEmpty }\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据返回包装错误，没有 panic 调用。"
+  },
+  {
+    "id": "error-05",
+    "category": "错误处理",
+    "claim": "Parse 忽略解码错误并继续执行。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n if len(data) == 0 { return Value{}, ErrEmpty }\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "错误被检查并返回，未被丢弃。"
+  },
+  {
+    "id": "error-06",
+    "category": "错误处理",
+    "claim": "Parse 在解码失败时不返回错误。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n if len(data) == 0 { return Value{}, ErrEmpty }\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据存在错误返回路径，否定声明与源码矛盾。"
+  }
+]

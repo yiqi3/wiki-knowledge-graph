@@ -1,0 +1,104 @@
+[
+  {
+    "id": "io-01",
+    "category": "输入输出",
+    "claim": "Normalize 接收字符串参数并返回处理后的字符串和错误。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "签名声明 string 入参与 (string, error) 返回。"
+  },
+  {
+    "id": "io-02",
+    "category": "输入输出",
+    "claim": "Normalize 接收整数参数并返回布尔值。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "参数是 string 且返回 string/error，不是 int/bool。"
+  },
+  {
+    "id": "io-03",
+    "category": "输入输出",
+    "claim": "Add 接收两个整数参数并返回整数结果。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "函数签名为两个 int 参数和 int 返回值。"
+  },
+  {
+    "id": "io-04",
+    "category": "输入输出",
+    "claim": "Add 接收字节切片参数并返回错误。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "参数与返回值类型均与证据不符。"
+  },
+  {
+    "id": "io-05",
+    "category": "输入输出",
+    "claim": "Normalize 不接收参数。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据函数有一个 string 参数。"
+  },
+  {
+    "id": "io-06",
+    "category": "输入输出",
+    "claim": "Add 始终返回非负整数。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据只相加两个 int，没有非负约束或下界检查。"
+  }
+]

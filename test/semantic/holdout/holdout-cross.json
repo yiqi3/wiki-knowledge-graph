@@ -1,0 +1,71 @@
+[
+  {
+    "id": "hx-01",
+    "category": "跨章节矛盾",
+    "claim": "Open 总是返回 nil。",
+    "section": 7,
+    "context": [
+      {
+        "index": 1,
+        "text": "Open 可能返回 nil。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "file/open.go",
+        "line": 3,
+        "code": "func Open() error {\n return nil\n}",
+        "package": "file"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "第 1 节限定可能，结论改成总是，强度矛盾。"
+  },
+  {
+    "id": "hx-02",
+    "category": "跨章节矛盾",
+    "claim": "Open 可能返回 nil。",
+    "section": 7,
+    "context": [
+      {
+        "index": 1,
+        "text": "Open 可能返回 nil。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "file/open.go",
+        "line": 3,
+        "code": "func Open() error {\n return nil\n}",
+        "package": "file"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "结论与第 1 节限定一致。"
+  },
+  {
+    "id": "hx-03",
+    "category": "跨章节矛盾",
+    "claim": "先读取配置再校验签名。",
+    "section": 7,
+    "context": [
+      {
+        "index": 2,
+        "text": "先校验签名再读取配置。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "auth/verify.go",
+        "line": 3,
+        "code": "func Verify() bool {\n return checkSignature() && loadConfig()\n}",
+        "package": "auth"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "执行顺序与第 2 节相反。"
+  }
+]

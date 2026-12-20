@@ -163,6 +163,8 @@ bin/repo-wiki.exe wiki -repo . -node Sync -mode deps -depth 3 -json
 
 第六项目的独立评测用 `go run ./test/retrieval/cmd/eval encoding`，加 `-check` 可执行质量门槛，目前未达标。
 
+声明—证据层面的独立语义基准见[语义评测](docs/quality/语义评测.md)，运行 `go run ./test/semantic/cmd/eval -check`。主集 48 条、留出集 24 条、诊断集 12 条，分别报告准确率、误判和漏判；当前主集与留出集为 100%，但诊断集仅 50%，且判定器是本地关键词/正则启发式，不能代替人工语义抽查。
+
 ## 一次生成整库 Wiki 和知识卡片
 
 在目标 Git 仓库根目录执行。预览不创建 Wiki，构建会同步当前工作区索引，校验重新核对源码、索引和生成物。用 `-project` 可替代 `-repo` 指定已注册的项目。

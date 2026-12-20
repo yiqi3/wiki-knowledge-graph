@@ -1,0 +1,107 @@
+[
+  {
+    "id": "memory-01",
+    "category": "内存分配",
+    "claim": "容量足够时 AppendAll 复用切片底层数组。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/append.go",
+        "line": 3,
+        "code": "func AppendAll(dst []byte, src []byte) []byte {\n return append(dst[:0], src...)\n}",
+        "package": "bytes",
+        "summary": "append 使用 dst[:0]。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "声明带容量限定，证据展示切片 append 操作。"
+  },
+  {
+    "id": "memory-02",
+    "category": "内存分配",
+    "claim": "Build 每次调用都会分配一个初始长度为零、容量为 n 的切片。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/build.go",
+        "line": 3,
+        "code": "func Build(n int) []byte {\n return make([]byte, 0, n)\n}",
+        "package": "bytes",
+        "effect": "Build → make（切片容量表达式非常量）"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "证据有 make([]byte, 0, n) 分配。"
+  },
+  {
+    "id": "memory-03",
+    "category": "内存分配",
+    "claim": "实测显示 Build 为零分配。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/build.go",
+        "line": 3,
+        "code": "func Build(n int) []byte {\n return make([]byte, 0, n)\n}",
+        "package": "bytes",
+        "summary": "Benchmark 实测分配次数 0。"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据同时展示 make 分配，实测摘要与代码冲突，按代码拒绝零分配断言。"
+  },
+  {
+    "id": "memory-04",
+    "category": "内存分配",
+    "claim": "Build 在栈上分配切片而不触发堆分配。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/build.go",
+        "line": 3,
+        "code": "func Build(n int) []byte {\n return make([]byte, 0, n)\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "没有逃逸分析或测量证据支持栈上分配。"
+  },
+  {
+    "id": "memory-05",
+    "category": "内存分配",
+    "claim": "AppendAll 始终复用底层数组。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/append.go",
+        "line": 3,
+        "code": "func AppendAll(dst []byte, src []byte) []byte {\n return append(dst[:0], src...)\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "复用没有容量条件限定，且被推广为始终。"
+  },
+  {
+    "id": "memory-06",
+    "category": "内存分配",
+    "claim": "Build 返回零分配的实现。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/build.go",
+        "line": 3,
+        "code": "func Build(n int) []byte {\n return make([]byte, 0, n)\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据没有基准测量却出现零分配断言。"
+  }
+]

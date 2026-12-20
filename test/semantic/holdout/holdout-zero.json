@@ -1,0 +1,55 @@
+[
+  {
+    "id": "hz-01",
+    "category": "零值",
+    "claim": "Store 未初始化时返回默认配置。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "store/config.go",
+        "line": 3,
+        "code": "func Store() Config {\n var cfg Config\n return cfg\n}",
+        "package": "store",
+        "summary": "未初始化时返回零值配置。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "摘要说明未初始化返回零值配置。"
+  },
+  {
+    "id": "hz-02",
+    "category": "零值",
+    "claim": "Store 初始化后总是返回 nil。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "store/config.go",
+        "line": 3,
+        "code": "func Store() Config {\n var cfg Config\n return cfg\n}",
+        "package": "store",
+        "summary": "未初始化时返回零值配置。"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "返回值是 Config，不存在 nil。"
+  },
+  {
+    "id": "hz-03",
+    "category": "零值",
+    "claim": "Load 失败时返回零值的配置对象。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n if len(raw) == 0 { return Config{}, errors.New(\"empty\") }\n return decode(raw)\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "返回 Config{} 即配置类型的零值，声明成立。"
+  }
+]

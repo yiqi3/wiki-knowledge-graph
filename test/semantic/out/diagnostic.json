@@ -1,0 +1,272 @@
+{
+  "generated_at": "2026-12-20T14:23:44Z",
+  "dataset_sha256": "aec6f3bb8d96931d05b96041d095e3eef1a437da837989b9af8c9f823a6f431f",
+  "metrics": {
+    "total": 12,
+    "correct": 6,
+    "accuracy": 0.5,
+    "supported_gold": 3,
+    "unsupported_gold": 9,
+    "true_positives": 3,
+    "false_positives": 0,
+    "false_negatives": 6,
+    "true_negatives": 3,
+    "precision": 1,
+    "recall": 0.3333333333333333,
+    "f1": 0.5
+  },
+  "per_category": {
+    "内存分配": {
+      "total": 2,
+      "correct": 1,
+      "accuracy": 0.5,
+      "supported_gold": 0,
+      "unsupported_gold": 2,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 0,
+      "precision": 1,
+      "recall": 0.5,
+      "f1": 0.6666666666666666
+    },
+    "性能断言": {
+      "total": 2,
+      "correct": 1,
+      "accuracy": 0.5,
+      "supported_gold": 1,
+      "unsupported_gold": 1,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 1,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "用途": {
+      "total": 1,
+      "correct": 0,
+      "accuracy": 0,
+      "supported_gold": 0,
+      "unsupported_gold": 1,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "跨章节矛盾": {
+      "total": 2,
+      "correct": 1,
+      "accuracy": 0.5,
+      "supported_gold": 1,
+      "unsupported_gold": 1,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 1,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "输入输出": {
+      "total": 1,
+      "correct": 0,
+      "accuracy": 0,
+      "supported_gold": 0,
+      "unsupported_gold": 1,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "边界条件": {
+      "total": 2,
+      "correct": 2,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "错误处理": {
+      "total": 1,
+      "correct": 0,
+      "accuracy": 0,
+      "supported_gold": 0,
+      "unsupported_gold": 1,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "零值": {
+      "total": 1,
+      "correct": 1,
+      "accuracy": 1,
+      "supported_gold": 0,
+      "unsupported_gold": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "dg-01",
+      "category": "用途",
+      "section": 1,
+      "claim": "Normalize 用于记录访问日志。",
+      "expected": "unsupported",
+      "predicted": "supported",
+      "correct": false,
+      "reasons": null
+    },
+    {
+      "id": "dg-02",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Add 需要三个参数。",
+      "expected": "unsupported",
+      "predicted": "supported",
+      "correct": false,
+      "reasons": null
+    },
+    {
+      "id": "dg-03",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "超长输入时 Limit 返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "dg-04",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入长度为零时 Add 返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明返回错误，证据无错误返回路径",
+        "声明处理或返回错误，证据无错误路径"
+      ]
+    },
+    {
+      "id": "dg-05",
+      "category": "零值",
+      "section": 4,
+      "claim": "Load 未初始化时返回 nil 配置。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明返回 nil，证据无 return nil"
+      ]
+    },
+    {
+      "id": "dg-06",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Parse 会把解码错误原样返回。",
+      "expected": "unsupported",
+      "predicted": "supported",
+      "correct": false,
+      "reasons": null
+    },
+    {
+      "id": "dg-07",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Build 不会产生额外内存开销。",
+      "expected": "unsupported",
+      "predicted": "supported",
+      "correct": false,
+      "reasons": null
+    },
+    {
+      "id": "dg-08",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Build 每次调用都会在堆上分配。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "无逃逸分析或测量数据却断言内存位置"
+      ]
+    },
+    {
+      "id": "dg-09",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "Add 的运行效率最高。",
+      "expected": "unsupported",
+      "predicted": "supported",
+      "correct": false,
+      "reasons": null
+    },
+    {
+      "id": "dg-10",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "基准实测 Add 平均耗时约 12 微秒。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "dg-11",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "Load 不会报错。",
+      "expected": "unsupported",
+      "predicted": "supported",
+      "correct": false,
+      "reasons": null
+    },
+    {
+      "id": "dg-12",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "Load 可能返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    }
+  ],
+  "thresholds": {
+    "accuracy": 0.95,
+    "precision": 0.95,
+    "recall": 0.95
+  },
+  "notes": [
+    "样本来自本仓库源码事实与通用合成样例，离线运行，不调用模型或第三方服务。",
+    "正类为声明不被证据支持；误判是把受支持声明判为不支持，漏判是把不受支持声明判为支持。",
+    "判定基于显式关键词与源码结构启发式，仅用于约束生成器回归，不代表人工语义理解。",
+    "准确率、精确率、召回率与 F1 均按全部样本 micro 汇总，分类桶不参与总分母。"
+  ]
+}

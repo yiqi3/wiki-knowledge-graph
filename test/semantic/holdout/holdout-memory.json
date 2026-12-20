@@ -1,0 +1,54 @@
+[
+  {
+    "id": "hm-01",
+    "category": "内存分配",
+    "claim": "容量不足时 append 可能扩容。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/put.go",
+        "line": 3,
+        "code": "func Put(dst []byte, src []byte) []byte {\n return append(dst, src...)\n}",
+        "package": "bytes",
+        "summary": "容量不足时 append 重新分配并复制元素。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "摘要给出扩容条件，声明保留可能性限定。"
+  },
+  {
+    "id": "hm-02",
+    "category": "内存分配",
+    "claim": "Zero 在栈上分配缓冲区且不触发逃逸。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/zero.go",
+        "line": 3,
+        "code": "func Zero() []byte {\n return make([]byte, 4)\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "没有逃逸分析或测量证据支持栈上分配。"
+  },
+  {
+    "id": "hm-03",
+    "category": "内存分配",
+    "claim": "Read 每次调用都会分配新切片。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/read.go",
+        "line": 3,
+        "code": "func Read(dst []byte) []byte {\n return dst\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "源码直接返回入参切片，没有分配操作。"
+  }
+]

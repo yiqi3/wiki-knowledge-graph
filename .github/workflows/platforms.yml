@@ -37,6 +37,7 @@ jobs:
       - run: go run ./test/retrieval/cmd/eval
       - run: go run ./test/retrieval/cmd/eval real -check
       - run: go run ./test/retrieval/cmd/eval holdout -check
+      - run: go run ./test/semantic/cmd/eval -check
       - name: 记录编码库检索结果
         run: go run ./test/retrieval/cmd/eval encoding
       - run: go test -count=1 ./...

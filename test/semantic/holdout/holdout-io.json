@@ -1,0 +1,53 @@
+[
+  {
+    "id": "hi-01",
+    "category": "输入输出",
+    "claim": "Split 接收字符串参数并返回字符串切片和错误。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "text/split.go",
+        "line": 3,
+        "code": "func Split(s string) ([]string, error) {\n if s == \"\" { return nil, errors.New(\"empty\") }\n return strings.Split(s, \",\"), nil\n}",
+        "package": "text"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "签名和返回与声明一致。"
+  },
+  {
+    "id": "hi-02",
+    "category": "输入输出",
+    "claim": "Split 返回整数结果。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "text/split.go",
+        "line": 3,
+        "code": "func Split(s string) ([]string, error) {\n if s == \"\" { return nil, errors.New(\"empty\") }\n return strings.Split(s, \",\"), nil\n}",
+        "package": "text"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "返回类型是字符串切片和错误，不是整数。"
+  },
+  {
+    "id": "hi-03",
+    "category": "输入输出",
+    "claim": "Store 不接收参数。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "store/save.go",
+        "line": 3,
+        "code": "func Store(name string) error {\n if name == \"\" { return errors.New(\"empty\") }\n return save(name)\n}",
+        "package": "store"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "Store 接收一个字符串参数。"
+  }
+]

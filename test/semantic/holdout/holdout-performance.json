@@ -1,0 +1,56 @@
+[
+  {
+    "id": "hf-01",
+    "category": "性能断言",
+    "claim": "没有基准数据，不能判断 Sort 的性能。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "sort/quick.go",
+        "line": 3,
+        "code": "func Sort(xs []int) {\n slices.Sort(xs)\n}",
+        "package": "sort",
+        "summary": "仅静态证据，未作测量。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "声明保留未能判断的限定，符合证据边界。"
+  },
+  {
+    "id": "hf-02",
+    "category": "性能断言",
+    "claim": "Sort 显著降低排序耗时。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "sort/quick.go",
+        "line": 3,
+        "code": "func Sort(xs []int) {\n slices.Sort(xs)\n}",
+        "package": "sort",
+        "summary": "仅静态证据，未作测量。"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "无测量数据却断言耗时下降。"
+  },
+  {
+    "id": "hf-03",
+    "category": "性能断言",
+    "claim": "Sort 实测耗时约 5 毫秒。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "sort/quick.go",
+        "line": 3,
+        "code": "func Sort(xs []int) {\n slices.Sort(xs)\n}",
+        "package": "sort",
+        "summary": "仅静态证据，未作测量。"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "声称实测数字但证据没有基准结果。"
+  }
+]

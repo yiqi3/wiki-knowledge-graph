@@ -1,0 +1,104 @@
+[
+  {
+    "id": "purpose-01",
+    "category": "用途",
+    "claim": "Normalize 用于去除输入两端的空白字符并返回整理后的文本。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码展示空白校验和 TrimSpace，用途与证据一致。"
+  },
+  {
+    "id": "purpose-02",
+    "category": "用途",
+    "claim": "Normalize 用于压缩网络数据并缓存结果。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据只有字符串空白处理，没有压缩、网络或缓存能力。"
+  },
+  {
+    "id": "purpose-03",
+    "category": "用途",
+    "claim": "Normalize 用于整理用户输入的显示文本。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "用途只描述输入文本整理，没有引入证据外领域。"
+  },
+  {
+    "id": "purpose-04",
+    "category": "用途",
+    "claim": "Normalize 用于加密网络请求。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据不含加密或网络调用。"
+  },
+  {
+    "id": "purpose-05",
+    "category": "用途",
+    "claim": "Load 用于把原始字节解析为配置对象。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n if err := decode(raw, &cfg); err != nil { return cfg, err }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "签名和返回体现字节到配置的解析用途。"
+  },
+  {
+    "id": "purpose-06",
+    "category": "用途",
+    "claim": "Load 用于登录鉴权并生成会话文件。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n if err := decode(raw, &cfg); err != nil { return cfg, err }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据无登录、鉴权或文件写入。"
+  }
+]

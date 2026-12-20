@@ -1,0 +1,105 @@
+[
+  {
+    "id": "zero-01",
+    "category": "零值",
+    "claim": "配置未初始化时 Load 返回零值和错误。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n if err := decode(raw, &cfg); err != nil { return cfg, err }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码声明 var cfg 并在空输入分支返回该零值和错误。"
+  },
+  {
+    "id": "zero-02",
+    "category": "零值",
+    "claim": "Reset 在未初始化时返回编译期零值。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "counter/reset.go",
+        "line": 3,
+        "code": "func Reset() int {\n var result int\n return result\n}",
+        "package": "counter",
+        "summary": "返回值零初始化。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "局部变量 result 未赋值，返回整数零值。"
+  },
+  {
+    "id": "zero-03",
+    "category": "零值",
+    "claim": "结构体没有显式初始化时字段取零值。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n if err := decode(raw, &cfg); err != nil { return cfg, err }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "证据含 var cfg，支持未显式初始化取零值的说明。"
+  },
+  {
+    "id": "zero-04",
+    "category": "零值",
+    "claim": "Add 计算结束后返回零值。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据只有 a+b，没有任何未初始化或零值声明。"
+  },
+  {
+    "id": "zero-05",
+    "category": "零值",
+    "claim": "Parse 成功时返回零值对象。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n if len(data) == 0 { return Value{}, ErrEmpty }\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "成功路径返回解码后的 v，不是零值对象。"
+  },
+  {
+    "id": "zero-06",
+    "category": "零值",
+    "claim": "Add 没有错误时默认值为 nil。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "Add 只返回 int，不存在 nil 默认值。"
+  }
+]

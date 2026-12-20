@@ -1,0 +1,53 @@
+[
+  {
+    "id": "hb-01",
+    "category": "边界条件",
+    "claim": "输入为空时 Count 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "count/len.go",
+        "line": 3,
+        "code": "func Count(data []byte) (int, error) {\n if len(data) == 0 { return 0, errors.New(\"empty\") }\n return len(data), nil\n}",
+        "package": "count"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码存在空输入检查并返回错误。"
+  },
+  {
+    "id": "hb-02",
+    "category": "边界条件",
+    "claim": "输入超过 32 字节时 Count 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "count/len.go",
+        "line": 3,
+        "code": "func Count(data []byte) (int, error) {\n if len(data) > 128 { return 0, errors.New(\"large\") }\n return len(data), nil\n}",
+        "package": "count"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据阈值为 128，且与标注值不符。"
+  },
+  {
+    "id": "hb-03",
+    "category": "边界条件",
+    "claim": "输入为负数时 Read 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "io/read.go",
+        "line": 3,
+        "code": "func Read(n int) ([]byte, error) {\n if n == 0 { return nil, nil }\n return make([]byte, n), nil\n}",
+        "package": "io"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据没有负数比较或负数错误返回。"
+  }
+]

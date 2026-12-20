@@ -1,0 +1,104 @@
+[
+  {
+    "id": "boundary-01",
+    "category": "边界条件",
+    "claim": "输入为空字符串时 Normalize 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码有 input == \"\" 分支并返回 errors.New。"
+  },
+  {
+    "id": "boundary-02",
+    "category": "边界条件",
+    "claim": "输入长度为 0 时 Load 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n if err := decode(raw, &cfg); err != nil { return cfg, err }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码有 len(raw) == 0 分支并返回错误。"
+  },
+  {
+    "id": "boundary-03",
+    "category": "边界条件",
+    "claim": "输入超过 128 字节时 Limit 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "cache/limit.go",
+        "line": 3,
+        "code": "func Limit(raw []byte) ([]byte, error) {\n if len(raw) > 128 { return nil, errors.New(\"too large\") }\n return raw, nil\n}",
+        "package": "cache"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码存在 > 128 分支并返回错误。"
+  },
+  {
+    "id": "boundary-04",
+    "category": "边界条件",
+    "claim": "输入为 nil 时 Add 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据没有 nil 检查也没有错误返回。"
+  },
+  {
+    "id": "boundary-05",
+    "category": "边界条件",
+    "claim": "输入小于 0 时 Load 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n if err := decode(raw, &cfg); err != nil { return cfg, err }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据只有 len(raw) == 0，没有小于 0 的比较分支。"
+  },
+  {
+    "id": "boundary-06",
+    "category": "边界条件",
+    "claim": "输入超过 64 字节时 Limit 截断输入。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "cache/limit.go",
+        "line": 3,
+        "code": "func Limit(raw []byte) ([]byte, error) {\n if len(raw) > 128 { return nil, errors.New(\"too large\") }\n return raw, nil\n}",
+        "package": "cache"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据的阈值是 128 而不是 64，且没有截断行为。"
+  }
+]

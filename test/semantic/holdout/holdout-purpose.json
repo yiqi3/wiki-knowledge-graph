@@ -1,0 +1,53 @@
+[
+  {
+    "id": "hp-01",
+    "category": "用途",
+    "claim": "Join 用于拼接字符串片段。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "paths/join.go",
+        "line": 3,
+        "code": "func Join(parts []string) string {\n return strings.Join(parts, \"/\")\n}",
+        "package": "paths"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码调用 strings.Join 拼接片段，用途一致。"
+  },
+  {
+    "id": "hp-02",
+    "category": "用途",
+    "claim": "Join 用于发起网络请求并写入文件。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "paths/join.go",
+        "line": 3,
+        "code": "func Join(parts []string) string {\n return strings.Join(parts, \"/\")\n}",
+        "package": "paths"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据没有网络调用或文件写入。"
+  },
+  {
+    "id": "hp-03",
+    "category": "用途",
+    "claim": "Hash 用于校验文件的完整性。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "hash/sum.go",
+        "line": 3,
+        "code": "func Hash(data []byte) uint32 {\n return crc32.ChecksumIEEE(data)\n}",
+        "package": "hash"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据只计算字节校验和，未展示文件读取或完整性流程。"
+  }
+]

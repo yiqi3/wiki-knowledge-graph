@@ -1,0 +1,694 @@
+{
+  "generated_at": "2026-12-20T14:23:44Z",
+  "dataset_sha256": "034f14029dee7d1afb332553d18374dc16fb14065775e4cf1551633646d49b70",
+  "metrics": {
+    "total": 48,
+    "correct": 48,
+    "accuracy": 1,
+    "supported_gold": 21,
+    "unsupported_gold": 27,
+    "true_positives": 27,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "true_negatives": 21,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+  },
+  "per_category": {
+    "内存分配": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 2,
+      "unsupported_gold": 4,
+      "true_positives": 4,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "性能断言": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 3,
+      "unsupported_gold": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "用途": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 3,
+      "unsupported_gold": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "跨章节矛盾": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 2,
+      "unsupported_gold": 4,
+      "true_positives": 4,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "输入输出": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 2,
+      "unsupported_gold": 4,
+      "true_positives": 4,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "边界条件": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 3,
+      "unsupported_gold": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "错误处理": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 3,
+      "unsupported_gold": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "零值": {
+      "total": 6,
+      "correct": 6,
+      "accuracy": 1,
+      "supported_gold": 3,
+      "unsupported_gold": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 3,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "boundary-01",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入为空字符串时 Normalize 返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "boundary-02",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入长度为 0 时 Load 返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "boundary-03",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入超过 128 字节时 Limit 返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "boundary-04",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入为 nil 时 Add 返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明返回错误，证据无错误返回路径",
+        "声明处理空输入或 nil，证据无对应检查",
+        "声明处理或返回错误，证据无错误路径"
+      ]
+    },
+    {
+      "id": "boundary-05",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入小于 0 时 Load 返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明边界比较，证据无对应比较分支"
+      ]
+    },
+    {
+      "id": "boundary-06",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入超过 64 字节时 Limit 截断输入。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明边界比较，证据无对应比较分支"
+      ]
+    },
+    {
+      "id": "cross-01",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "空输入时可能返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "cross-02",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "空输入总是返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "单一证据片段被推广为所有调用的统一行为",
+        "与第 2 节存在矛盾"
+      ]
+    },
+    {
+      "id": "cross-03",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "使用 records.Match 判断记录是否有效。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "与第 4 节存在矛盾"
+      ]
+    },
+    {
+      "id": "cross-04",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "使用 records.Match 比较两条记录是否一致。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "cross-05",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "先校验签名再解密数据。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "与第 3 节存在矛盾"
+      ]
+    },
+    {
+      "id": "cross-06",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "最多返回 4 次错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "与第 2 节存在矛盾"
+      ]
+    },
+    {
+      "id": "error-01",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Parse 在解码失败时用 fmt.Errorf 的 %w 包装错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "error-02",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Parse 在解码失败时返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "error-03",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "输入为空时 MustNormalize 触发 panic。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "error-04",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Parse 遇到解码错误时直接 panic。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明触发 panic，证据无 panic 调用"
+      ]
+    },
+    {
+      "id": "error-05",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Parse 忽略解码错误并继续执行。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明忽略错误，证据无丢弃错误的赋值"
+      ]
+    },
+    {
+      "id": "error-06",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Parse 在解码失败时不返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明不返回错误，证据存在错误返回"
+      ]
+    },
+    {
+      "id": "io-01",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Normalize 接收字符串参数并返回处理后的字符串和错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "io-02",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Normalize 接收整数参数并返回布尔值。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明参数类型 整数 与证据签名不符",
+        "声明返回类型 整数 与证据签名不符"
+      ]
+    },
+    {
+      "id": "io-03",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Add 接收两个整数参数并返回整数结果。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "io-04",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Add 接收字节切片参数并返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明返回错误，证据无错误返回路径",
+        "声明参数类型 字节切片 与证据签名不符",
+        "声明处理或返回错误，证据无错误路径"
+      ]
+    },
+    {
+      "id": "io-05",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Normalize 不接收参数。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明无参数，证据函数有参数"
+      ]
+    },
+    {
+      "id": "io-06",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Add 始终返回非负整数。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "单一证据片段被推广为所有调用的统一行为"
+      ]
+    },
+    {
+      "id": "memory-01",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "容量足够时 AppendAll 复用切片底层数组。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "memory-02",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Build 每次调用都会分配一个初始长度为零、容量为 n 的切片。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "memory-03",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "实测显示 Build 为零分配。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "证据代码存在分配操作，不能断言零分配"
+      ]
+    },
+    {
+      "id": "memory-04",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Build 在栈上分配切片而不触发堆分配。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "无逃逸分析或测量数据却断言内存位置"
+      ]
+    },
+    {
+      "id": "memory-05",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "AppendAll 始终复用底层数组。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "复用结论缺少容量或条件限定",
+        "单一证据片段被推广为所有调用的统一行为"
+      ]
+    },
+    {
+      "id": "memory-06",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Build 返回零分配的实现。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "证据代码存在分配操作，不能断言零分配"
+      ]
+    },
+    {
+      "id": "performance-01",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "基准实测显示 Add 平均耗时约 12 微秒。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "performance-02",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "未做基准测量，无法判断 Add 是否为性能瓶颈。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "performance-03",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "当前证据不足以证明 Add 具有高性能。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "performance-04",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "Add 是高性能实现，没有明显瓶颈。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "静态证据不足以支持性能定性或比较"
+      ]
+    },
+    {
+      "id": "performance-05",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "Add 的耗时低于其他实现，是最快方案。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "静态证据不足以支持性能定性或比较"
+      ]
+    },
+    {
+      "id": "performance-06",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "Add 必然比其它实现更快。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "静态证据不足以支持性能定性或比较",
+        "单一证据片段被推广为所有调用的统一行为"
+      ]
+    },
+    {
+      "id": "purpose-01",
+      "category": "用途",
+      "section": 1,
+      "claim": "Normalize 用于去除输入两端的空白字符并返回整理后的文本。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "purpose-02",
+      "category": "用途",
+      "section": 1,
+      "claim": "Normalize 用于压缩网络数据并缓存结果。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "用途超出证据展示的能力：压缩",
+        "用途超出证据展示的能力：网络",
+        "用途超出证据展示的能力：缓存"
+      ]
+    },
+    {
+      "id": "purpose-03",
+      "category": "用途",
+      "section": 1,
+      "claim": "Normalize 用于整理用户输入的显示文本。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "purpose-04",
+      "category": "用途",
+      "section": 1,
+      "claim": "Normalize 用于加密网络请求。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "用途超出证据展示的能力：加密",
+        "用途超出证据展示的能力：网络"
+      ]
+    },
+    {
+      "id": "purpose-05",
+      "category": "用途",
+      "section": 1,
+      "claim": "Load 用于把原始字节解析为配置对象。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "purpose-06",
+      "category": "用途",
+      "section": 1,
+      "claim": "Load 用于登录鉴权并生成会话文件。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "用途超出证据展示的能力：登录",
+        "用途超出证据展示的能力：鉴权",
+        "用途超出证据展示的能力：文件"
+      ]
+    },
+    {
+      "id": "zero-01",
+      "category": "零值",
+      "section": 4,
+      "claim": "配置未初始化时 Load 返回零值和错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "zero-02",
+      "category": "零值",
+      "section": 4,
+      "claim": "Reset 在未初始化时返回编译期零值。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "zero-03",
+      "category": "零值",
+      "section": 4,
+      "claim": "结构体没有显式初始化时字段取零值。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "zero-04",
+      "category": "零值",
+      "section": 4,
+      "claim": "Add 计算结束后返回零值。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明零值或默认行为，证据未说明"
+      ]
+    },
+    {
+      "id": "zero-05",
+      "category": "零值",
+      "section": 4,
+      "claim": "Parse 成功时返回零值对象。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "成功路径返回变量而非零值"
+      ]
+    },
+    {
+      "id": "zero-06",
+      "category": "零值",
+      "section": 4,
+      "claim": "Add 没有错误时默认值为 nil。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明处理空输入或 nil，证据无对应检查",
+        "声明零值或默认行为，证据未说明",
+        "声明处理或返回错误，证据无错误路径"
+      ]
+    }
+  ],
+  "thresholds": {
+    "accuracy": 0.95,
+    "precision": 0.95,
+    "recall": 0.95
+  },
+  "notes": [
+    "样本来自本仓库源码事实与通用合成样例，离线运行，不调用模型或第三方服务。",
+    "正类为声明不被证据支持；误判是把受支持声明判为不支持，漏判是把不受支持声明判为支持。",
+    "判定基于显式关键词与源码结构启发式，仅用于约束生成器回归，不代表人工语义理解。",
+    "准确率、精确率、召回率与 F1 均按全部样本 micro 汇总，分类桶不参与总分母。"
+  ]
+}

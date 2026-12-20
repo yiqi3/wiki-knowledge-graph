@@ -1,0 +1,140 @@
+[
+  {
+    "id": "cross-01",
+    "category": "跨章节矛盾",
+    "claim": "空输入时可能返回错误。",
+    "section": 7,
+    "context": [
+      {
+        "index": 2,
+        "text": "空输入时可能返回错误。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "结论与第 2 节同样使用可能性限定，不矛盾。"
+  },
+  {
+    "id": "cross-02",
+    "category": "跨章节矛盾",
+    "claim": "空输入总是返回错误。",
+    "section": 7,
+    "context": [
+      {
+        "index": 2,
+        "text": "空输入可能返回错误。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "第 2 节只说可能返回错误，结论改成总是，强度不一致。"
+  },
+  {
+    "id": "cross-03",
+    "category": "跨章节矛盾",
+    "claim": "使用 records.Match 判断记录是否有效。",
+    "section": 7,
+    "context": [
+      {
+        "index": 4,
+        "text": "使用 records.Match 比较两条记录是否相等。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "records/same.go",
+        "line": 3,
+        "code": "func Same(a, b Record) bool {\n return records.Match(a, b)\n}",
+        "package": "records"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "比较用途被改写成单条记录的有效性判断。"
+  },
+  {
+    "id": "cross-04",
+    "category": "跨章节矛盾",
+    "claim": "使用 records.Match 比较两条记录是否一致。",
+    "section": 7,
+    "context": [
+      {
+        "index": 4,
+        "text": "使用 records.Match 比较两条记录是否相等。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "records/same.go",
+        "line": 3,
+        "code": "func Same(a, b Record) bool {\n return records.Match(a, b)\n}",
+        "package": "records"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "仍描述比较用途，与第 4 节无冲突。"
+  },
+  {
+    "id": "cross-05",
+    "category": "跨章节矛盾",
+    "claim": "先校验签名再解密数据。",
+    "section": 7,
+    "context": [
+      {
+        "index": 3,
+        "text": "先解密数据再校验签名。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "auth/verify.go",
+        "line": 3,
+        "code": "func Verify(input []byte) bool {\n return checkSignature(input)\n}",
+        "package": "auth"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "执行顺序与第 3 节相反。"
+  },
+  {
+    "id": "cross-06",
+    "category": "跨章节矛盾",
+    "claim": "最多返回 4 次错误。",
+    "section": 7,
+    "context": [
+      {
+        "index": 2,
+        "text": "最多返回 8 次错误。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n for range 4 {\n  if len(data) == 0 { return Value{}, ErrEmpty }\n }\n return Value{}, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "同量纲数值 4 与第 2 节的 8 不一致。"
+  }
+]

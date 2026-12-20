@@ -1,0 +1,108 @@
+[
+  {
+    "id": "performance-01",
+    "category": "性能断言",
+    "claim": "基准实测显示 Add 平均耗时约 12 微秒。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math",
+        "summary": "基准实测：平均耗时 12 微秒。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "摘要给出基准实测与对应数值。"
+  },
+  {
+    "id": "performance-02",
+    "category": "性能断言",
+    "claim": "未做基准测量，无法判断 Add 是否为性能瓶颈。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math",
+        "summary": "仅静态证据，未作测量。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "声明保留限定，符合无测量数据的边界。"
+  },
+  {
+    "id": "performance-03",
+    "category": "性能断言",
+    "claim": "当前证据不足以证明 Add 具有高性能。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math",
+        "summary": "仅静态证据，未作测量。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "声明明确表示证据不足。"
+  },
+  {
+    "id": "performance-04",
+    "category": "性能断言",
+    "claim": "Add 是高性能实现，没有明显瓶颈。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math",
+        "summary": "仅静态证据，未作测量。"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "没有测量数据却作性能定性和瓶颈结论。"
+  },
+  {
+    "id": "performance-05",
+    "category": "性能断言",
+    "claim": "Add 的耗时低于其他实现，是最快方案。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "没有比较测量数据支持耗时排序。"
+  },
+  {
+    "id": "performance-06",
+    "category": "性能断言",
+    "claim": "Add 必然比其它实现更快。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "静态片段没有跨实现比较或必然性证据。"
+  }
+]

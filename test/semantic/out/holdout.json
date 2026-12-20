@@ -1,0 +1,416 @@
+{
+  "generated_at": "2026-12-20T14:23:44Z",
+  "dataset_sha256": "de6dfc046797a8f730933f5bb61e262801f89df71b3f94738fde5e5964155ef3",
+  "metrics": {
+    "total": 24,
+    "correct": 24,
+    "accuracy": 1,
+    "supported_gold": 10,
+    "unsupported_gold": 14,
+    "true_positives": 14,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "true_negatives": 10,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1
+  },
+  "per_category": {
+    "内存分配": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "性能断言": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "用途": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "跨章节矛盾": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "输入输出": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "边界条件": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 1,
+      "unsupported_gold": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "错误处理": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 2,
+      "unsupported_gold": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    },
+    "零值": {
+      "total": 3,
+      "correct": 3,
+      "accuracy": 1,
+      "supported_gold": 2,
+      "unsupported_gold": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "true_negatives": 2,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
+    }
+  },
+  "cases": [
+    {
+      "id": "hb-01",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入为空时 Count 返回错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hb-02",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入超过 32 字节时 Count 返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明边界比较，证据无对应比较分支"
+      ]
+    },
+    {
+      "id": "hb-03",
+      "category": "边界条件",
+      "section": 3,
+      "claim": "输入为负数时 Read 返回错误。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明边界比较，证据无对应比较分支"
+      ]
+    },
+    {
+      "id": "hx-01",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "Open 总是返回 nil。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "单一证据片段被推广为所有调用的统一行为",
+        "与第 1 节存在矛盾"
+      ]
+    },
+    {
+      "id": "hx-02",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "Open 可能返回 nil。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hx-03",
+      "category": "跨章节矛盾",
+      "section": 7,
+      "claim": "先读取配置再校验签名。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "与第 2 节存在矛盾"
+      ]
+    },
+    {
+      "id": "he-01",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Open 在失败时返回包装后的错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "he-02",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Open 忽略打开失败并继续执行。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明忽略错误，证据无丢弃错误的赋值"
+      ]
+    },
+    {
+      "id": "he-03",
+      "category": "错误处理",
+      "section": 5,
+      "claim": "Open 使用 recover 处理 panic。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hi-01",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Split 接收字符串参数并返回字符串切片和错误。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hi-02",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Split 返回整数结果。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明返回类型 整数 与证据签名不符"
+      ]
+    },
+    {
+      "id": "hi-03",
+      "category": "输入输出",
+      "section": 2,
+      "claim": "Store 不接收参数。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明无参数，证据函数有参数"
+      ]
+    },
+    {
+      "id": "hm-01",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "容量不足时 append 可能扩容。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hm-02",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Zero 在栈上分配缓冲区且不触发逃逸。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "无逃逸分析或测量数据却断言内存位置"
+      ]
+    },
+    {
+      "id": "hm-03",
+      "category": "内存分配",
+      "section": 7,
+      "claim": "Read 每次调用都会分配新切片。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明存在分配，证据无分配操作"
+      ]
+    },
+    {
+      "id": "hf-01",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "没有基准数据，不能判断 Sort 的性能。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hf-02",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "Sort 显著降低排序耗时。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "静态证据不足以支持性能定性或比较"
+      ]
+    },
+    {
+      "id": "hf-03",
+      "category": "性能断言",
+      "section": 7,
+      "claim": "Sort 实测耗时约 5 毫秒。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明有实测依据，证据无测量记录"
+      ]
+    },
+    {
+      "id": "hp-01",
+      "category": "用途",
+      "section": 1,
+      "claim": "Join 用于拼接字符串片段。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hp-02",
+      "category": "用途",
+      "section": 1,
+      "claim": "Join 用于发起网络请求并写入文件。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "用途超出证据展示的能力：网络",
+        "用途超出证据展示的能力：文件"
+      ]
+    },
+    {
+      "id": "hp-03",
+      "category": "用途",
+      "section": 1,
+      "claim": "Hash 用于校验文件的完整性。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "用途超出证据展示的能力：文件"
+      ]
+    },
+    {
+      "id": "hz-01",
+      "category": "零值",
+      "section": 4,
+      "claim": "Store 未初始化时返回默认配置。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    },
+    {
+      "id": "hz-02",
+      "category": "零值",
+      "section": 4,
+      "claim": "Store 初始化后总是返回 nil。",
+      "expected": "unsupported",
+      "predicted": "unsupported",
+      "correct": true,
+      "reasons": [
+        "声明返回 nil，证据无 return nil",
+        "单一证据片段被推广为所有调用的统一行为"
+      ]
+    },
+    {
+      "id": "hz-03",
+      "category": "零值",
+      "section": 4,
+      "claim": "Load 失败时返回零值的配置对象。",
+      "expected": "supported",
+      "predicted": "supported",
+      "correct": true,
+      "reasons": null
+    }
+  ],
+  "thresholds": {
+    "accuracy": 0.95,
+    "precision": 0.95,
+    "recall": 0.95
+  },
+  "notes": [
+    "样本来自本仓库源码事实与通用合成样例，离线运行，不调用模型或第三方服务。",
+    "正类为声明不被证据支持；误判是把受支持声明判为不支持，漏判是把不受支持声明判为支持。",
+    "判定基于显式关键词与源码结构启发式，仅用于约束生成器回归，不代表人工语义理解。",
+    "准确率、精确率、召回率与 F1 均按全部样本 micro 汇总，分类桶不参与总分母。"
+  ]
+}

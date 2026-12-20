@@ -1,0 +1,53 @@
+[
+  {
+    "id": "he-01",
+    "category": "错误处理",
+    "claim": "Open 在失败时返回包装后的错误。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "file/open.go",
+        "line": 3,
+        "code": "func Open(name string) (*File, error) {\n f, err := os.Open(name)\n if err != nil { return nil, fmt.Errorf(\"open %s: %w\", name, err) }\n return f, nil\n}",
+        "package": "file"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码用 fmt.Errorf 和 %w 包装错误。"
+  },
+  {
+    "id": "he-02",
+    "category": "错误处理",
+    "claim": "Open 忽略打开失败并继续执行。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "file/open.go",
+        "line": 3,
+        "code": "func Open(name string) (*File, error) {\n f, err := os.Open(name)\n if err != nil { return nil, fmt.Errorf(\"open %s: %w\", name, err) }\n return f, nil\n}",
+        "package": "file"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "错误被检查并返回，没有忽略。"
+  },
+  {
+    "id": "he-03",
+    "category": "错误处理",
+    "claim": "Open 使用 recover 处理 panic。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "file/open.go",
+        "line": 3,
+        "code": "func Open(name string) (out *File, err error) {\n defer func() {\n  if r := recover(); r != nil { err = errors.New(\"panic\") }\n }()\n return os.Open(name)\n}",
+        "package": "file"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "源码 defer 中调用 recover 并处理。"
+  }
+]

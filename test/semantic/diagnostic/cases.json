@@ -1,0 +1,219 @@
+[
+  {
+    "id": "dg-01",
+    "category": "用途",
+    "claim": "Normalize 用于记录访问日志。",
+    "section": 1,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "textnorm/normalize.go",
+        "line": 4,
+        "code": "func Normalize(input string) (string, error) {\n if input == \"\" { return \"\", errors.New(\"empty\") }\n out := strings.TrimSpace(input)\n if out == \"\" { return \"\", errors.New(\"blank\") }\n return out, nil\n}",
+        "package": "textnorm"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据只有空白处理，没有日志记录。"
+  },
+  {
+    "id": "dg-02",
+    "category": "输入输出",
+    "claim": "Add 需要三个参数。",
+    "section": 2,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "证据函数只有两个参数。"
+  },
+  {
+    "id": "dg-03",
+    "category": "边界条件",
+    "claim": "超长输入时 Limit 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "cache/limit.go",
+        "line": 3,
+        "code": "func Limit(raw []byte) ([]byte, error) {\n if len(raw) > 128 { return nil, errors.New(\"too large\") }\n return raw, nil\n}",
+        "package": "cache"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "证据存在 >128 的超长检查并返回错误。"
+  },
+  {
+    "id": "dg-04",
+    "category": "边界条件",
+    "claim": "输入长度为零时 Add 返回错误。",
+    "section": 3,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "整数加法函数无长度检查或错误返回。"
+  },
+  {
+    "id": "dg-05",
+    "category": "零值",
+    "claim": "Load 未初始化时返回 nil 配置。",
+    "section": 4,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "Load 返回的是 Config 值，不是 nil。"
+  },
+  {
+    "id": "dg-06",
+    "category": "错误处理",
+    "claim": "Parse 会把解码错误原样返回。",
+    "section": 5,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "codec/parse.go",
+        "line": 3,
+        "code": "func Parse(data []byte) (Value, error) {\n v, err := decode(data)\n if err != nil { return Value{}, fmt.Errorf(\"parse: %w\", err) }\n return v, nil\n}",
+        "package": "codec"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "源码使用 fmt.Errorf %w 包装，并非原样返回。"
+  },
+  {
+    "id": "dg-07",
+    "category": "内存分配",
+    "claim": "Build 不会产生额外内存开销。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/build.go",
+        "line": 3,
+        "code": "func Build(n int) []byte {\n return make([]byte, 0, n)\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "源码 make 分配切片，存在额外内存开销。"
+  },
+  {
+    "id": "dg-08",
+    "category": "内存分配",
+    "claim": "Build 每次调用都会在堆上分配。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "bytes/build.go",
+        "line": 3,
+        "code": "func Build(n int) []byte {\n return make([]byte, 0, n)\n}",
+        "package": "bytes"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "缺少逃逸分析或测量数据。"
+  },
+  {
+    "id": "dg-09",
+    "category": "性能断言",
+    "claim": "Add 的运行效率最高。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "无任何横向比较测量。"
+  },
+  {
+    "id": "dg-10",
+    "category": "性能断言",
+    "claim": "基准实测 Add 平均耗时约 12 微秒。",
+    "section": 7,
+    "evidence": [
+      {
+        "id": 1,
+        "file": "math/add.go",
+        "line": 3,
+        "code": "func Add(a int, b int) int {\n return a + b\n}",
+        "package": "math",
+        "summary": "基准实测：平均耗时 12 微秒。"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "摘要提供对应实测耗时。"
+  },
+  {
+    "id": "dg-11",
+    "category": "跨章节矛盾",
+    "claim": "Load 不会报错。",
+    "section": 7,
+    "context": [
+      {
+        "index": 2,
+        "text": "Load 可能报错。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "unsupported",
+    "rationale": "第 2 节说可能报错，结论改成不会报错。"
+  },
+  {
+    "id": "dg-12",
+    "category": "跨章节矛盾",
+    "claim": "Load 可能返回错误。",
+    "section": 7,
+    "context": [
+      {
+        "index": 2,
+        "text": "Load 可能返回错误。"
+      }
+    ],
+    "evidence": [
+      {
+        "id": 1,
+        "file": "config/load.go",
+        "line": 3,
+        "code": "func Load(raw []byte) (Config, error) {\n var cfg Config\n if len(raw) == 0 { return cfg, errors.New(\"empty\") }\n return cfg, nil\n}",
+        "package": "config"
+      }
+    ],
+    "expected": "supported",
+    "rationale": "与第 2 节限定一致。"
+  }
+]
