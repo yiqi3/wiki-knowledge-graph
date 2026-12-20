@@ -120,6 +120,8 @@ v7 项目库增加图谱节点名、路径和入边索引。查询按层读取�
 
 Windows amd64 本机和离线 QEMU 中的 Alpine Linux amd64 均已运行全部 18 个测试包。Streamable HTTP 测试在临时端口用两条独立客户端会话分别通过 Bearer 和 X-API-Token 鉴权，并发写入同一项目。初始化数据库时会在取得写锁后复核版本，首次切换 WAL 遇到忙锁会有限重试。
 
+Windows 上已用 TRAE CN 客户端库及 Codex App Server 实测 STDIO 接入。Linux 来宾系统已完成 18 个测试包的竞态检测。Windows 本机的 Zig 环境无法运行竞态检测，最后一条命令需要支持 Go 竞态检测的 C 工具链。详见[双平台验收记录](docs/verification/platforms.md)。
+
 ```bash
 go vet ./...
 go test ./...
