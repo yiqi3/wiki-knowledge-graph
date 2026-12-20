@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"repo-wiki/internal/graph"
 	"repo-wiki/internal/model"
 	"repo-wiki/internal/retrieval"
 	"repo-wiki/internal/scanner"
@@ -94,6 +95,9 @@ func scanInto(deps Deps, p storage.Project, store *storage.Store) error {
 		return err
 	}
 	if err := store.UpsertDocs(docs); err != nil {
+		return err
+	}
+	if _, err := graph.IndexProject(store, p.RepoRoot, entries); err != nil {
 		return err
 	}
 	return nil

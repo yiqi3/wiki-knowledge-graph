@@ -101,6 +101,7 @@ func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 		resp.Gaps.Status = "partial"
 		resp.Gaps.Reason = resp.Gaps.Items[0].Reason
 	}
+	e.fillRelations(&resp, resp.Task.Keywords, maxItems)
 	if conf == model.ConfidenceLow {
 		resp.Gaps.Status = "blocked"
 		if resp.Gaps.Reason == "" {
@@ -129,9 +130,6 @@ func newResponse(req Request, task model.TaskType, source string, opts Options) 
 		Relations: RelationsSection{Enabled: req.IncludeRelations, Items: []RelationItem{}},
 		History:   HistorySection{Enabled: req.IncludeHistory, Items: []HistoryItem{}},
 		Gaps:      GapsSection{Items: []GapItem{}}, Suggestions: []string{},
-	}
-	if resp.Relations.Enabled {
-		resp.Relations.Note = "关系图谱尚未接入，本条未启用证据检索，不编造调用关系"
 	}
 	if resp.History.Enabled {
 		resp.History.Note = "历史决策来源尚未接入，本条为空"

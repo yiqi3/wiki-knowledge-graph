@@ -7,6 +7,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"repo-wiki/internal/graph"
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/model"
 )
@@ -18,18 +19,28 @@ func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResu
 	}
 	defer reg.Close()
 	defer store.Close()
-	if in.Action == "neighbors" || in.Action == "nodes" {
-		return mustJSON(map[string]any{"built": false, "items": []any{}, "note": "关系图谱尚未构建，本结果不包含推测关系"}), nil, nil
+	switch in.Action {
+	case "neighbors", "nodes", "chain":
+		if in.Node == "" {
+			return errResult("节点查询需要 node"), nil, nil
+		}
+		nodes, edges, err := graph.QueryNeighbors(store, in.Node, in.Depth)
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		return mustJSON(map[string]any{
+			"built": true, "nodes": nodes, "edges": edges,
+			"note": "仅返回静态分析可确认的同语言调用与定义关系，证据类型为 static_analysis，不含 confirmed 关系",
+		}), nil, nil
+	default:
+		stats, err := graph.Stats(store)
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		stats["built"] = true
+		stats["capability_notes"] = graph.CapabilityNotes()
+		return mustJSON(stats), nil, nil
 	}
-	files, err := store.ListFiles()
-	if err != nil {
-		return errResult(err.Error()), nil, nil
-	}
-	docs, err := store.ListDocs()
-	if err != nil {
-		return errResult(err.Error()), nil, nil
-	}
-	return mustJSON(map[string]any{"built": false, "file_count": len(files), "doc_count": len(docs), "note": "关系图谱尚未构建"}), nil, nil
 }
 
 func handleIndex(_ context.Context, deps Deps, in indexInput) (*mcp.CallToolResult, any, error) {

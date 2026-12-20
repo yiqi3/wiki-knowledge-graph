@@ -6,6 +6,7 @@ import (
 	"io"
 	"path/filepath"
 
+	"repo-wiki/internal/graph"
 	"repo-wiki/internal/model"
 	"repo-wiki/internal/retrieval"
 	"repo-wiki/internal/scanner"
@@ -75,6 +76,7 @@ func scanAndStore(cfgPath, projectID, repo string, withDocs bool, stdout, stderr
 		return err
 	}
 	indexed := 0
+	graphNodes, graphEdges := 0, 0
 	if withDocs {
 		docs, err := buildDocs(p.RepoRoot, entries)
 		if err != nil {
@@ -85,10 +87,17 @@ func scanAndStore(cfgPath, projectID, repo string, withDocs bool, stdout, stderr
 		}
 		indexed = len(docs)
 	}
+	summary, err := graph.IndexProject(store, p.RepoRoot, entries)
+	if err != nil {
+		return err
+	}
+	graphNodes, graphEdges = summary.Nodes, summary.Edges
 	return printJSON(stdout, map[string]any{
-		"project_id": p.ProjectID,
-		"files":      len(entries),
-		"docs":       indexed,
+		"project_id":  p.ProjectID,
+		"files":       len(entries),
+		"docs":        indexed,
+		"graph_nodes": graphNodes,
+		"graph_edges": graphEdges,
 	})
 }
 
