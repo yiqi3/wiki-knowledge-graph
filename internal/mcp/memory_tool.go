@@ -9,8 +9,9 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/model"
-	"repo-wiki/internal/retrieval"
+	"repo-wiki/internal/storage"
 
 	"repo-wiki/internal/security"
 )
@@ -44,7 +45,13 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 	}
 	switch in.Action {
 	case "read":
-		path := filepath.Join(absRoot, "PROJECT.md")
+		path, err := security.ResolveInside(absRoot, "PROJECT.md")
+		if errors.Is(err, os.ErrNotExist) {
+			return mustJSON(map[string]any{"project_id": p.ProjectID, "content": ""}), nil, nil
+		}
+		if err != nil {
+			return errResult("记忆路径不可用"), nil, nil
+		}
 		data, err := os.ReadFile(path)
 		if errors.Is(err, os.ErrNotExist) {
 			return mustJSON(map[string]any{"project_id": p.ProjectID, "content": ""}), nil, nil
@@ -67,6 +74,8 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 		var existing []byte
 		if b, err := os.ReadFile(target); err == nil {
 			existing = b
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return errResult("读取已有记忆失败"), nil, nil
 		}
 		content := strings.TrimSpace(string(existing))
 		block := "## " + in.Topic + "\n\n" + in.Content + "\n"
@@ -75,18 +84,24 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 		} else {
 			content = content + "\n" + block
 		}
-		if err := os.WriteFile(target, []byte(content), 0o600); err != nil {
+		rel := "memory/PROJECT.md"
+		out, err := saveKnowledgeFile(store, lifecycle.WriteInput{DocKey: "memory:" + in.Topic, Kind: "memory", Path: rel, Title: in.Topic, Body: in.Content, Status: model.StatusPending, Actor: "ai", Basis: "项目会话记忆，待核实"}, target, []byte(content))
+		if err != nil {
 			return errResult("写入记忆失败"), nil, nil
 		}
-		rel := "memory/PROJECT.md"
-		doc := model.Doc{Key: "memory:" + in.Topic, Kind: "memory", Path: rel, Title: in.Topic, Body: in.Content,
-			Tokens: append(retrieval.NormalizeText(in.Topic), retrieval.NormalizeText(in.Content)...)}
-		if err := store.UpsertDocs([]model.Doc{doc}); err != nil {
-			return mustJSON(map[string]any{"project_id": p.ProjectID, "written": true, "indexed": false, "warning": "索引更新失败，下次同步时重建"}), nil, nil
-		}
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "written": true, "indexed": true, "path": rel}), nil, nil
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "written": out.Written, "indexed": out.Written, "path": rel, "status": out.Status, "conflict_recorded": out.ConflictRecorded}), nil, nil
 	case "conflicts":
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "conflicts": []any{}, "note": "记忆冲突检测尚未接入，当前仅返回空清单"}), nil, nil
+		conflicts, err := store.ListConflicts("open")
+		if err != nil {
+			return errResult("读取冲突失败"), nil, nil
+		}
+		items := []storage.ConflictRecord{}
+		for _, c := range conflicts {
+			if strings.HasPrefix(c.DocKey, "memory:") {
+				items = append(items, c)
+			}
+		}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "conflicts": items}), nil, nil
 	default:
 		return errResult("未知 action: " + in.Action), nil, nil
 	}

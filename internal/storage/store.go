@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const schemaVersion = 5
+const schemaVersion = 6
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
@@ -156,6 +156,12 @@ func (s *Store) migrate() error {
 			if _, err := tx.Exec(`ALTER TABLE files ADD COLUMN git_oid TEXT NOT NULL DEFAULT ''`); err != nil {
 				return err
 			}
+		}
+	}
+	if ver < 6 {
+		if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS version_evidence(
+            key TEXT NOT NULL, version INTEGER NOT NULL, metadata TEXT NOT NULL, PRIMARY KEY(key, version))`); err != nil {
+			return err
 		}
 	}
 	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {

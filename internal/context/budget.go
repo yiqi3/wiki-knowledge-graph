@@ -39,11 +39,8 @@ func isComplex(t model.TaskType) bool {
 }
 
 func (e *Engine) fillBudget(resp *Response, req Request, maxItems, maxItemTokens, used, omitted int) {
-	budget := req.TokenBudget
-	if budget <= 0 {
-		budget = e.opts.DefaultBudget
-	}
-	resp.Budget = BudgetSection{
+	budget, auto := e.resolveBudget(req, resp.Task.TaskType)
+	resp.Budget = BudgetSection{Auto: auto,
 		Requested: req.TokenBudget, Effective: budget, MaxItems: maxItems, MaxItemTokens: maxItemTokens,
 		Used: used, Utilization: float64(used) / float64(budget), Sections: 7, Omitted: omitted, Truncated: omitted > 0,
 	}

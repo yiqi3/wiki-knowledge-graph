@@ -26,3 +26,16 @@ func TestCancelTransactionRestoresSnapshot(t *testing.T) {
 		t.Fatalf("取消后应回滚: %v %v", found, err)
 	}
 }
+
+func TestSnapshotRollsBackWithoutEvidence(t *testing.T) {
+	store := newProjectStore(t)
+	if _, err := store.db.Exec("DROP TABLE version_evidence"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveSnapshot(model.Doc{Key: "x"}, model.DocMeta{Key: "x", Version: 1}); err == nil {
+		t.Fatal("未报告证据保存失败")
+	}
+	if _, found, err := store.GetDocVersion("x", 1); err != nil || found {
+		t.Fatal("残留不完整版本")
+	}
+}

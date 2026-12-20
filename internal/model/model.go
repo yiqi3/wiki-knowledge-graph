@@ -54,6 +54,8 @@ type Change struct {
 
 // SearchItem 是检索层返回的候选，由上下文引擎读取并裁剪。
 type SearchItem struct {
+	Key        string     `json:"-"`
+	Status     string     `json:"-"`
 	Kind       string     `json:"kind"`
 	Path       string     `json:"path"`
 	Title      string     `json:"title,omitempty"`
@@ -80,6 +82,7 @@ type Doc struct {
 
 // DocHit 是全文检索的一条命中，分数由存储层按字段权重算出。
 type DocHit struct {
+	Status      string  `json:"-"`
 	StaticCall  bool    `json:"-"`
 	ExactSymbol bool    `json:"-"`
 	Coverage    float64 `json:"-"`

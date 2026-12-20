@@ -18,6 +18,12 @@ func Rollback(store *storage.Store, docKey string, version int) (WriteOutcome, e
 	if docKey == "" || version <= 0 {
 		return WriteOutcome{}, errors.New("回滚需要文档标识与正版本号")
 	}
+	return changeKnowledge(store, func(tx *storage.Store) (WriteOutcome, error) {
+		return rollback(tx, docKey, version)
+	})
+}
+
+func rollback(store *storage.Store, docKey string, version int) (WriteOutcome, error) {
 	v, ok, err := store.GetDocVersion(docKey, version)
 	if err != nil {
 		return WriteOutcome{}, err
@@ -29,27 +35,38 @@ func Rollback(store *storage.Store, docKey string, version int) (WriteOutcome, e
 	if err != nil {
 		return WriteOutcome{}, err
 	}
-	status := v.Status
-	if status == "" {
-		status = model.StatusPending
+	meta, err := store.SnapshotMeta(docKey, version)
+	if err != nil {
+		return WriteOutcome{}, err
+	}
+	meta.Key, meta.Name, meta.Kind, meta.Status = docKey, v.Title, v.Kind, v.Status
+	if meta.Status == "" || (meta.Status == model.StatusVerified && len(nonEmpty(meta.SourceFiles)) == 0) {
+		meta.Status = model.StatusPending
 	}
 	if hasMeta {
-		if curDoc, ok, err := findDoc(store, docKey); err == nil && ok {
-			_ = store.SaveDocVersion(model.DocVersion{Key: docKey, Version: curMeta.Version, Title: curDoc.Title, Body: curDoc.Body, Path: curDoc.Path, Kind: curDoc.Kind, Status: curMeta.Status, CreatedAt: curMeta.UpdatedAt})
+		cur, ok, err := store.GetDoc(docKey)
+		if err != nil {
+			return WriteOutcome{}, err
+		}
+		if !ok {
+			return WriteOutcome{}, errors.New("当前正文缺失，无法保留回滚前版本")
+		}
+		if err := store.SaveSnapshot(cur, curMeta); err != nil {
+			return WriteOutcome{}, err
 		}
 	}
+	return restoreVersion(store, v, meta, curMeta.Version)
+}
+
+func restoreVersion(store *storage.Store, v model.DocVersion, meta model.DocMeta, oldVersion int) (WriteOutcome, error) {
+	docKey, version, status := v.Key, v.Version, meta.Status
 	tokens := append(retrieval.NormalizeText(v.Title), retrieval.NormalizeText(v.Body)...)
 	if len(tokens) > 256 {
 		tokens = tokens[:256]
 	}
-	if err := store.UpsertDocs([]model.Doc{{Key: docKey, Kind: v.Kind, Path: v.Path, Title: v.Title, Body: v.Body, Tokens: tokens}}); err != nil {
+	doc := model.Doc{Key: docKey, Kind: v.Kind, Path: v.Path, Title: v.Title, Body: v.Body, Tokens: tokens}
+	if err := store.UpsertDocs([]model.Doc{doc}); err != nil {
 		return WriteOutcome{}, err
-	}
-	meta := model.DocMeta{Key: docKey, Name: v.Title, Kind: v.Kind, Status: status, Basis: "回滚到版本 " + fmt.Sprint(version), SourceFiles: []string{}}
-	if hasMeta {
-		meta.SourceFiles = curMeta.SourceFiles
-		meta.Module = curMeta.Module
-		meta.Symbols = curMeta.Symbols
 	}
 	if err := store.UpsertDocMeta(meta); err != nil {
 		return WriteOutcome{}, err
@@ -58,8 +75,11 @@ func Rollback(store *storage.Store, docKey string, version int) (WriteOutcome, e
 	if err != nil {
 		return WriteOutcome{}, err
 	}
+	if err := store.SaveSnapshot(doc, newMeta); err != nil {
+		return WriteOutcome{}, err
+	}
 	if err := store.AppendLog(model.KnowledgeLog{
-		DocKey: docKey, Action: "rollback", OldVersion: curMeta.Version, NewVersion: newMeta.Version,
+		DocKey: docKey, Action: "rollback", OldVersion: oldVersion, NewVersion: newMeta.Version,
 		Source: "human", Reason: "回滚到版本 " + fmt.Sprint(version), Status: status, Actor: "human",
 	}); err != nil {
 		return WriteOutcome{}, err

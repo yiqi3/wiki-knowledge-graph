@@ -8,7 +8,6 @@ import (
 // Store 是上下文引擎依赖的项目存储最小接口，便于用假实现测试。
 type Store interface {
 	SearchDocs(tokens []string, limit int) ([]model.DocHit, error)
-	ListFiles() ([]model.FileEntry, error)
 	GetFile(path string) (model.FileEntry, bool, error)
 }
 
@@ -50,6 +49,7 @@ type TaskSection struct {
 
 // KnowledgeItem 是「核心知识」中的一条。
 type KnowledgeItem struct {
+	DocKey          string           `json:"doc_key,omitempty"`
 	Kind            string           `json:"kind"`
 	Path            string           `json:"path"`
 	Title           string           `json:"title,omitempty"`
@@ -90,9 +90,14 @@ type RelationsSection struct {
 
 // HistoryItem 是「历史决策」中的一条。
 type HistoryItem struct {
-	Topic   string `json:"topic"`
-	Summary string `json:"summary"`
-	Status  string `json:"status,omitempty"`
+	DocKey      string   `json:"doc_key"`
+	Version     int      `json:"version"`
+	SourceFiles []string `json:"source_files,omitempty"`
+	Basis       string   `json:"basis,omitempty"`
+	Tokens      int      `json:"tokens"`
+	Topic       string   `json:"topic"`
+	Summary     string   `json:"summary"`
+	Status      string   `json:"status,omitempty"`
 }
 
 // HistorySection 是「历史决策」段。

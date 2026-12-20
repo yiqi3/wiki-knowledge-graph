@@ -18,6 +18,19 @@ func MarkPossiblyStale(store *storage.Store, docKeys []string, reason string) (i
 	if strings.TrimSpace(reason) == "" {
 		reason = "对应源码发生变化"
 	}
+	var count int
+	err := store.Transaction(func(tx *storage.Store) error {
+		var err error
+		count, err = markStale(tx, docKeys, reason)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func markStale(store *storage.Store, docKeys []string, reason string) (int, error) {
 	marked := 0
 	for _, key := range docKeys {
 		if strings.TrimSpace(key) == "" {
@@ -52,6 +65,10 @@ func Deprecate(store *storage.Store, docKey, reason string) error {
 	if strings.TrimSpace(docKey) == "" {
 		return errors.New("文档标识不能为空")
 	}
+	return store.Transaction(func(tx *storage.Store) error { return deprecate(tx, docKey, reason) })
+}
+
+func deprecate(store *storage.Store, docKey, reason string) error {
 	meta, ok, err := store.GetDocMeta(docKey)
 	if err != nil {
 		return err

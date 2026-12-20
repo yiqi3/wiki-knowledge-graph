@@ -51,12 +51,12 @@ func RankWithWeights(hits []model.DocHit, taskType model.TaskType, weights Weigh
 			continue
 		}
 		item := model.SearchItem{
-			Kind: sig.kind, Path: hit.Path, Title: hit.Title, Snippet: hit.Snippet,
+			Key: hit.Key, Status: hit.Status, Kind: sig.kind, Path: hit.Path, Title: hit.Title, Snippet: hit.Snippet,
 			Score: sig.score, Confidence: itemConfidence(sig.score),
 			Why: buildWhy(sig, taskType),
 		}
 		key := hit.Path
-		if key == "" {
+		if key == "" || (hit.Kind == "memory" && hit.Key != "") {
 			key = "\x00key:" + hit.Key
 		}
 		if pos, seen := byPath[key]; seen {
@@ -137,6 +137,12 @@ func scoreHit(hit model.DocHit, task model.TaskType, weights Weights) (hitSignal
 	if hit.Coverage > 0 {
 		sig.coverage = hit.Coverage
 		base = max(base, 0.25+0.35*clamp01(hit.Coverage))
+	}
+	if hit.Status != "" {
+		base = max(base, 0.22)
+		if hit.Status == model.StatusPossiblyStale {
+			base *= 0.8
+		}
 	}
 	base = clamp01(base)
 	sig.kindF = kindFactor(task, kind)

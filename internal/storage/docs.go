@@ -75,9 +75,10 @@ func (s *Store) SearchDocs(tokens []string, limit int) ([]model.DocHit, error) {
 	query := strings.Join(parts, " AND ")
 	rows, err := s.db.Query(`SELECT d.key, d.kind, d.path, d.title,
 		snippet(docs_fts, 1, '', '', '…', 16) AS snippet,
-		-bm25(docs_fts, 5.0, 1.0, 2.0, 0.0) AS score
+		-bm25(docs_fts, 5.0, 1.0, 2.0, 0.0) AS score,COALESCE(m.status,'')
 		FROM docs_fts JOIN docs d ON d.key = docs_fts.key
-		WHERE docs_fts MATCH ? ORDER BY score DESC, d.path ASC LIMIT ?`, query, limit)
+		LEFT JOIN doc_meta m ON m.key=d.key
+        WHERE docs_fts MATCH ? AND COALESCE(m.status,'')<>? ORDER BY score DESC, d.path ASC,d.key LIMIT ?`, query, model.StatusDeprecated, limit)
 	if err != nil {
 		return nil, fmt.Errorf("全文检索失败: %w", err)
 	}
@@ -85,7 +86,7 @@ func (s *Store) SearchDocs(tokens []string, limit int) ([]model.DocHit, error) {
 	hits := make([]model.DocHit, 0)
 	for rows.Next() {
 		var h model.DocHit
-		if err := rows.Scan(&h.Key, &h.Kind, &h.Path, &h.Title, &h.Snippet, &h.Score); err != nil {
+		if err := rows.Scan(&h.Key, &h.Kind, &h.Path, &h.Title, &h.Snippet, &h.Score, &h.Status); err != nil {
 			return nil, err
 		}
 		hits = append(hits, h)
@@ -117,7 +118,7 @@ func cleanTokens(tokens []string) []string {
 	return out
 }
 
-// ListDocs 返回全部已入库文档的元数据（不含正文），供状态与一致性检查使用。
+// ListDocs 返回全部已入库文档（含正文），供状态与一致性检查使用。
 func (s *Store) ListDocs() ([]model.Doc, error) {
 	rows, err := s.db.Query(`SELECT key, kind, path, title, body, tokens FROM docs ORDER BY path, key`)
 	if err != nil {
@@ -135,4 +136,15 @@ func (s *Store) ListDocs() ([]model.Doc, error) {
 		list = append(list, d)
 	}
 	return list, rows.Err()
+}
+
+func (s *Store) GetDoc(key string) (model.Doc, bool, error) {
+	var doc model.Doc
+	var tokens string
+	err := s.db.QueryRow(`SELECT key,kind,path,title,body,tokens FROM docs WHERE key=?`, key).Scan(&doc.Key, &doc.Kind, &doc.Path, &doc.Title, &doc.Body, &tokens)
+	if errors.Is(err, sql.ErrNoRows) {
+		return model.Doc{}, false, nil
+	}
+	doc.Tokens = strings.Fields(tokens)
+	return doc, err == nil, err
 }

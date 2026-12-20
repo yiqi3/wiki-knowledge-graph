@@ -82,27 +82,27 @@ func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 	}
 	conf := retrieval.ConfidenceOf(ranked)
 	resp.Confidence = conf
-	budget, auto := e.resolveBudget(req, taskType)
-	files, _ := e.store.ListFiles()
-	fileIndex := make(map[string]model.FileEntry, len(files))
-	for _, f := range files {
-		fileIndex[f.Path] = f
-	}
+	budget, _ := e.resolveBudget(req, taskType)
 	ins := &itemInserter{
-		e: e, resp: &resp, fileIndex: fileIndex, maxItems: maxItems,
+		e: e, resp: &resp, maxItems: maxItems,
 		maxItemTokens: maxItemTokens, budget: budget, seen: map[string]bool{},
 	}
-	ins.addRanked(ranked)
-	if ins.used > budget {
-		ins.truncated = true
+	if err := ins.addRanked(ranked); err != nil {
+		return Response{}, err
 	}
+	if err := ins.addHistory(); err != nil {
+		return Response{}, err
+	}
+
 	resp.Gaps.Status = "ok"
 	if len(resp.Gaps.Items) > 0 {
 		resp.Gaps.Status = "partial"
 		resp.Gaps.Reason = resp.Gaps.Items[0].Reason
 	}
 	e.fillRelations(&resp, relationTerms(req.Query, resp.Task.Keywords), maxItems)
-	if conf == model.ConfidenceLow {
+	if len(resp.Knowledge) == 0 {
+		e.block(&resp, "budget_exhausted", "请调整预算或缩小查询范围")
+	} else if conf == model.ConfidenceLow {
 		resp.Gaps.Status = "blocked"
 		if resp.Gaps.Reason == "" {
 			resp.Gaps.Reason = "low_confidence"
@@ -113,12 +113,6 @@ func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 		resp.Suggestions = append(resp.Suggestions, "存在中等置信度候选，请结合源码确认是否对应用户问题")
 	}
 	e.fillBudget(&resp, req, maxItems, maxItemTokens, ins.used, ins.omitted)
-	resp.Budget.Auto = auto
-	resp.Budget.Effective = budget
-	resp.Budget.Truncated = ins.truncated
-	resp.Budget.Requested = req.TokenBudget
-	resp.Budget.Sections = 7
-	resp.Budget.Omitted = ins.omitted
 	return resp, nil
 }
 
@@ -132,7 +126,7 @@ func newResponse(req Request, task model.TaskType, source string, opts Options) 
 		Gaps:      GapsSection{Items: []GapItem{}}, Suggestions: []string{},
 	}
 	if resp.History.Enabled {
-		resp.History.Note = "历史决策来源尚未接入，本条为空"
+		resp.History.Note = "未找到关联的项目决策或经验记录"
 	}
 	return resp
 }

@@ -20,25 +20,38 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 	if err := validateWrite(in); err != nil {
 		return WriteOutcome{}, err
 	}
+	return changeKnowledge(store, func(tx *storage.Store) (WriteOutcome, error) {
+		return writeKnowledge(tx, in, commitHash)
+	})
+}
+
+func changeKnowledge(store *storage.Store, fn func(*storage.Store) (WriteOutcome, error)) (WriteOutcome, error) {
+	var out WriteOutcome
+	err := store.Transaction(func(tx *storage.Store) error {
+		var err error
+		out, err = fn(tx)
+		return err
+	})
+	if err != nil {
+		return WriteOutcome{}, err
+	}
+	return out, nil
+}
+
+func writeKnowledge(store *storage.Store, in WriteInput, commitHash string) (WriteOutcome, error) {
 	actor := in.Actor
 	if actor == "" {
 		actor = "ai"
 	}
-	oldDoc, hasOld, err := findDoc(store, in.DocKey)
+	oldDoc, hasOld, err := store.GetDoc(in.DocKey)
 	if err != nil {
 		return WriteOutcome{}, err
-	}
-	if hasOld {
-		before, ok, err := store.GetDocMeta(in.DocKey)
-		if err == nil && ok {
-			_ = store.SaveDocVersion(model.DocVersion{Key: in.DocKey, Version: before.Version, Title: oldDoc.Title, Body: oldDoc.Body, Path: oldDoc.Path, Kind: oldDoc.Kind, Status: before.Status, CreatedAt: before.UpdatedAt})
-		}
 	}
 	oldMeta, hasMeta, err := store.GetDocMeta(in.DocKey)
 	if err != nil {
 		return WriteOutcome{}, err
 	}
-	if hasOld && hasMeta && oldMeta.Status == model.StatusVerified && strings.TrimSpace(oldDoc.Body) != strings.TrimSpace(in.Body) {
+	if hasOld && hasMeta && oldMeta.Status == model.StatusVerified {
 		if !canOverrideVerified(in, oldMeta) {
 			if err := store.RecordConflict(in.DocKey, "update_conflict", "新内容与已验证知识不一致且证据不足，保留原知识",
 				oldDoc.Body, in.Body); err != nil {
@@ -48,6 +61,15 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 				Note: "保留原有已验证知识并标记冲突，等待进一步确认"}, nil
 		}
 	}
+	if hasOld && hasMeta {
+		if err := store.SaveSnapshot(oldDoc, oldMeta); err != nil {
+			return WriteOutcome{}, err
+		}
+	}
+	return persistKnowledge(store, in, oldDoc, oldMeta, hasMeta, actor, commitHash)
+}
+
+func persistKnowledge(store *storage.Store, in WriteInput, oldDoc model.Doc, oldMeta model.DocMeta, hasMeta bool, actor, commitHash string) (WriteOutcome, error) {
 	oldVersion := 0
 	action := "create"
 	if hasMeta {
@@ -62,15 +84,16 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 	if path == "" {
 		path = in.DocKey
 	}
-	if hasOld && oldDoc.Path != "" {
+	if oldDoc.Path != "" {
 		path = oldDoc.Path
 	}
-	if err := store.UpsertDocs([]model.Doc{{Key: in.DocKey, Kind: in.Kind, Path: path, Title: in.Title, Body: in.Body, Tokens: tokens}}); err != nil {
+	doc := model.Doc{Key: in.DocKey, Kind: in.Kind, Path: path, Title: in.Title, Body: in.Body, Tokens: tokens}
+	if err := store.UpsertDocs([]model.Doc{doc}); err != nil {
 		return WriteOutcome{}, err
 	}
 	if err := store.UpsertDocMeta(model.DocMeta{
 		Key: in.DocKey, Name: in.Title, Kind: in.Kind, Status: in.Status, SourceFiles: in.SourceFiles,
-		Basis: in.Basis, Module: in.Module, Symbols: in.Symbols, Summary: in.Summary,
+		SourceVersion: commitHash, Basis: in.Basis, Module: in.Module, Symbols: in.Symbols, Summary: in.Summary,
 	}); err != nil {
 		return WriteOutcome{}, err
 	}
@@ -79,7 +102,9 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 		return WriteOutcome{}, err
 	}
 	nextVersion := newMeta.Version
-	_ = store.SaveDocVersion(model.DocVersion{Key: in.DocKey, Version: nextVersion, Title: in.Title, Body: in.Body, Path: path, Kind: in.Kind, Status: in.Status})
+	if err := store.SaveSnapshot(doc, newMeta); err != nil {
+		return WriteOutcome{}, err
+	}
 	if err := store.AppendLog(model.KnowledgeLog{
 		DocKey: in.DocKey, Action: action, OldVersion: oldVersion, NewVersion: nextVersion,
 		Source: actor, CommitHash: commitHash, Reason: in.Basis, Status: in.Status, Actor: actor,
@@ -123,19 +148,6 @@ func canOverrideVerified(in WriteInput, old model.DocMeta) bool {
 		}
 	}
 	return true
-}
-
-func findDoc(store *storage.Store, key string) (model.Doc, bool, error) {
-	docs, err := store.ListDocs()
-	if err != nil {
-		return model.Doc{}, false, err
-	}
-	for _, d := range docs {
-		if d.Key == key {
-			return d, true, nil
-		}
-	}
-	return model.Doc{}, false, nil
 }
 
 func nonEmpty(v []string) []string {

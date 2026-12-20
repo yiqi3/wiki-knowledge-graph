@@ -3,6 +3,7 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -54,4 +55,33 @@ func (s *Store) GetDocVersion(key string, version int) (model.DocVersion, bool, 
 		return model.DocVersion{}, false, err
 	}
 	return v, true, nil
+}
+
+// 旧库没有证据快照，回滚时不能借用当前版本的来源。
+func (s *Store) SaveSnapshot(d model.Doc, m model.DocMeta) error {
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return s.Transaction(func(tx *Store) error {
+		if err := tx.SaveDocVersion(model.DocVersion{Key: d.Key, Version: m.Version, Title: d.Title, Body: d.Body, Path: d.Path, Kind: d.Kind, Status: m.Status, CreatedAt: m.UpdatedAt}); err != nil {
+			return err
+		}
+		_, err := tx.db.Exec(`INSERT OR REPLACE INTO version_evidence(key,version,metadata) VALUES(?,?,?)`, d.Key, m.Version, string(data))
+		return err
+	})
+}
+
+func (s *Store) SnapshotMeta(key string, version int) (model.DocMeta, error) {
+	var meta model.DocMeta
+	var data string
+	err := s.db.QueryRow(`SELECT metadata FROM version_evidence WHERE key=? AND version=?`, key, version).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return meta, nil
+	}
+	if err != nil {
+		return meta, err
+	}
+	err = json.Unmarshal([]byte(data), &meta)
+	return meta, err
 }

@@ -42,3 +42,29 @@ func TestWriteSavesVersionsAndRollback(t *testing.T) {
 		t.Fatal("不存在的版本必须报错")
 	}
 }
+
+func TestRollbackEvidenceAndDowngrade(t *testing.T) {
+	s := newStore(t)
+	in := WriteInput{DocKey: "card:keep", Kind: "card", Title: "架构", Body: "决策", Status: model.StatusVerified, SourceFiles: []string{"a.go"}, Basis: "核实来源", Summary: "原始摘要"}
+	if _, err := WriteKnowledge(s, in, "first"); err != nil {
+		t.Fatal(err)
+	}
+	in.Status = model.StatusPending
+	if out, err := WriteKnowledge(s, in, ""); err != nil || !out.ConflictRecorded || out.Written {
+		t.Fatalf("同文降级应记录冲突 %v %+v", err, out)
+	}
+	in.Status, in.SourceFiles, in.Summary = model.StatusVerified, []string{"a.go", "b.go"}, "修订"
+	if out, err := WriteKnowledge(s, in, "second"); err != nil || out.Version != 2 {
+		t.Fatalf("%v %+v", err, out)
+	}
+	if out, err := Rollback(s, in.DocKey, 1); err != nil || out.Version != 3 {
+		t.Fatalf("%v %+v", err, out)
+	}
+	m, ok, err := s.GetDocMeta(in.DocKey)
+	if err != nil || !ok || m.SourceVersion != "first" || m.Summary != "原始摘要" || len(m.SourceFiles) != 1 {
+		t.Fatalf("错误的来源 %v %+v", err, m)
+	}
+	if v, ok, err := s.GetDocVersion(in.DocKey, 3); err != nil || !ok || v.Status != model.StatusVerified {
+		t.Fatalf("未保存回滚结果 %v %+v", err, v)
+	}
+}

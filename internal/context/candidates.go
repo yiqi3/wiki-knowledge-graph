@@ -66,6 +66,20 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 	if err != nil {
 		return nil, err
 	}
+	// 小语料中常用标识符的词法分接近零，完整词命中仍是有效证据。
+	if len(ids) == 1 && ids[0] == strings.TrimSpace(query) {
+		for i, h := range hits {
+			if h.Kind != "file" || h.ExactSymbol || h.StaticCall {
+				continue
+			}
+			for _, name := range identifiers.FindAllString(h.Snippet, -1) {
+				if name == ids[0] {
+					hits[i].Coverage = 1
+					break
+				}
+			}
+		}
+	}
 	hits = preferProduction(hits, query)
 	if strings.Contains(query, "链路") || strings.Contains(query, "调用链") {
 		return e.expandChain(hits, limit)
