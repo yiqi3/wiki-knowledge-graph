@@ -1,0 +1,110 @@
+// other_tools 实现 kb_graph、kb_index 与 kb_maintenance。
+package mcp
+
+import (
+	"context"
+	"path/filepath"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
+	_, store, reg, err := openProject(deps.Config, in.ProjectID)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	defer reg.Close()
+	defer store.Close()
+	if in.Action == "neighbors" || in.Action == "nodes" {
+		return mustJSON(map[string]any{"built": false, "items": []any{}, "note": "关系图谱尚未构建，本结果不包含推测关系"}), nil, nil
+	}
+	files, err := store.ListFiles()
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	docs, err := store.ListDocs()
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	return mustJSON(map[string]any{"built": false, "file_count": len(files), "doc_count": len(docs), "note": "关系图谱尚未构建"}), nil, nil
+}
+
+func handleIndex(_ context.Context, deps Deps, in indexInput) (*mcp.CallToolResult, any, error) {
+	p, store, reg, err := openProject(deps.Config, in.ProjectID)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	defer reg.Close()
+	defer store.Close()
+	switch in.Action {
+	case "status":
+		files, _ := store.ListFiles()
+		docs, _ := store.ListDocs()
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs)}), nil, nil
+	case "incremental", "full", "rebuild":
+		if err := scanInto(deps, p, store); err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		files, _ := store.ListFiles()
+		docs, _ := store.ListDocs()
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files": len(files), "docs": len(docs)}), nil, nil
+	default:
+		return errResult("未知 action: " + in.Action), nil, nil
+	}
+}
+
+func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.CallToolResult, any, error) {
+	p, store, reg, err := openProject(deps.Config, in.ProjectID)
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	defer reg.Close()
+	defer store.Close()
+	switch in.Action {
+	case "consistency":
+		files, err := store.ListFiles()
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		docs, err := store.ListDocs()
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		missing := make([]string, 0)
+		seen := make(map[string]int, len(docs))
+		empty := make([]string, 0)
+		for _, d := range docs {
+			seen[d.Key]++
+			if d.Body == "" {
+				empty = append(empty, d.Key)
+			}
+		}
+		docsDir := filepath.Join(deps.Config.DataDir, "projects", p.ProjectID, "knowledge")
+		for _, d := range docs {
+			if d.Kind == "file" {
+				continue
+			}
+			if _, err := filepath.Abs(filepath.Join(docsDir, filepath.FromSlash(d.Path))); err != nil {
+				missing = append(missing, d.Key)
+			}
+		}
+		_ = files
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs), "duplicate_keys": duplicateKeys(seen), "empty_body": empty, "missing_sources": missing}), nil, nil
+	case "cleanup":
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "candidates": []any{}, "dry_run": true, "note": "清理仅返回清单，不删除任何内容"}), nil, nil
+	case "rollback":
+		return errResult("版本回滚尚未启用"), nil, nil
+	default:
+		return errResult("未知 action: " + in.Action), nil, nil
+	}
+}
+
+func duplicateKeys(seen map[string]int) []string {
+	out := make([]string, 0)
+	for k, n := range seen {
+		if n > 1 {
+			out = append(out, k)
+		}
+	}
+	return out
+}

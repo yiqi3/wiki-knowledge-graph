@@ -1,0 +1,64 @@
+// inputs 定义各工具的入参结构，字段用 snake_case 与设计文档一致。
+package mcp
+
+// contextInput 对应 kb_context。
+type contextInput struct {
+	ProjectID        string `json:"project_id,omitempty"`
+	Query            string `json:"query"`
+	TaskType         string `json:"task_type,omitempty"`
+	Scope            string `json:"scope,omitempty"`
+	MaxItems         int    `json:"max_items,omitempty"`
+	TokenBudget      int    `json:"token_budget,omitempty"`
+	MaxItemTokens    int    `json:"max_item_tokens,omitempty"`
+	IncludeRelations bool   `json:"include_relations,omitempty"`
+	IncludeHistory   bool   `json:"include_history,omitempty"`
+}
+
+type projectInput struct {
+	Action    string `json:"action"`
+	ProjectID string `json:"project_id,omitempty"`
+	RepoRoot  string `json:"repo_root,omitempty"`
+}
+
+type changesInput struct {
+	ProjectID string `json:"project_id,omitempty"`
+	Action    string `json:"action"`
+	Base      string `json:"base,omitempty"`
+	Target    string `json:"target,omitempty"`
+}
+
+type knowledgeWriteInput struct {
+	ProjectID   string   `json:"project_id,omitempty"`
+	Kind        string   `json:"kind"`
+	Path        string   `json:"path"`
+	Title       string   `json:"title"`
+	Content     string   `json:"content"`
+	SourceFiles []string `json:"source_files,omitempty"`
+	Basis       string   `json:"basis,omitempty"`
+	Status      string   `json:"status,omitempty"`
+}
+
+type memoryInput struct {
+	ProjectID string `json:"project_id,omitempty"`
+	Action    string `json:"action"`
+	Scope     string `json:"scope,omitempty"`
+	Topic     string `json:"topic,omitempty"`
+	Content   string `json:"content,omitempty"`
+}
+
+type graphInput struct {
+	ProjectID string `json:"project_id,omitempty"`
+	Action    string `json:"action"`
+	Node      string `json:"node,omitempty"`
+	Depth     int    `json:"depth,omitempty"`
+}
+
+type indexInput struct {
+	ProjectID string `json:"project_id,omitempty"`
+	Action    string `json:"action"`
+}
+
+type maintenanceInput struct {
+	ProjectID string `json:"project_id,omitempty"`
+	Action    string `json:"action"`
+}

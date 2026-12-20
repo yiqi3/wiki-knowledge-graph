@@ -113,3 +113,37 @@ func TestIsRepoRoot(t *testing.T) {
 		t.Fatal("子目录不是仓库根，必须拒绝")
 	}
 }
+func TestResolveForWriteAllowsNewFile(t *testing.T) {
+	root := t.TempDir()
+	got, err := ResolveForWrite(root, "card/arch/overview.md")
+	if err != nil {
+		t.Fatalf("新建文件路径应放行: %v", err)
+	}
+	if filepath.Base(got) != "overview.md" {
+		t.Fatalf("解析结果不对: %s", got)
+	}
+	if _, err := ResolveForWrite(root, "../escape.md"); !errors.Is(err, ErrOutOfRoot) {
+		t.Fatalf("越界写入必须拒绝: %v", err)
+	}
+	if _, err := ResolveForWrite(root, "/etc/passwd"); err == nil {
+		t.Fatal("绝对路径必须拒绝")
+	}
+}
+
+func TestResolveForWriteRejectsSymlinkedParent(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "root")
+	out := filepath.Join(base, "out")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(out, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(out, filepath.Join(root, "linkdir")); err != nil {
+		t.Skipf("不支持符号链接: %v", err)
+	}
+	if _, err := ResolveForWrite(root, "linkdir/new.md"); !errors.Is(err, ErrOutOfRoot) {
+		t.Fatalf("经由符号链接目录写入根外必须拒绝: %v", err)
+	}
+}

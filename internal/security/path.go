@@ -105,3 +105,33 @@ func inside(root, target string) bool {
 	}
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
+
+// ResolveForWrite 校验待写入文件的目标路径：允许目标及其父目录尚不存在，
+// 但最近已存在的祖先必须解析在 root 之内，防止经由符号链接写到根外。
+func ResolveForWrite(root, rel string) (string, error) {
+	if strings.TrimSpace(rel) == "" {
+		return "", errors.New("路径不能为空")
+	}
+	if strings.ContainsRune(rel, 0) {
+		return "", errors.New("路径不能包含 NUL 字节")
+	}
+	if filepath.IsAbs(rel) {
+		return "", errors.New("只接受相对路径")
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", fmt.Errorf("根目录不可解析: %w", err)
+	}
+	realRoot, err = filepath.Abs(realRoot)
+	if err != nil {
+		return "", err
+	}
+	abs := filepath.Clean(filepath.Join(realRoot, rel))
+	if !inside(realRoot, abs) {
+		return "", ErrOutOfRoot
+	}
+	if err := EnsureInside(realRoot, abs); err != nil {
+		return "", err
+	}
+	return abs, nil
+}

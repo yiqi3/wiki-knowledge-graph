@@ -81,7 +81,7 @@ func runSync(args []string, stdout, stderr io.Writer) error {
 		}
 	}
 	// 修改/新增文件重新扫描并写入，保证索引与工作区一致
-	if _, err := scanAndStore(c.configPath, p.ProjectID, "", true, io.Discard, stderr); err != nil {
+	if err := scanAndStore(c.configPath, p.ProjectID, "", true, io.Discard, stderr); err != nil {
 		return err
 	}
 	return printJSON(stdout, map[string]any{"project_id": p.ProjectID, "changes": len(changes), "renamed": renamed, "deleted": deleted})

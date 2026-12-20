@@ -80,15 +80,10 @@ func scanAndStore(cfgPath, projectID, repo string, withDocs bool, stdout, stderr
 		if err != nil {
 			return err
 		}
-		old, err := store.ListFiles()
-		if err != nil {
-			return err
-		}
 		if err := store.UpsertDocs(docs); err != nil {
 			return err
 		}
 		indexed = len(docs)
-		_ = old
 	}
 	return printJSON(stdout, map[string]any{
 		"project_id": p.ProjectID,

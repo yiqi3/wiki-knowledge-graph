@@ -1,0 +1,80 @@
+// Package mcp 通过官方 Go SDK 暴露 Repo Wiki 的 MCP 工具、资源与提示词。
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"repo-wiki/internal/config"
+)
+
+// Deps 是服务运行所需的配置；HTTPMode 为 true 时禁止客户端指定服务器文件系统路径。
+type Deps struct {
+	Config     config.Config
+	ConfigPath string
+	HTTPMode   bool
+}
+
+// NewServer 注册 8 个公开工具、Resources 与 Prompts。
+func NewServer(deps Deps) (*mcp.Server, error) {
+	s := mcp.NewServer(&mcp.Implementation{Name: "repo-wiki", Version: "2.0.0"}, nil)
+	registerTools(s, deps)
+	registerResources(s, deps)
+	registerPrompts(s)
+	return s, nil
+}
+
+// RunStdio 以标准输入输出方式运行 MCP 服务。
+func RunStdio(ctx context.Context, cfg config.Config, configPath string) error {
+	s, err := NewServer(Deps{Config: cfg, ConfigPath: configPath})
+	if err != nil {
+		return err
+	}
+	return s.Run(ctx, &mcp.StdioTransport{})
+}
+
+// jsonResult 把任意结果序列化为 JSON 文本返回，便于客户端直接读取结构化内容。
+func jsonResult(v any) (*mcp.CallToolResult, error) {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("序列化结果失败: %w", err)
+	}
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(data)}}}, nil
+}
+
+// errResult 返回可读错误文本；MCP 工具业务错误用文本返回而非协议错误，避免整条调用中断。
+func errResult(msg string) *mcp.CallToolResult {
+	return &mcp.CallToolResult{
+		IsError: true,
+		Content: []mcp.Content{&mcp.TextContent{Text: msg}},
+	}
+}
+
+func registerPrompts(s *mcp.Server) {
+	prompts := []struct{ name, desc, text string }{
+		{"init-knowledge", "初始化知识库的工作流程", "按以下顺序初始化知识库：调用 kb_project 的 scan 与 stats，调用 kb_index 的 incremental，再对核心模块调用 kb_context 汇总缺口，最后用 kb_knowledge_write 写入带来源的卡片。"},
+		{"dev-task", "开发任务工作流程", "先调用 kb_context 获取任务上下文，阅读核心知识与缺口；只有缺口要求时才读源码；完成后调用 kb_changes 与 kb_index 同步。"},
+		{"session-close", "任务结束后的知识维护", "调用 kb_changes 获取本轮差异，检查受影响知识，调用 kb_index 同步，用 kb_knowledge_write 或 kb_memory 写入带来源与状态的内容，并报告未覆盖的缺口。"},
+	}
+	for _, p := range prompts {
+		text := p.text
+		s.AddPrompt(&mcp.Prompt{Name: p.name, Description: p.desc,
+			Arguments: []*mcp.PromptArgument{{Name: "project_id", Description: "项目标识", Required: false}}},
+			func(_ context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+				if req.Params.Name != p.name {
+					return nil, fmt.Errorf("未知提示词: %s", req.Params.Name)
+				}
+				return promptResult(text), nil
+			})
+	}
+}
+
+func promptResult(text string) *mcp.GetPromptResult {
+	return &mcp.GetPromptResult{
+		Description: "Repo Wiki 工作流提示词",
+		Messages:    []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: text}}},
+	}
+}
