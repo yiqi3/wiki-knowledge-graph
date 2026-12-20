@@ -131,7 +131,7 @@ func TestCompactOverviewKeepsEvidence(t *testing.T) {
 		t.Fatal("丢失模块或关系")
 	}
 	entry := small.Excerpts[0]
-	if entry.ID != 1 || entry.Entry != "a.Run" || entry.Summary != shorten(full, 100) || original.Excerpts[0].Summary != full {
+	if entry.ID != 1 || entry.Entry != "a.Run" || entry.Summary != shorten(full, 84) || original.Excerpts[0].Summary != full {
 		t.Fatal("摘要未收缩或原始证据被修改")
 	}
 }

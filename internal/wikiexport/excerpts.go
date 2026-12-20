@@ -145,10 +145,13 @@ func (m *unit) samples() []snippet {
 // 网关拒绝较长输入后，只缩短已有片段并标记截断，保持模块内证据编号不变。
 func (p Prompt) Compact() Prompt {
 	p.Calls = nil
+	if p.Overview {
+		p.Format = "七项各约一百字，refs 选择最相关的1至5组。第四项仅选所引组的 package.entry 函数名，参数用中文。不得引用截断部分，不改变数值类型或扩大分支适用范围。"
+	}
 	p.Excerpts = slices.Clone(p.Excerpts)
 	for i, s := range p.Excerpts {
 		if p.Overview {
-			p.Excerpts[i].Summary = shorten(s.Summary, 100)
+			p.Excerpts[i].Summary = shorten(s.Summary, 84)
 			continue
 		}
 		if len(s.Code)+len(s.Tail) <= 640 {
