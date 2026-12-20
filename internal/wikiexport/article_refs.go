@@ -33,8 +33,16 @@ func (m *unit) references(i int) string {
 		}
 	}
 	if i == 2 || i == 4 {
+		names := map[string]bool{}
+		groups := map[int]bool{}
+		for _, id := range m.article.Sections[i].Refs {
+			groups[id] = true
+		}
+		for _, word := range identifier.FindAllString(m.article.Sections[i].Text, -1) {
+			names[word] = true
+		}
 		for _, b := range m.bridges {
-			if strings.Contains(m.article.Sections[i].Text, b.Caller) || strings.Contains(m.article.Sections[i].Text, b.Callee) {
+			if (groups[b.From] || groups[b.To]) && (names[b.Caller] || names[b.Callee]) {
 				add(snippet{file: b.site.From.Path, line: b.site.Line})
 				add(snippet{file: b.site.To.Path, line: b.site.To.StartLine})
 			}

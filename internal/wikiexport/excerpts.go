@@ -14,6 +14,7 @@ import (
 type snippet struct {
 	ID      int    `json:"id"`
 	Code    string `json:"code,omitempty"`
+	Tail    string `json:"tail,omitempty"`
 	Package string `json:"package,omitempty"`
 	Summary string `json:"summary,omitempty"`
 	Entry   string `json:"entry,omitempty"`
@@ -73,8 +74,13 @@ func extractSnippet(fs *token.FileSet, fn *ast.FuncDecl, test bool) snippet {
 	}
 	pos := fs.PositionFor(fn.Pos(), false)
 	s := snippet{Code: buf.String(), file: pos.Filename, line: pos.Line, Test: test}
-	if len(s.Code) > 1550 {
+	if len(s.Code) > 2000 {
 		s.Partial = true
+		// 末尾常有默认分支和错误返回，单独传递以免误当作连续代码。
+		tail := s.Code[len(s.Code)-440:]
+		if start := strings.IndexByte(tail, '\n'); start >= 0 {
+			s.Tail = tail[start+1:]
+		}
 		s.Code = s.Code[:1550]
 		for !utf8.ValidString(s.Code) {
 			s.Code = s.Code[:len(s.Code)-1]
@@ -118,12 +124,12 @@ func (m *unit) samples() []snippet {
 					continue
 				}
 				ex := s.samples[index]
-				if len(ex.Code) > left {
+				if len(ex.Code)+len(ex.Tail) > left {
 					continue
 				}
 				ex.ID = len(result) + 1
 				result = append(result, ex)
-				left -= len(ex.Code)
+				left -= len(ex.Code) + len(ex.Tail)
 				if len(result) >= 9 {
 					return result
 				}
@@ -141,12 +147,13 @@ func (p Prompt) Compact() Prompt {
 	p.Calls = nil
 	p.Excerpts = slices.Clone(p.Excerpts)
 	for i, s := range p.Excerpts {
-		if len(s.Code) <= 640 {
+		if len(s.Code)+len(s.Tail) <= 640 {
 			continue
 		}
-		end := strings.LastIndexByte(s.Code[:640], '\n')
+		limit := min(len(s.Code), 640-len(s.Tail))
+		end := strings.LastIndexByte(s.Code[:limit], '\n')
 		if end < 100 {
-			end = 640
+			end = limit
 			for !utf8.ValidString(s.Code[:end]) {
 				end--
 			}

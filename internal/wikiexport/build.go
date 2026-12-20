@@ -21,6 +21,7 @@ type Options struct {
 	Review   func(Prompt, string) bool
 	Workers  int
 	Provider string
+	pending  map[string]Draft
 }
 
 func Plan(ctx context.Context, root string, opts scanner.Options) (Result, error) {
@@ -116,7 +117,7 @@ func Generate(ctx context.Context, root string, s *storage.Store, o Options, che
 	if check {
 		o.Author = nil
 	}
-	if err = c.drafts(ctx, old, &next, o, &r); err != nil {
+	if err = c.authorPages(ctx, dir, old, &next, o, &r); err != nil {
 		return r, err
 	}
 	c.attach(&r, next.Drafts)
@@ -128,5 +129,8 @@ func Generate(ctx context.Context, root string, s *storage.Store, o Options, che
 		return r, err
 	}
 	err = out.publish(dir, old, next, &r, check)
+	if err == nil && !check {
+		err = finishProgress(dir, next.progress)
+	}
 	return r, err
 }

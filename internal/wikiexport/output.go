@@ -18,6 +18,7 @@ import (
 )
 
 type manifest struct {
+	progress   []byte
 	SourceMode bool              `json:"source_mode,omitempty"`
 	Version    int               `json:"version"`
 	Inputs     map[string]string `json:"sources"`

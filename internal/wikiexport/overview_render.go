@@ -3,19 +3,28 @@ package wikiexport
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 
 	"repo-wiki/internal/retrieval"
 )
 
+var qualifiedEntry = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\.([A-Z][A-Za-z0-9_]*)`)
+
 func (p Prompt) validOverview(doc *article, coverage map[int]bool) bool {
 	used, total := 0, 0
 	hasEntry, matched := false, false
+	if len(doc.Sections) != 7 || len(p.Excerpts) == 0 {
+		return false
+	}
 	start := doc.Sections[3]
+	packages := map[string]bool{}
+	declared := map[string]bool{}
 	for i, s := range p.Excerpts {
 		if s.Test {
 			continue
 		}
+		packages[s.Package] = true
 		total++
 		if coverage[i+1] {
 			used++
@@ -25,16 +34,25 @@ func (p Prompt) validOverview(doc *article, coverage map[int]bool) bool {
 		}
 	}
 	for _, id := range start.Refs {
+		if id < 1 || id > len(p.Excerpts) {
+			return false
+		}
 		ex := p.Excerpts[id-1]
-		if ex.Entry == "" {
+		if ex.Test || ex.Entry == "" {
 			continue
 		}
 		name, _, _ := strings.Cut(strings.TrimPrefix(ex.Entry, "func "), "(")
 		name, _, _ = strings.Cut(name, "[")
+		declared[ex.Package+"."+name] = true
 		for _, word := range identifier.FindAllString(start.Text, -1) {
 			if name == word {
 				matched = true
 			}
+		}
+	}
+	for _, q := range qualifiedEntry.FindAllStringSubmatch(start.Text, -1) {
+		if packages[q[1]] && !declared[q[0]] {
+			return false
 		}
 	}
 	return used*2 >= total && (!hasEntry || matched)

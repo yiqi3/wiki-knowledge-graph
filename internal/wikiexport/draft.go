@@ -103,6 +103,9 @@ func (c *catalog) tasks(units []*unit, old manifest, next *manifest, o Options, 
 		}
 		key := digest(data)
 		prev := old.Drafts[m.ID]
+		if saved, ok := o.pending[m.ID]; ok && saved.Source == key && saved.Provider == o.Provider && saved.Article == (len(p.Excerpts) > 0) && p.Valid(saved.Text) && (o.Review == nil || o.Review(p, saved.Text)) {
+			prev = saved
+		}
 		if prev.Article == (len(p.Excerpts) > 0) && prev.Source == key && p.Valid(prev.Text) && (o.Review == nil || o.Review(p, prev.Text)) && (o.Author == nil || prev.Provider == o.Provider) {
 			next.Drafts[m.ID] = prev
 			r.Cached++
@@ -162,8 +165,13 @@ func dispatchTasks(ctx context.Context, tasks []task, next *manifest, o Options,
 			}
 		})
 	}
+send:
 	for _, job := range tasks {
-		jobs <- job
+		select {
+		case <-ctx.Done():
+			break send
+		case jobs <- job:
+		}
 	}
 	close(jobs)
 	wg.Wait()
