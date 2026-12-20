@@ -17,6 +17,7 @@ import (
 )
 
 type dispatchStats struct {
+	Reductions       int            `json:"parallel_reductions,omitempty"`
 	MCPReads         int            `json:"mcp_resource_reads"`
 	Peak             int            `json:"peak_parallel,omitempty"`
 	CooldownMS       int64          `json:"cooldown_ms,omitempty"`
@@ -32,6 +33,7 @@ type dispatchStats struct {
 }
 
 type dispatcher struct {
+	window            admissionWindow
 	stop              context.CancelFunc
 	timeout           time.Duration
 	output, reasoning int
@@ -47,6 +49,7 @@ func (d *dispatcher) record(route int, reason string, usage modelUsage, probe bo
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.active--
+	d.releaseSlot(reason)
 	d.finishProbe(probe)
 	d.stats.Attempts++
 	d.stats.ReportedTokens += max(0, usage.Total)

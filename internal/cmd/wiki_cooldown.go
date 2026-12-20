@@ -39,6 +39,7 @@ func (d *dispatcher) throttle(raw string) {
 		return
 	}
 	if !base.After(now) {
+		d.reduceParallel()
 		base = now
 		g.rounds++
 		if g.rounds >= 3 {
@@ -98,6 +99,21 @@ func (d *dispatcher) enter(ctx context.Context) (bool, bool) {
 			case <-blocked:
 				return false, false
 			case <-done:
+			}
+			continue
+		}
+		if w := &d.window; w.limit > 0 && d.active >= w.limit {
+			if w.room == nil {
+				w.room = make(chan struct{})
+			}
+			room := w.room
+			d.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return false, false
+			case <-blocked:
+				return false, false
+			case <-room:
 			}
 			continue
 		}
