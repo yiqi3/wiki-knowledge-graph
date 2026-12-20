@@ -1,4 +1,5 @@
 {
+  "suite": "real",
   "projects": [
     {
       "project": "uuid",
