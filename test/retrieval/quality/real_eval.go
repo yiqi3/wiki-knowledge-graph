@@ -13,6 +13,7 @@ import (
 )
 
 type RealProject struct {
+	Docs    int    `json:"file_documents"`
 	ID      string `json:"project"`
 	Module  string `json:"module"`
 	Version string `json:"version,omitempty"`
@@ -22,6 +23,8 @@ type RealProject struct {
 }
 
 type Rejection struct {
+	Scope    string   `json:"scope,omitempty"`
+	Reason   string   `json:"reason"`
 	Project  string   `json:"project"`
 	ID       string   `json:"id"`
 	Query    string   `json:"query"`
@@ -107,7 +110,7 @@ func (r *RealReport) evaluateProject(data string, p RealProject, set realSet, fi
 		return err
 	}
 	defer env.Close()
-	p.Files = env.Files
+	p.Files, p.Docs = env.Files, env.Docs
 	r.Projects = append(r.Projects, p)
 	for _, q := range set.Questions {
 		if err := r.evaluateQuestion(env, q); err != nil {
@@ -138,8 +141,8 @@ func (r *RealReport) evaluateQuestion(env *Env, q realQuestion) error {
 		return fmt.Errorf("%s 超过五条", q.ID)
 	}
 	if q.Kind == "reject" {
-		blocked := len(paths) == 0 && resp.Gaps.Status == "blocked"
-		r.Rejections = append(r.Rejections, Rejection{env.Key, q.ID, q.Query, paths, blocked})
+		blocked := len(paths) == 0 && resp.Gaps.Status == "blocked" && resp.Gaps.Reason == "not_found"
+		r.Rejections = append(r.Rejections, Rejection{Scope: q.Scope, Reason: resp.Gaps.Reason, Project: env.Key, ID: q.ID, Query: q.Query, Returned: paths, Blocked: blocked})
 		return nil
 	}
 	question := Question{ID: q.ID, Category: q.Kind, Query: q.Query, Style: "natural"}
@@ -148,6 +151,7 @@ func (r *RealReport) evaluateQuestion(env *Env, q realQuestion) error {
 		question.ExpectedPaths = append(question.ExpectedPaths, path)
 	}
 	score, _, _ := scoreQuestion(env.Key, question, paths)
+	score.Scope = q.Scope
 	score.Confidence = string(resp.Confidence)
 	score.GapsReason, score.GapsStatus = resp.Gaps.Reason, resp.Gaps.Status
 	r.PerQuestion = append(r.PerQuestion, score)

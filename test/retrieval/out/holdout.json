@@ -2,6 +2,7 @@
   "suite": "holdout",
   "projects": [
     {
+      "file_documents": 487,
       "project": "sys",
       "module": "golang.org/x/sys",
       "version": "v0.49.0",
@@ -721,6 +722,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows/svc",
       "project": "sys",
       "id": "x17",
       "category": "workflow",
@@ -761,6 +763,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows",
       "project": "sys",
       "id": "x18",
       "category": "workflow",
@@ -801,6 +804,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows/svc",
       "project": "sys",
       "id": "x19",
       "category": "workflow",
@@ -841,6 +845,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows",
       "project": "sys",
       "id": "x20",
       "category": "workflow",
@@ -881,6 +886,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows",
       "project": "sys",
       "id": "x21",
       "category": "workflow",
@@ -921,6 +927,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows/svc",
       "project": "sys",
       "id": "x22",
       "category": "workflow",
@@ -1001,6 +1008,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:cpu",
       "project": "sys",
       "id": "x24",
       "category": "workflow",
@@ -1041,6 +1049,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:cpu",
       "project": "sys",
       "id": "x25",
       "category": "workflow",
@@ -1081,6 +1090,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:cpu",
       "project": "sys",
       "id": "x26",
       "category": "workflow",
@@ -1121,6 +1131,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:cpu",
       "project": "sys",
       "id": "x27",
       "category": "workflow",
@@ -1201,6 +1212,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:unix",
       "project": "sys",
       "id": "x29",
       "category": "workflow",
@@ -1241,6 +1253,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:unix",
       "project": "sys",
       "id": "x30",
       "category": "workflow",
@@ -1281,6 +1294,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:unix",
       "project": "sys",
       "id": "x31",
       "category": "workflow",
@@ -1321,6 +1335,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:unix",
       "project": "sys",
       "id": "x32",
       "category": "workflow",
@@ -1361,6 +1376,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows",
       "project": "sys",
       "id": "x33",
       "category": "lookup",
@@ -1389,6 +1405,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:windows/registry",
       "project": "sys",
       "id": "x34",
       "category": "lookup",
@@ -1417,6 +1434,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:execabs",
       "project": "sys",
       "id": "x35",
       "category": "lookup",
@@ -1507,6 +1525,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:unix",
       "project": "sys",
       "id": "x38",
       "category": "lookup",
@@ -1535,6 +1554,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:cpu",
       "project": "sys",
       "id": "x39",
       "category": "lookup",
@@ -1563,6 +1583,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:unix",
       "project": "sys",
       "id": "x40",
       "category": "lookup",
@@ -1596,6 +1617,7 @@
   ],
   "negative_controls": [
     {
+      "reason": "not_found",
       "project": "sys",
       "id": "x41",
       "query": "谁调用 SchedGetaffinityDynamicV2？",
@@ -1603,6 +1625,8 @@
       "blocked": true
     },
     {
+      "scope": "path:unix",
+      "reason": "not_found",
       "project": "sys",
       "id": "x42",
       "query": "OpenRemoteKey 的定义在哪里？",
@@ -1610,6 +1634,8 @@
       "blocked": true
     },
     {
+      "scope": "path:windows",
+      "reason": "not_found",
       "project": "sys",
       "id": "x43",
       "query": "Where is NewCPUSet defined?",
@@ -1617,6 +1643,8 @@
       "blocked": true
     },
     {
+      "scope": "path:cpu",
+      "reason": "not_found",
       "project": "sys",
       "id": "x44",
       "query": "哪里实现了 CommandContext？",
@@ -1624,6 +1652,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sys",
       "id": "x45",
       "query": "查询 TCP_KEEPALIVE_FOREVER 的定义。",
@@ -1631,6 +1660,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sys",
       "id": "x46",
       "query": "Windows 服务的 ResetRecoveryPlan 入口在哪？",
@@ -1638,6 +1668,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sys",
       "id": "x47",
       "query": "NonexistentDriver 的配置、日志、缓存分别在哪？",
@@ -1645,6 +1676,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sys",
       "id": "x48",
       "query": "哪些文件使用 GetAuthCodeURL？",

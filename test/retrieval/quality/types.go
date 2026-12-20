@@ -58,6 +58,7 @@ type QuestionSet struct {
 
 // QuestionResult 是单题明细，字段名与独立验收审计口径对齐。
 type QuestionResult struct {
+	Scope             string   `json:"scope,omitempty"`
 	Project           string   `json:"project"`
 	ID                string   `json:"id"`
 	Category          string   `json:"category"`

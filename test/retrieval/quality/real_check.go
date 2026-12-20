@@ -52,6 +52,9 @@ func (r *RealReport) auditOriginal(root, dir string) error {
 
 // 复测门槛保留原固定分母，少答案题仍报告原值和理论上限。
 func (r RealReport) Check() error {
+	if err := r.checkComplete(); err != nil {
+		return err
+	}
 	if r.Five["count"] == 0 || r.Five["precision_at_5"] < 0.85 {
 		return fmt.Errorf("多答案精度未达到 85%%")
 	}
@@ -76,13 +79,39 @@ func (r RealReport) Check() error {
 		return fmt.Errorf("未知项目题集")
 	}
 	for _, c := range r.Chains {
-		if !c.Matched || c.Extra > 0 {
+		if !c.Matched || c.Extra != 0 || c.Shortcut || len(c.Lines) != len(c.Nodes)-1 || len(c.Lines) == 0 {
 			return fmt.Errorf("调用链 %s 未命中或出现同名歧义", c.ID)
 		}
 	}
 	for _, q := range r.Rejections {
-		if !q.Blocked {
+		if !q.Blocked || q.Reason != "not_found" || len(q.Returned) > 0 {
 			return fmt.Errorf("反例 %s 误命中", q.ID)
+		}
+	}
+	return nil
+}
+
+func (r RealReport) checkComplete() error {
+	for _, p := range r.Projects {
+		if p.Files <= 0 || p.Files != p.Docs || p.Tests <= 0 || len(p.Digest) != 64 {
+			return fmt.Errorf("%s 的索引、测试文件或源码摘要不完整", p.ID)
+		}
+	}
+	seen := map[string]bool{}
+	for _, q := range r.PerQuestion {
+		if q.GapsStatus == "blocked" || len(q.ReturnedPaths) > 5 || len(q.ExpectedPaths) == 0 || seen[q.ID] {
+			return fmt.Errorf("正例 %s 被阻断、缺少标注、重复或超过上限", q.ID)
+		}
+		if len(toSet(q.ReturnedPaths)) != len(q.ReturnedPaths) {
+			return fmt.Errorf("%s 存在重复结果", q.ID)
+		}
+		seen[q.ID] = true
+	}
+	for _, c := range r.Chains {
+		for _, line := range c.Lines {
+			if line <= 0 {
+				return fmt.Errorf("调用链 %s 缺少行号", c.ID)
+			}
 		}
 	}
 	return nil

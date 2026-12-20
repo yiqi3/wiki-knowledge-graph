@@ -19,6 +19,12 @@ type reportDoc struct {
 }
 
 type reportQuestion struct {
+	Scope    string   `json:"scope"`
+	Category string   `json:"category"`
+	Recall   float64  `json:"recall_at_5"`
+	P5       float64  `json:"precision_at_5"`
+	PK       float64  `json:"precision_at_k"`
+	RR       float64  `json:"mrr"`
 	Project  string   `json:"project"`
 	ID       string   `json:"id"`
 	Query    string   `json:"query"`
@@ -71,7 +77,8 @@ func setOf(list []string) map[string]bool {
 
 // recompute 独立按事先约定口径复算；返回结果与聚合值。
 func recompute(qs []reportQuestion) map[string]float64 {
-	var recall, precision5, precisionK, mrr float64
+	var recall, precision5, precisionK, mrr, rMax float64
+	slots := 0
 	var returned, irrelevant int
 	for _, q := range qs {
 		rel := setOf(q.Expected)
@@ -90,6 +97,9 @@ func recompute(qs []reportQuestion) map[string]float64 {
 		irrelevant += len(q.Returned) - hits
 		if len(q.Expected) > 0 {
 			recall += float64(hits) / float64(len(q.Expected))
+			n := min(len(q.Expected), 5)
+			slots += n
+			rMax += float64(n) / float64(len(q.Expected))
 		}
 		precision5 += float64(hits) / 5.0
 		if len(q.Returned) > 0 {
@@ -105,6 +115,7 @@ func recompute(qs []reportQuestion) map[string]float64 {
 		irr = float64(irrelevant) / float64(returned)
 	}
 	return map[string]float64{
+		"recall_at_5_ceiling": rMax / n, "precision_at_5_ceiling": float64(slots) / (5 * n),
 		"recall_at_5": recall / n, "precision_at_5": precision5 / n,
 		"precision_at_k": precisionK / n, "mrr": mrr / n, "irrelevant_ratio": irr,
 	}
@@ -117,7 +128,7 @@ func TestAuditReportRecompute(t *testing.T) {
 	doc := loadReport(t)
 	got := recompute(doc.PerQuestion)
 	for k, want := range got {
-		if v, ok := doc.Aggregate[k]; ok && !approx(v, want) {
+		if v, ok := doc.Aggregate[k]; !ok || !approx(v, want) {
 			t.Errorf("聚合值不一致 %s: 报告=%.6f 独立重算=%.6f", k, v, want)
 		}
 	}

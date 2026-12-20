@@ -2,6 +2,7 @@
   "suite": "real",
   "projects": [
     {
+      "file_documents": 21,
       "project": "uuid",
       "module": "github.com/google/uuid",
       "version": "v1.6.0",
@@ -10,6 +11,7 @@
       "test_files": 5
     },
     {
+      "file_documents": 93,
       "project": "oauth2",
       "module": "golang.org/x/oauth2",
       "version": "v0.35.0",
@@ -18,6 +20,7 @@
       "test_files": 31
     },
     {
+      "file_documents": 153,
       "project": "sdk",
       "module": "github.com/modelcontextprotocol/go-sdk",
       "version": "v1.9.1",
@@ -26,6 +29,7 @@
       "test_files": 68
     },
     {
+      "file_documents": 181,
       "project": "wiki",
       "module": "repo-wiki",
       "source_sha256": "1e624a05d90d7a3172e72e4bd7ffa45e22f2c4649dc1b3658e17da0d7e04a029",
@@ -835,6 +839,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:google/externalaccount",
       "project": "oauth2",
       "id": "o10",
       "category": "workflow",
@@ -1597,6 +1602,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:mcp",
       "project": "sdk",
       "id": "s13",
       "category": "workflow",
@@ -1637,6 +1643,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:mcp",
       "project": "sdk",
       "id": "s14",
       "category": "workflow",
@@ -1677,6 +1684,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:mcp",
       "project": "sdk",
       "id": "s15",
       "category": "workflow",
@@ -1717,6 +1725,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:mcp",
       "project": "sdk",
       "id": "s16",
       "category": "workflow",
@@ -2902,6 +2911,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:internal/migrate",
       "project": "wiki",
       "id": "w26",
       "category": "lookup",
@@ -2930,6 +2940,7 @@
       "card_hit": false
     },
     {
+      "scope": "path:internal/graph",
       "project": "wiki",
       "id": "w27",
       "category": "lookup",
@@ -2988,6 +2999,7 @@
   ],
   "negative_controls": [
     {
+      "reason": "not_found",
       "project": "uuid",
       "id": "u11",
       "query": "哪些文件调用 NewStreamableHTTPHandler？",
@@ -2995,6 +3007,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "uuid",
       "id": "u12",
       "query": "NewV9FromReader 的定义在哪里？",
@@ -3002,6 +3015,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "oauth2",
       "id": "o19",
       "query": "哪些文件实现了 NewV7FromReader？",
@@ -3009,6 +3023,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "oauth2",
       "id": "o20",
       "query": "DeviceAccessTokenStream 支持流式刷新吗？",
@@ -3016,6 +3031,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sdk",
       "id": "s25",
       "query": "哪个文件声明了 ConfigFromJSON？",
@@ -3023,6 +3039,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sdk",
       "id": "s26",
       "query": "谁调用 RegisterWorkspace？",
@@ -3030,6 +3047,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "sdk",
       "id": "s27",
       "query": "实现 ListToolsByNamespace 的文件在哪里？",
@@ -3037,6 +3055,8 @@
       "blocked": true
     },
     {
+      "scope": "path:internal",
+      "reason": "not_found",
       "project": "sdk",
       "id": "s28",
       "query": "哪个地方定义 StreamableHTTPHandler？",
@@ -3044,6 +3064,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "wiki",
       "id": "w29",
       "query": "谁调用不存在的 UpsertDocsAsync？",
@@ -3051,6 +3072,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "wiki",
       "id": "w30",
       "query": "NewMemoryEventStore 在哪里实现？",
@@ -3058,6 +3080,8 @@
       "blocked": true
     },
     {
+      "scope": "path:internal/storage",
+      "reason": "not_found",
       "project": "wiki",
       "id": "w31",
       "query": "谁调用 incremental.Sync？",
@@ -3065,6 +3089,7 @@
       "blocked": true
     },
     {
+      "reason": "not_found",
       "project": "wiki",
       "id": "w32",
       "query": "如何更改 MaxUnboundedSearchResults 的配置？",
