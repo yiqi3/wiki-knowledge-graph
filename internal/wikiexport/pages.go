@@ -102,8 +102,8 @@ func (m *unit) refs(n int) string {
 func (m *unit) page(draft string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n\n<cite>\n**本文引用的文件**\n\n", literal(m.Title))
-	for _, f := range m.Files[:min(12, len(m.Files))] {
-		fmt.Fprintf(&b, "- %s\n", link(f.Path, 0))
+	for _, f := range m.citedFiles() {
+		fmt.Fprintf(&b, "- %s\n", link(f, 0))
 	}
 	b.WriteString("</cite>\n\n## 目录\n")
 	parts := []string{"简介", "核心组件", "架构总览", "详细分析", "依赖分析", "性能考虑", "结论"}
@@ -111,7 +111,19 @@ func (m *unit) page(draft string) string {
 		fmt.Fprintf(&b, "%d. [%s](#%s)\n", i+1, k, k)
 	}
 	section := func(i int, body string) {
-		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n**章节来源** %s\n", parts[i], m.prose(i)+body, m.sectionRefs(m.prose(i)+body))
+		refs := m.sectionRefs(body)
+		if m.article != nil {
+			refs = m.references(i)
+			title := ""
+			if m.ID == "project" {
+				title = []string{"", "功能列表", "模块关系", "快速上手", "技术栈与依赖", "", ""}[i]
+				if title != "" {
+					title = "### " + title + "\n\n"
+				}
+			}
+			body = title + m.article.Sections[i].Text + "\n\n" + body
+		}
+		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n**章节来源** %s\n", parts[i], body, refs)
 	}
 	if m.article != nil {
 		m.authored(section)
@@ -119,7 +131,11 @@ func (m *unit) page(draft string) string {
 	}
 	section(0, m.stats()+"\n\n状态为待验证。下文的定义与调用均来自工作区静态快照。先按文件表找到符号，再对照箭头和调用行检查实际分支。表格最多列出十二个文件，完整路径清单见模块索引。")
 	section(1, m.descriptions()+fileTable(m.Files))
-	section(2, m.diagram())
+	if m.architecture != "" {
+		section(2, m.architecture)
+	} else {
+		section(2, m.diagram())
+	}
 	section(3, m.boundary()+"\n\n"+evidence(m.sample(12))+m.branches()+m.draftSection(draft))
 	incoming := ""
 	if m.ID != "project" {

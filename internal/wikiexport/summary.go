@@ -55,6 +55,11 @@ func (m *unit) descriptions() string {
 func (m *unit) cardSources(kind string) []string {
 	names := m.paths()
 	if kind == "architecture" {
+		if m.article != nil {
+			for _, e := range m.articleCalls() {
+				names = append(names, e.To.Path)
+			}
+		}
 		for _, e := range m.sample(12) {
 			names = append(names, e.To.Path)
 		}

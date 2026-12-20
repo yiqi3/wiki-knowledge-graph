@@ -38,6 +38,8 @@ type call struct {
 }
 type unit struct {
 	directory       string
+	architecture    string
+	bridges         []bridge
 	ID, Title       string
 	Files           []*source
 	Calls, Incoming []call
@@ -46,10 +48,11 @@ type unit struct {
 	excerpts        []snippet
 }
 type catalog struct {
-	Units  []*unit
-	Whole  unit
-	Inputs map[string]string
-	Graph  struct {
+	overview *overviewPlan
+	Units    []*unit
+	Whole    unit
+	Inputs   map[string]string
+	Graph    struct {
 		Nodes []model.GraphNode `json:"nodes"`
 		Edges []model.GraphEdge `json:"edges"`
 	}

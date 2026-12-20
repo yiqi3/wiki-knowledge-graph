@@ -101,6 +101,11 @@ func graphLabel(s string) string {
 }
 
 func (m *unit) diagram() string {
+	if m.article != nil && m.ID != "project" {
+		if edges := m.articleCalls(); len(edges) > 0 {
+			return m.sequence(edges)
+		}
+	}
 	var b strings.Builder
 	b.WriteString("\x60\x60\x60mermaid\nflowchart LR\n")
 	edges := m.sample(8)

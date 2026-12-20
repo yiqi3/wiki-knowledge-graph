@@ -15,6 +15,7 @@ import (
 
 type Prompt struct {
 	Excerpts []snippet   `json:"excerpts,omitempty"`
+	Links    []bridge    `json:"links,omitempty"`
 	Overview bool        `json:"overview,omitempty"`
 	Symbols  []string    `json:"symbols"`
 	Calls    [][2]string `json:"calls"`
@@ -76,26 +77,25 @@ func (m *unit) symbolList() string {
 	return strings.Join(parts, "、")
 }
 
-func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []task {
+func (c *catalog) tasks(units []*unit, old manifest, next *manifest, o Options, r *Result) []task {
 	var tasks []task
-	next.Drafts = map[string]Draft{}
-	units := c.Units
-	if len(units) > 1 && len(c.Whole.Files) >= 3 {
-		units = append([]*unit{&c.Whole}, units...)
-	}
 	for _, m := range units {
 		p := m.prompt()
-		if next.SourceMode {
+		if next.SourceMode && m == &c.Whole && c.overview != nil {
+			if len(c.overview.modules) > 0 {
+				p = c.overview.prompt()
+			}
+		} else if next.SourceMode {
 			p.Excerpts = m.samples()
 			if len(p.Excerpts) > 0 {
-				p.Overview = m.ID == "project"
 				p.Symbols = nil
-				p.Calls = nil
+				p.Calls = m.sourcePairs()
 			}
 		}
 		if len(p.Symbols)+len(p.Calls)+len(p.Excerpts) == 0 {
 			continue
 		}
+		m.excerpts = p.Excerpts
 		data, _ := json.Marshal(p)
 		for _, f := range m.Files {
 			data = append(data, []byte(f.Hash)...)
@@ -114,7 +114,28 @@ func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []ta
 
 // 单个模块失败只影响本模块的草稿，使用固定数量的工作协程限制并发与内存。
 func (c *catalog) drafts(ctx context.Context, old manifest, next *manifest, o Options, r *Result) error {
-	tasks := c.tasks(old, next, o, r)
+	next.Drafts = map[string]Draft{}
+	units := c.Units
+	whole := len(units) > 1 && len(c.Whole.Files) >= 3
+	if whole && !next.SourceMode {
+		units = append([]*unit{&c.Whole}, units...)
+	}
+	if err := dispatchTasks(ctx, c.tasks(units, old, next, o, r), next, o, r); err != nil {
+		return err
+	}
+	if !whole || !next.SourceMode {
+		return nil
+	}
+	c.overview = c.summarize(next.Drafts)
+	for _, s := range c.overview.modules {
+		if s.module.article != nil {
+			r.Summarized++
+		}
+	}
+	return dispatchTasks(ctx, c.tasks([]*unit{&c.Whole}, old, next, o, r), next, o, r)
+}
+
+func dispatchTasks(ctx context.Context, tasks []task, next *manifest, o Options, r *Result) error {
 	if len(tasks) == 0 {
 		return ctx.Err()
 	}

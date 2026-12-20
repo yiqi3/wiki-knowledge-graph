@@ -45,19 +45,20 @@ func (index moduleIndex) MarshalYAML() (any, error) {
 }
 
 type Result struct {
-	Articles  int      `json:"ai_articles,omitempty"`
-	Files     int      `json:"files"`
-	Modules   int      `json:"modules"`
-	Pages     int      `json:"pages"`
-	Cards     int      `json:"cards"`
-	Written   int      `json:"written"`
-	Unchanged int      `json:"unchanged"`
-	Archived  int      `json:"archived"`
-	Generated int      `json:"ai_generated"`
-	Cached    int      `json:"ai_reused"`
-	Failed    int      `json:"ai_unavailable"`
-	Skipped   []string `json:"insufficient_page_sources,omitempty"`
-	Plan      []Module `json:"plan,omitempty"`
+	Summarized int      `json:"ai_overview_modules,omitempty"`
+	Articles   int      `json:"ai_articles,omitempty"`
+	Files      int      `json:"files"`
+	Modules    int      `json:"modules"`
+	Pages      int      `json:"pages"`
+	Cards      int      `json:"cards"`
+	Written    int      `json:"written"`
+	Unchanged  int      `json:"unchanged"`
+	Archived   int      `json:"archived"`
+	Generated  int      `json:"ai_generated"`
+	Cached     int      `json:"ai_reused"`
+	Failed     int      `json:"ai_unavailable"`
+	Skipped    []string `json:"insufficient_page_sources,omitempty"`
+	Plan       []Module `json:"plan,omitempty"`
 }
 
 func outline(units []*unit) Result {

@@ -75,7 +75,22 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 	if len(data) > 16384 {
 		return "", false
 	}
-	for i, model := range models[:min(2, len(models))] {
+	models = models[:min(2, len(models))]
+	transient := false
+	for i := 0; i < len(models)+1; i++ {
+		route := i
+		if i == len(models) {
+			if !transient || (system != articlePrompt && system != overviewPrompt) {
+				break
+			}
+			select {
+			case <-ctx.Done():
+				return "", false
+			case <-time.After(850 * time.Millisecond):
+			}
+			route = 0
+		}
+		model := models[route]
 		d.mu.Lock()
 		denied := d.denied
 		d.mu.Unlock()
@@ -86,7 +101,7 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 			continue
 		}
 		budget := 500
-		if system == articlePrompt {
+		if system == articlePrompt || system == overviewPrompt {
 			budget = 2400
 		}
 		payload, _ := json.Marshal(map[string]any{"model": strings.TrimSpace(model), "max_tokens": budget, "messages": []map[string]string{
@@ -101,7 +116,8 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 		if reason == "" && valid != nil && !valid(text) {
 			reason = "evidence"
 		}
-		d.record(i, reason, n)
+		transient = reason == "server" || reason == "transport"
+		d.record(route, reason, n)
 		if reason == "" {
 			return text, true
 		}
@@ -132,6 +148,9 @@ func completeDraft(ctx context.Context, client *http.Client, endpoint string, pa
 		return "", 0, "rate_limit"
 	case 200:
 	default:
+		if res.StatusCode >= 500 {
+			return "", 0, "server"
+		}
 		return "", 0, "http"
 	}
 	var result struct {

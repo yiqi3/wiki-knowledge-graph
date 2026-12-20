@@ -3,7 +3,6 @@ package wikiexport
 import (
 	"encoding/json"
 	"io"
-	"path"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -57,28 +56,13 @@ func (p Prompt) parseArticle(raw string) *article {
 			coverage[id] = true
 		}
 	}
+	if p.Overview && !p.validOverview(&doc, coverage) {
+		return nil
+	}
 	if len(coverage) < min(2, len(p.Excerpts)) {
 		return nil
 	}
 	return &doc
-}
-
-func (m *unit) prose(i int) string {
-	if m.article == nil {
-		return ""
-	}
-	s := m.article.Sections[i]
-	var refs []string
-	seen := map[int]bool{}
-	for _, id := range s.Refs {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		ex := m.excerpts[id-1]
-		refs = append(refs, link(ex.file, ex.line))
-	}
-	return s.Text + "\n\n**段落依据** " + strings.Join(refs, "、") + "\n\n"
 }
 
 func (c *catalog) attach(r *Result, drafts map[string]Draft) {
@@ -87,8 +71,8 @@ func (c *catalog) attach(r *Result, drafts map[string]Draft) {
 		if !d.Article {
 			continue
 		}
-		m.excerpts = m.samples()
-		m.article = Prompt{Excerpts: m.excerpts}.parseArticle(d.Text)
+
+		m.article = Prompt{Excerpts: m.excerpts, Overview: m.ID == "project"}.parseArticle(d.Text)
 		if m.article == nil {
 			continue
 		}
@@ -97,18 +81,12 @@ func (c *catalog) attach(r *Result, drafts map[string]Draft) {
 		}
 		r.Articles++
 	}
-	var nav strings.Builder
 	for i, m := range c.Units {
 		r.Plan[i].Title = m.Title
-		if i >= 80 || c.Whole.article == nil {
-			continue
-		}
-		if i == 0 {
-			nav.WriteString("### 模块导读\n\n模型正文依据有限样本。下面按实际目录列出各组，未出现在正文中的模块也可独立查阅。\n\n")
-		}
-		nav.WriteString("- " + literal(path.Dir(m.Files[0].Path)) + " · " + literal(m.Title) + " · " + link(m.Files[0].Path, 0) + "\n")
 	}
-	if nav.Len() > 0 {
-		c.Whole.directory = nav.String() + "\n"
+	if c.overview != nil {
+		c.Whole.bridges = c.overview.links
+		c.Whole.architecture = c.architecture()
+		c.Whole.directory = c.navigation()
 	}
 }

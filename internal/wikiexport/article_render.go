@@ -58,6 +58,16 @@ func (m *unit) hasProduction() bool {
 }
 
 func (m *unit) authored(section func(int, string)) {
+	if m.ID == "project" {
+		section(0, "本页由模型汇总模块分析，内容待验证。"+m.stats())
+		section(1, m.directory)
+		section(2, m.architecture)
+		section(3, m.entries())
+		section(4, "")
+		section(5, "[本节为通用指导/总结性内容] 仅依据静态实现，未测量耗时和内存。")
+		section(6, "")
+		return
+	}
 	section(0, "本文由模型依据函数片段编写，内容待验证。"+m.stats())
 	var files []*source
 	for _, f := range m.Files {
@@ -87,4 +97,17 @@ func (m *unit) cardBody(kind string) string {
 	default:
 		return m.prose(6)
 	}
+}
+func (m *unit) entries() string {
+	var b strings.Builder
+	seen := map[int]bool{}
+	for _, id := range m.article.Sections[3].Refs {
+		s := m.excerpts[id-1]
+		if seen[id] || s.Entry == "" {
+			continue
+		}
+		seen[id] = true
+		b.WriteString("- " + literal(s.Package) + " · " + literal(s.Entry) + " · " + link(s.file, s.line) + "\n")
+	}
+	return b.String()
 }

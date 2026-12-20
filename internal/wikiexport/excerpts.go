@@ -13,9 +13,13 @@ import (
 // 文件位置仅用于本地回填，远端只接收编号与抽取的函数片段。
 type snippet struct {
 	ID      int    `json:"id"`
-	Code    string `json:"code"`
-	Test    bool   `json:"test,omitempty"`
-	Partial bool   `json:"partial,omitempty"`
+	Code    string `json:"code,omitempty"`
+	Package string `json:"package,omitempty"`
+	Summary string `json:"summary,omitempty"`
+	Entry   string `json:"entry,omitempty"`
+	module  *unit
+	Test    bool `json:"test,omitempty"`
+	Partial bool `json:"partial,omitempty"`
 	file    string
 	line    int
 }
@@ -36,6 +40,9 @@ func candidates(f *ast.File) []candidate {
 		score := min(8, len(fn.Body.List))
 		if fn.Name.IsExported() {
 			score += 5
+		}
+		if fn.Recv == nil && fn.Name.IsExported() {
+			score += 3
 		}
 		if fn.Type.Results != nil {
 			score += 2
@@ -92,6 +99,7 @@ func (a *goAudit) prepare(c *catalog) {
 			}
 			for _, v := range candidates(f) {
 				ex := extractSnippet(a.fs, v.fn, s.Test)
+				ex.Package = f.Name.Name
 				if ex.Code != "" {
 					s.samples = append(s.samples, ex)
 				}
