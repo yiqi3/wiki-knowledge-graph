@@ -13,6 +13,7 @@ import (
 
 // Deps 是服务运行所需的配置；HTTPMode 为 true 时禁止客户端指定服务器文件系统路径。
 type Deps struct {
+	cache      *contextCache
 	tasks      *scheduler
 	Config     config.Config
 	ConfigPath string
@@ -22,6 +23,7 @@ type Deps struct {
 // NewServer 注册 9 个公开工具、Resources 与 Prompts。
 func NewServer(deps Deps) (*mcp.Server, error) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "repo-wiki", Version: "2.0.0"}, nil)
+	deps.cache = &contextCache{}
 	deps.tasks = newScheduler(deps.Config.MaxConcurrency)
 	registerTools(s, deps)
 	registerResources(s, deps)
