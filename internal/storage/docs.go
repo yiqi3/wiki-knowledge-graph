@@ -58,6 +58,15 @@ func (s *Store) DeleteDocs(keys []string) error {
 
 // SearchDocs 用清洗后的词元做 AND 全文检索；结果按相关度降序。
 func (s *Store) SearchDocs(tokens []string, limit int) ([]model.DocHit, error) {
+	hits, err := s.searchDocs(tokens, limit, false)
+	if err != nil || s.shared == nil {
+		return hits, err
+	}
+	knowledge, err := s.shared.searchDocs(tokens, limit, true)
+	return append(hits, knowledge...), err
+}
+
+func (s *Store) searchDocs(tokens []string, limit int, knowledgeOnly bool) ([]model.DocHit, error) {
 	cleaned := cleanTokens(tokens)
 	if len(cleaned) == 0 {
 		return nil, nil
@@ -75,7 +84,7 @@ func (s *Store) SearchDocs(tokens []string, limit int) ([]model.DocHit, error) {
 		-bm25(docs_fts, 5.0, 1.0, 2.0, 0.0) AS score,COALESCE(m.status,'')
 		FROM docs_fts JOIN docs d ON d.key = docs_fts.key
 		LEFT JOIN doc_meta m ON m.key=d.key
-        WHERE docs_fts MATCH ? AND COALESCE(m.status,'')<>? ORDER BY score DESC, d.path ASC,d.key LIMIT ?`, query, model.StatusDeprecated, limit)
+        WHERE docs_fts MATCH ? AND COALESCE(m.status,'')<>? AND (?=0 OR d.kind IN ('card','page','memory')) ORDER BY score DESC, d.path ASC,d.key LIMIT ?`, query, model.StatusDeprecated, knowledgeOnly, limit)
 	if err != nil {
 		return nil, fmt.Errorf("全文检索失败: %w", err)
 	}
@@ -136,6 +145,9 @@ func (s *Store) ListDocs() ([]model.Doc, error) {
 }
 
 func (s *Store) GetDoc(key string) (model.Doc, bool, error) {
+	if s.shared != nil && !strings.HasPrefix(key, "file:") {
+		return s.shared.GetDoc(key)
+	}
 	var doc model.Doc
 	var tokens string
 	err := s.db.QueryRow(`SELECT key,kind,path,title,body,tokens FROM docs WHERE key=?`, key).Scan(&doc.Key, &doc.Kind, &doc.Path, &doc.Title, &doc.Body, &tokens)

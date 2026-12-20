@@ -39,7 +39,7 @@ func CloseSession(store *storage.Store, repoRoot string, in CloseInput) (CloseOu
 	out.Gaps = gaps
 	out.AffectedDocs, out.StaleMarked = closeSuggestions(impacts)
 	if len(out.StaleMarked) > 0 {
-		if _, err := MarkPossiblyStale(store, out.StaleMarked, "本轮修改的源码文件与知识来源重叠"); err != nil {
+		if _, err := MarkPossiblyStale(store.Shared(), out.StaleMarked, "本轮修改的源码文件与知识来源重叠"); err != nil {
 			return CloseOutcome{}, err
 		}
 	}

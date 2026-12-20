@@ -27,6 +27,9 @@
           },
           "target": {
             "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -66,6 +69,9 @@
           },
           "token_budget": {
             "type": "integer"
+          },
+          "workspace_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -90,6 +96,9 @@
           },
           "project_id": {
             "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -107,6 +116,9 @@
             "type": "string"
           },
           "project_id": {
+            "type": "string"
+          },
+          "workspace_id": {
             "type": "string"
           }
         },
@@ -255,6 +267,9 @@
           },
           "repo_root": {
             "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
           }
         },
         "required": [
@@ -321,6 +336,9 @@
               "null",
               "array"
             ]
+          },
+          "workspace_id": {
+            "type": "string"
           }
         },
         "type": "object"

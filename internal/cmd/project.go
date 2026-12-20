@@ -20,11 +20,14 @@ func openRegistry(cfg config.Config) (*storage.Registry, error) {
 }
 
 func resolveProject(reg *storage.Registry, projectID, repo string) (storage.Project, error) {
+	if projectID != "" && repo != "" {
+		return storage.Project{}, errors.New("-project 与 -repo 不能同时使用")
+	}
 	if projectID != "" {
 		return reg.ResolveProject(projectID)
 	}
 	if repo != "" {
-		return reg.RegisterProject(repo)
+		return reg.RegisterWorkspace(repo)
 	}
 	list, err := reg.ListProjects()
 	if err != nil {

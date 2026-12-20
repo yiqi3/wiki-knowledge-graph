@@ -2,6 +2,7 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/json"
 	"strings"
 
 	"repo-wiki/internal/model"
@@ -76,15 +77,18 @@ func symbolHits(rows *sql.Rows, exact bool) ([]model.DocHit, error) {
 
 // 来源清单的两端都必须有记录，拒绝把无关项目文件或推测关系当成原因。
 func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
-	rows, err := s.db.Query(`WITH sources AS (
-        SELECT value FROM doc_meta m,json_each(m.source_files)
-        WHERE m.key=? AND m.status='verified')
+	meta, ok, err := s.Shared().GetDocMeta(key)
+	if err != nil || !ok || meta.Status != model.StatusVerified {
+		return nil, err
+	}
+	data, _ := json.Marshal(meta.SourceFiles)
+	rows, err := s.db.Query(`WITH sources AS (SELECT value FROM json_each(?))
         SELECT d.key,d.kind,d.path,d.title,d.body,min(e.start_line)
         FROM graph_edges e JOIN graph_nodes n ON n.id=e.dst
         JOIN docs d ON d.key='file:'||e.source_path
         WHERE e.source_path IN sources AND n.path IN sources AND e.source_path<>n.path
         AND e.rel_type='calls' AND e.evidence_type='static_analysis' AND d.kind='file'
-        GROUP BY d.key ORDER BY d.path LIMIT ?`, key, limit)
+        GROUP BY d.key ORDER BY d.path LIMIT ?`, string(data), limit)
 	if err != nil {
 		return nil, err
 	}

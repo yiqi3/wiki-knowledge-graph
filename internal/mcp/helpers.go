@@ -36,7 +36,7 @@ func resolveProject(reg *storage.Registry, projectID string) (storage.Project, e
 	return list[0], nil
 }
 
-func openProject(cfg config.Config, projectID string) (storage.Project, *storage.Store, *storage.Registry, error) {
+func openProject(cfg config.Config, projectID string, workspace ...string) (storage.Project, *storage.Store, *storage.Registry, error) {
 	reg, err := openRegistry(cfg)
 	if err != nil {
 		return storage.Project{}, nil, nil, err
@@ -46,15 +46,14 @@ func openProject(cfg config.Config, projectID string) (storage.Project, *storage
 		reg.Close()
 		return storage.Project{}, nil, nil, err
 	}
-	dataDir, err := filepath.Abs(cfg.DataDir)
+	var id string
+	if len(workspace) > 0 {
+		id = workspace[0]
+	}
+	p, store, err := storage.OpenWorkspace(cfg.DataDir, p.ProjectID, id)
 	if err != nil {
 		reg.Close()
 		return storage.Project{}, nil, nil, err
-	}
-	store, err := storage.OpenProjectStore(dataDir, p.ProjectID)
-	if err != nil {
-		reg.Close()
-		return storage.Project{}, nil, nil, errors.New("打开项目库失败")
 	}
 	return p, store, reg, nil
 }

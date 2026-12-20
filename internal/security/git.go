@@ -15,6 +15,7 @@ var errNotRepoRoot = errors.New("不是 Git 仓库根目录")
 // GitLayout 描述仓库根的 Git 元数据位置；Worktree 共享主仓库的公共目录。
 type GitLayout struct {
 	CommonDir  string
+	GitDir     string
 	IsWorktree bool
 }
 
@@ -87,7 +88,7 @@ func inspectGitFile(repoDir, gitPath string) (GitLayout, bool) {
 		if !ok || !hasGitObjects(common) {
 			return GitLayout{}, false
 		}
-		return GitLayout{CommonDir: common, IsWorktree: true}, true
+		return GitLayout{CommonDir: common, GitDir: target, IsWorktree: true}, true
 	}
 	// 独立 gitdir（子模块或 separate-git-dir）必须有配置与对象目录。
 	if !hasRegularFile(filepath.Join(target, "config")) || !isDir(filepath.Join(target, "objects")) {

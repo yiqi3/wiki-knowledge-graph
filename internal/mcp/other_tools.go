@@ -15,7 +15,7 @@ import (
 )
 
 func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
-	_, store, reg, err := openProject(deps.Config, in.ProjectID)
+	_, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}

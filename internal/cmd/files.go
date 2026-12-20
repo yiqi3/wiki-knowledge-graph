@@ -33,7 +33,7 @@ func runInit(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	defer reg.Close()
-	p, err := reg.RegisterProject(c.repo)
+	p, err := reg.RegisterWorkspace(c.repo)
 	if err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 		ExtraIgnoreDirs: cfg.Scan.ExtraIgnoreDirs,
 		MaxFileBytes:    cfg.Scan.MaxFileBytes,
 	})
-	store, err := storage.OpenProjectStore(dataDir, p.ProjectID)
+	p, store, err := storage.OpenWorkspace(dataDir, p.ProjectID, p.WorkspaceID)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 		return err
 	}
 	return printJSON(stdout, map[string]any{
-		"project_id": p.ProjectID, "sync": result, "scan": stats,
+		"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "sync": result, "scan": stats,
 	})
 }
 

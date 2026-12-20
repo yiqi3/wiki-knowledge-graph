@@ -78,6 +78,12 @@ icacls.exe config.yaml /inheritance:r /grant:r "${account}:(F)"
 
 同一 MCP 服务内，同项目的索引、维护和写入串行执行。不同项目共享 `max_concurrency` 个执行名额（默认 4）。`kb_index` 的 `status` 返回 `task.phase` 与 `task.waiting`。索引支持客户端取消，排队和执行共用 `task_timeout_seconds`（默认 300 秒），取消时索引事务回滚。独立进程间的写入仍由 SQLite 协调。
 
+## Git 工作区
+
+对每个 Git Worktree 分别执行本地 `init -repo` 或 STDIO 的 `kb_project.init`，保存返回的 `project_id` 和 `workspace_id`。主工作区的两个标识相同。关联工作区共享卡片、页面和项目记忆，使用独立的 SQLite 文件保存源码、全文索引和图谱。工作区移除后会拒绝用旧标识访问。
+
+CLI 扫描及检查用 `-repo` 指向具体工作区。MCP 的 `kb_project` 扫描和状态、`kb_index`、`kb_context`、`kb_changes`、`kb_graph`、`kb_session_close` 可带 `workspace_id`。省略时使用主工作区。知识维护仍属于项目，任一工作区关闭会话时可将共享知识标记为可能过期。
+
 ## 客户端工作流程
 
 [Repo Wiki Skill](skills/repo-wiki/SKILL.md) 可以单独复制到兼容客户端的技能目录，需要先连接本服务。支持开始任务、分析问题和结束任务三个流程。没有自动安装到用户环境。

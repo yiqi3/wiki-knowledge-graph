@@ -17,6 +17,7 @@ const schemaVersion = 7
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
+	shared    *Store
 	ctx       context.Context
 	pool      *sql.DB
 	db        executor
@@ -40,7 +41,11 @@ func OpenProjectStore(dataDir, projectID string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("创建项目目录失败: %w", err)
 	}
-	db, err := sql.Open("sqlite", sqliteDSN(filepath.Join(dir, "project.db")))
+	return openDatabase(filepath.Join(dir, "project.db"), projectID)
+}
+
+func openDatabase(file, projectID string) (*Store, error) {
+	db, err := sql.Open("sqlite", sqliteDSN(file))
 	if err != nil {
 		return nil, fmt.Errorf("打开项目数据库失败: %w", err)
 	}
@@ -193,6 +198,9 @@ func (s *Store) migrate() error {
 func (s *Store) Close() error {
 	if s == nil || s.pool == nil {
 		return nil
+	}
+	if s.shared != nil {
+		return errors.Join(s.pool.Close(), s.shared.Close())
 	}
 	return s.pool.Close()
 }

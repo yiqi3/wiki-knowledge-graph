@@ -27,7 +27,7 @@ func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallTo
 		if strings.TrimSpace(in.RepoRoot) == "" {
 			return errResult("init 需要 repo_root"), nil, nil
 		}
-		p, err := reg.RegisterProject(in.RepoRoot)
+		p, err := reg.RegisterWorkspace(in.RepoRoot)
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
@@ -47,7 +47,7 @@ func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallTo
 		}
 		return mustJSON(out), nil, nil
 	case "status", "stats", "scan":
-		p, store, reg2, err := openProject(deps.Config, in.ProjectID)
+		p, store, reg2, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
@@ -69,7 +69,7 @@ func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallTo
 		if err != nil {
 			return errResult("读取索引状态失败"), nil, nil
 		}
-		out := map[string]any{"project_id": p.ProjectID, "name": p.Name, "files": files, "docs": docs}
+		out := map[string]any{"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "name": p.Name, "files": files, "docs": docs}
 		if in.Action == "scan" {
 			out["scan"] = stats
 		}

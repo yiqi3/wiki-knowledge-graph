@@ -7,7 +7,7 @@ import (
 )
 
 func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolResult, any, error) {
-	p, store, reg, err := openProject(deps.Config, in.ProjectID)
+	p, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}
@@ -28,7 +28,7 @@ func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolRe
 		if err != nil {
 			return errResult("读取索引状态失败"), nil, nil
 		}
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": files, "docs": docs, "task": deps.tasks.status(p.ProjectID)}), nil, nil
+		return mustJSON(map[string]any{"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "files": files, "docs": docs, "task": deps.tasks.status(p.ProjectID)}), nil, nil
 	case "incremental":
 		before, _, err := store.IndexCounts()
 		if err != nil {
@@ -42,7 +42,7 @@ func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolRe
 		if err != nil {
 			return errResult("读取索引状态失败"), nil, nil
 		}
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": before, "files": after, "docs": docs, "mode": "incremental", "scan": stats}), nil, nil
+		return mustJSON(map[string]any{"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "action": in.Action, "files_before": before, "files": after, "docs": docs, "mode": "incremental", "scan": stats}), nil, nil
 	case "full", "rebuild":
 		before, _, err := store.IndexCounts()
 		if err != nil {
@@ -62,7 +62,7 @@ func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolRe
 			return errResult("读取索引状态失败"), nil, nil
 		}
 		return mustJSON(map[string]any{
-			"project_id": p.ProjectID, "action": in.Action, "mode": "full",
+			"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "action": in.Action, "mode": "full",
 			"files_before": before, "files": after, "docs": docs,
 			"files_removed": rebuild.Cleared.Files, "docs_removed": rebuild.Cleared.Docs,
 			"graph_nodes_removed": rebuild.Cleared.GraphNodes, "graph_edges_removed": rebuild.Cleared.GraphEdges,

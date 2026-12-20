@@ -15,10 +15,11 @@ import (
 
 // Project 是一个已注册仓库的稳定身份。
 type Project struct {
-	ProjectID string `json:"project_id"`
-	RepoRoot  string `json:"repo_root"`
-	Name      string `json:"name"`
-	CreatedAt string `json:"created_at"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	ProjectID   string `json:"project_id"`
+	RepoRoot    string `json:"repo_root"`
+	Name        string `json:"name"`
+	CreatedAt   string `json:"created_at"`
 }
 
 // Registry 保存全部项目的注册信息。

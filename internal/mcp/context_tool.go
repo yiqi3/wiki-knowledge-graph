@@ -14,7 +14,7 @@ func handleContext(ctx context.Context, deps Deps, in contextInput) (*mcp.CallTo
 	if strings.TrimSpace(in.Query) == "" {
 		return errResult("query 不能为空"), nil, nil
 	}
-	_, store, reg, err := openProject(deps.Config, in.ProjectID)
+	_, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}

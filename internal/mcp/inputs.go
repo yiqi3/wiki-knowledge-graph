@@ -3,6 +3,7 @@ package mcp
 
 // contextInput 对应 kb_context。
 type contextInput struct {
+	WorkspaceID      string `json:"workspace_id,omitempty"`
 	ProjectID        string `json:"project_id,omitempty"`
 	Query            string `json:"query"`
 	TaskType         string `json:"task_type,omitempty"`
@@ -15,16 +16,18 @@ type contextInput struct {
 }
 
 type projectInput struct {
-	Action    string `json:"action"`
-	ProjectID string `json:"project_id,omitempty"`
-	RepoRoot  string `json:"repo_root,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	Action      string `json:"action"`
+	ProjectID   string `json:"project_id,omitempty"`
+	RepoRoot    string `json:"repo_root,omitempty"`
 }
 
 type changesInput struct {
-	ProjectID string `json:"project_id,omitempty"`
-	Action    string `json:"action"`
-	Base      string `json:"base,omitempty"`
-	Target    string `json:"target,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	Action      string `json:"action"`
+	Base        string `json:"base,omitempty"`
+	Target      string `json:"target,omitempty"`
 }
 
 type knowledgeWriteInput struct {
@@ -50,18 +53,21 @@ type memoryInput struct {
 }
 
 type graphInput struct {
-	ProjectID string `json:"project_id,omitempty"`
-	Action    string `json:"action"`
-	Node      string `json:"node,omitempty"`
-	Depth     int    `json:"depth,omitempty"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	Action      string `json:"action"`
+	Node        string `json:"node,omitempty"`
+	Depth       int    `json:"depth,omitempty"`
 }
 
 type indexInput struct {
-	ProjectID string `json:"project_id,omitempty"`
-	Action    string `json:"action"`
+	WorkspaceID string `json:"workspace_id,omitempty"`
+	ProjectID   string `json:"project_id,omitempty"`
+	Action      string `json:"action"`
 }
 
 type sessionCloseInput struct {
+	WorkspaceID     string   `json:"workspace_id,omitempty"`
 	ProjectID       string   `json:"project_id,omitempty"`
 	Query           string   `json:"query,omitempty"`
 	ChangedFiles    []string `json:"changed_files,omitempty"`

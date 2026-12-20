@@ -9,7 +9,7 @@ import (
 func (s *Store) RelatedHistory(keys, paths []string, limit int) ([]model.DocMeta, error) {
 	a, _ := json.Marshal(keys)
 	b, _ := json.Marshal(paths)
-	rows, err := s.db.Query(`WITH direct AS (SELECT value FROM json_each(?)),
+	rows, err := s.Shared().db.Query(`WITH direct AS (SELECT value FROM json_each(?)),
         paths AS (SELECT value FROM json_each(?))
         SELECT m.key,m.version,m.status,d.title,coalesce(nullif(m.summary,''),d.body),m.basis,m.source_files
         FROM doc_meta m JOIN docs d ON m.key=d.key

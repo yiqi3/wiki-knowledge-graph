@@ -9,16 +9,24 @@ type DocReference struct {
 }
 
 func (s *Store) DocReferences(paths []string) ([]DocReference, error) {
+	refs, err := s.references(paths, false)
+	if err != nil || s.shared == nil {
+		return refs, err
+	}
+	knowledge, err := s.shared.references(nil, true)
+	return append(refs, knowledge...), err
+}
+func (s *Store) references(paths []string, shared bool) ([]DocReference, error) {
 	data, _ := json.Marshal(paths)
 	rows, err := s.db.Query(`SELECT d.key,d.path,d.kind,coalesce(m.status,''),coalesce(m.source_files,'[]')
         FROM docs d LEFT JOIN doc_meta m ON m.key=d.key
-        WHERE d.kind<>'file' OR d.key IN (SELECT 'file:'||value FROM json_each(?))
-        OR m.key IS NOT NULL ORDER BY d.key`, string(data))
+        WHERE d.kind<>'file' OR (?=0 AND d.key IN (SELECT 'file:'||value FROM json_each(?))
+        ) ORDER BY d.key`, shared, string(data))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var refs []DocReference
+	refs := []DocReference{}
 	for rows.Next() {
 		var r DocReference
 		var sources string

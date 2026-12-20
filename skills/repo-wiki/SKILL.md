@@ -7,7 +7,7 @@ description: 在已连接 Repo Wiki MCP 的代码项目中定位实现、分析�
 
 ## 开始任务
 
-用 `kb_project` 的 `list` 确认项目。后续请求带上对应的 `project_id`。项目重名且无法区分时先核实身份，避免跨项目读写。项目未注册时，获授权后可通过本地 STDIO 的 `init` 指定 `repo_root`，再执行 `scan`。HTTP 仅使用已注册的项目。
+用 `kb_project` 的 `list` 确认项目。后续请求带上对应的 `project_id`。在 Git Worktree 中，还要为扫描、索引、上下文、图谱、变更和会话结束传入本地初始化返回的 `workspace_id`，否则默认使用主工作区。项目重名且无法区分时先核实身份，避免跨项目读写。项目未注册时，获授权后可通过本地 STDIO 的 `init` 指定 `repo_root`，再执行 `scan`。HTTP 仅使用已注册的项目。
 
 以用户问题为 `query` 调用一次 `kb_context`。保留标识符大小写。需要调用关系或已有决策时分别开启 `include_relations` 或 `include_history`。先看核心知识、文件、状态和缺口，再决定是否需要源码。
 

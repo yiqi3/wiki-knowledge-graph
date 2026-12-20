@@ -10,7 +10,7 @@ import (
 )
 
 func handleSessionClose(ctx context.Context, deps Deps, in sessionCloseInput) (*mcp.CallToolResult, any, error) {
-	p, store, reg, err := openProject(deps.Config, in.ProjectID)
+	p, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}
