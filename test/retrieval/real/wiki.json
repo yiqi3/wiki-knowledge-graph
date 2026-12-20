@@ -1,0 +1,285 @@
+{
+  "project": "wiki",
+  "questions": [
+    {
+      "id": "w01",
+      "kind": "impact",
+      "query": "检查 GetDoc 的所有声明和使用，哪些文件会受接口变化影响？",
+      "ref": "GetDoc",
+      "evidence": ["internal/context/focus.go#GetDoc", "internal/lifecycle/rollback.go#GetDoc", "internal/lifecycle/write.go#GetDoc", "internal/mcp/rollback.go#GetDoc", "internal/storage/docs.go#GetDoc"],
+      "basis": "读文档的接口断言、写入和回滚的旧文档读取与存储方法。"
+    },
+    {
+      "id": "w02",
+      "kind": "impact",
+      "query": "调整 InspectRepoRoot 会影响哪些仓库识别和注册路径？包含定义。",
+      "ref": "InspectRepoRoot",
+      "evidence": ["internal/security/git.go#InspectRepoRoot", "internal/security/path.go#InspectRepoRoot", "internal/storage/identity.go#InspectRepoRoot", "internal/storage/register.go#InspectRepoRoot", "internal/storage/workspace.go#InspectRepoRoot"],
+      "basis": "仓库布局检查、标记识别、注册和工作区复核。"
+    },
+    {
+      "id": "w03",
+      "kind": "impact",
+      "query": "哪些非测试源码定义或使用 ListProjects 来列出或解析项目？",
+      "ref": "ListProjects",
+      "evidence": ["internal/cmd/project.go#ListProjects", "internal/mcp/helpers.go#ListProjects", "internal/mcp/project_tool.go#ListProjects", "internal/mcp/resources.go#ListProjects", "internal/storage/registry.go#ListProjects"],
+      "basis": "CLI、MCP 工具及资源共用注册表。"
+    },
+    {
+      "id": "w04",
+      "kind": "impact",
+      "query": "改 NormalizeText 的分词行为时需要检查定义以及哪些调用文件？",
+      "ref": "NormalizeText",
+      "evidence": ["internal/incremental/docs.go#NormalizeText", "internal/lifecycle/rollback.go#NormalizeText", "internal/lifecycle/write.go#NormalizeText", "internal/migrate/docs.go#NormalizeText", "internal/retrieval/normalize.go#NormalizeText"],
+      "basis": "新建文件文档、版本恢复、知识写入及迁移都需要统一规范化。"
+    },
+    {
+      "id": "w05",
+      "kind": "impact",
+      "query": "OpenRegistry 的实现与所有引用分布在哪些地方？",
+      "ref": "OpenRegistry",
+      "evidence": ["internal/cmd/project.go#OpenRegistry", "internal/mcp/helpers.go#OpenRegistry", "internal/storage/registry.go#OpenRegistry", "internal/storage/store.go#OpenRegistry", "internal/storage/workspace.go#OpenRegistry"],
+      "basis": "两个入口、注册表和项目库、工作区打开过程。"
+    },
+    {
+      "id": "w06",
+      "kind": "impact",
+      "query": "如果改动 SearchDocs 的接口签名，哪些文件声明或使用这个名字？",
+      "ref": "SearchDocs",
+      "evidence": ["internal/context/candidates.go#SearchDocs", "internal/context/engine.go#SearchDocs", "internal/context/terms.go#SearchDocs", "internal/context/types.go#SearchDocs", "internal/storage/docs.go#SearchDocs"],
+      "basis": "含接口与空存储实现、候选召回、别名查询及底层全文检索。"
+    },
+    {
+      "id": "w07",
+      "kind": "impact",
+      "query": "修改 UpsertDocs 后，哪几处写文档的实现和调用需要复查？",
+      "ref": "UpsertDocs",
+      "evidence": ["internal/incremental/sync.go#UpsertDocs", "internal/lifecycle/rollback.go#UpsertDocs", "internal/lifecycle/write.go#UpsertDocs", "internal/migrate/io.go#UpsertDocs", "internal/storage/docs.go#UpsertDocs"],
+      "basis": "同步、回滚、写入、迁移和索引实现。"
+    },
+    {
+      "id": "w08",
+      "kind": "impact",
+      "query": "要统一 TokenBudget 的默认值和传递，哪些源码定义或引用它？",
+      "ref": "TokenBudget",
+      "evidence": ["internal/config/config.go#TokenBudget", "internal/context/budget.go#TokenBudget", "internal/context/types.go#TokenBudget", "internal/mcp/context_tool.go#TokenBudget", "internal/mcp/inputs.go#TokenBudget"],
+      "basis": "配置、协议输入、工具装配、上下文请求和预算决策。"
+    },
+    {
+      "id": "w09",
+      "kind": "impact",
+      "query": "精确符号排序标志 ExactSymbol 的声明和所有使用在哪？",
+      "ref": "ExactSymbol",
+      "evidence": ["internal/context/candidates.go#ExactSymbol", "internal/context/focus.go#ExactSymbol", "internal/model/model.go#ExactSymbol", "internal/retrieval/rank.go#ExactSymbol", "internal/storage/symbols.go#ExactSymbol"],
+      "basis": "候选、意图过滤、命中模型、排序和来源构造。"
+    },
+    {
+      "id": "w10",
+      "kind": "impact",
+      "query": "贡献日志 KnowledgeLog 的结构、写入和存储涉及哪些文件？",
+      "ref": "KnowledgeLog",
+      "evidence": ["internal/lifecycle/rollback.go#KnowledgeLog", "internal/lifecycle/status.go#KnowledgeLog", "internal/lifecycle/write.go#KnowledgeLog", "internal/model/model.go#KnowledgeLog", "internal/storage/lifecycle_store.go#KnowledgeLog"],
+      "basis": "回滚、状态变化、知识写入都保存贡献记录。"
+    },
+    {
+      "id": "w11",
+      "kind": "impact",
+      "query": "如果调整 StatusDeprecated 的处理，需要检查哪些声明和引用？",
+      "ref": "StatusDeprecated",
+      "evidence": ["internal/lifecycle/impact.go#StatusDeprecated", "internal/lifecycle/status.go#StatusDeprecated", "internal/model/model.go#StatusDeprecated", "internal/storage/docs.go#StatusDeprecated", "internal/storage/history.go#StatusDeprecated", "internal/storage/lifecycle_store.go#StatusDeprecated"],
+      "basis": "状态常量、失效流转、影响分析及三处读取过滤。"
+    },
+    {
+      "id": "w12",
+      "kind": "workflow",
+      "query": "之前移动被调用函数会丢边，查找 updateGraph、incomingCalls、CallSitesFor、resolveCalls 和 IncrementalIndex 的实现，以及发起同步的 syncEntries。",
+      "evidence": ["internal/graph/incremental.go#updateGraph", "internal/graph/calls.go#incomingCalls", "internal/storage/calls.go#CallSitesFor", "internal/graph/resolve.go#resolveCalls", "internal/incremental/sync.go#syncEntries"],
+      "basis": "历史修复通过缓存调用点重连未变文件，两个图谱入口同文件。"
+    },
+    {
+      "id": "w13",
+      "kind": "workflow",
+      "query": "从工具到存储排查知识过期，handleSessionClose、CloseSession、AnalyzeImpact、markStale、SetDocStatus 分别在哪里实现？",
+      "evidence": ["internal/mcp/session_close_tool.go#handleSessionClose", "internal/lifecycle/close.go#CloseSession", "internal/lifecycle/impact.go#AnalyzeImpact", "internal/lifecycle/status.go#markStale", "internal/storage/lifecycle_store.go#SetDocStatus"],
+      "basis": "工具调用生命周期服务，根据影响分析在事务内设置状态。"
+    },
+    {
+      "id": "w14",
+      "kind": "workflow",
+      "query": "任务上下文从查询到结果，handleContext、Build、candidates、Rank 和 addRanked 的定义在哪？",
+      "evidence": ["internal/mcp/context_tool.go#handleContext", "internal/context/engine.go#Build", "internal/context/candidates.go#candidates", "internal/retrieval/rank.go#Rank", "internal/context/items.go#addRanked"],
+      "basis": "核对工具入口、上下文引擎、候选、排序与预算装入。"
+    },
+    {
+      "id": "w15",
+      "kind": "workflow",
+      "query": "维护上下文缓存时，找 contextKey、handleContext、Revision、NewServer 和项目库的 schemaVersion 各自的定义。",
+      "evidence": ["internal/mcp/context_cache.go#contextKey", "internal/mcp/context_tool.go#handleContext", "internal/storage/revisions.go#Revision", "internal/mcp/server.go#NewServer", "internal/storage/store.go#schemaVersion"],
+      "basis": "缓存键、工具、版本触发器、服务初始化及升级入口。"
+    },
+    {
+      "id": "w16",
+      "kind": "workflow",
+      "query": "排查索引任务排队与超时，列出 TaskTimeoutSeconds 所在的配置定义、invoke、acquire、handleIndex 和 scanInto 的实现位置。",
+      "evidence": ["internal/config/config.go#TaskTimeoutSeconds", "internal/mcp/invoke.go#invoke", "internal/mcp/scheduler.go#acquire", "internal/mcp/index_tool.go#handleIndex", "internal/mcp/project_tool.go#scanInto"],
+      "basis": "时限配置与工具入口、项目队列、索引操作及扫描执行。"
+    },
+    {
+      "id": "w17",
+      "kind": "workflow",
+      "query": "审查知识回滚路径，rollbackKnowledge、restoreVersion、GetDocVersion、UpsertDocs 和 AppendLog 各在哪里实现？",
+      "evidence": ["internal/mcp/rollback.go#rollbackKnowledge", "internal/lifecycle/rollback.go#restoreVersion", "internal/storage/version_store.go#GetDocVersion", "internal/storage/docs.go#UpsertDocs", "internal/storage/lifecycle_store.go#AppendLog"],
+      "basis": "回滚需要恢复版本、同步正文索引并记录贡献日志。"
+    },
+    {
+      "id": "w18",
+      "kind": "lookup",
+      "query": "上下文缓存的 contextKey 在哪里定义？",
+      "evidence": ["internal/mcp/context_cache.go#contextKey"],
+      "basis": "区分请求参数和索引版本的缓存键。"
+    },
+    {
+      "id": "w19",
+      "kind": "lookup",
+      "query": "哪些文件调用 incremental.Sync？",
+      "evidence": ["internal/cmd/files.go#Sync", "internal/mcp/project_tool.go#Sync"],
+      "basis": "CLI 同步入口和 MCP 扫描入口显式使用包限定调用。"
+    },
+    {
+      "id": "w20",
+      "kind": "lookup",
+      "query": "如何修改工作区有效性检查 validLinked 的实现？",
+      "evidence": ["internal/storage/workspace.go#validLinked"],
+      "basis": "复核 Git 公共目录和项目标记。"
+    },
+    {
+      "id": "w21",
+      "kind": "lookup",
+      "query": "任务超时秒数 task_timeout_seconds 的配置在哪定义？",
+      "evidence": ["internal/config/config.go#TaskTimeoutSeconds"],
+      "basis": "配置结构的 YAML 字段。"
+    },
+    {
+      "id": "w22",
+      "kind": "lookup",
+      "query": "谁调用 SaveCallSites 来保存可重连的静态关系？",
+      "evidence": ["internal/graph/calls.go#SaveCallSites"],
+      "basis": "保存调用点的直接调用方。"
+    },
+    {
+      "id": "w23",
+      "kind": "lookup",
+      "query": "文档过期时谁调用 MarkPossiblyStale？",
+      "evidence": ["internal/lifecycle/close.go#MarkPossiblyStale", "internal/mcp/other_tools.go#MarkPossiblyStale"],
+      "basis": "自动会话收尾和显式维护工具两条入口。"
+    },
+    {
+      "id": "w24",
+      "kind": "lookup",
+      "query": "写入时阻止覆盖已验证知识的 canOverrideVerified 在哪实现？",
+      "evidence": ["internal/lifecycle/write.go#canOverrideVerified"],
+      "basis": "保护已有知识的写入判定。"
+    },
+    {
+      "id": "w25",
+      "kind": "lookup",
+      "query": "HTTP 端口和认证令牌在哪里配置？",
+      "evidence": ["internal/config/config.go#AuthToken"],
+      "basis": "配置类型和默认值共用一个文件。"
+    },
+    {
+      "id": "w26",
+      "kind": "lookup",
+      "query": "从哪里读取旧版模块索引的元数据？",
+      "scope": "path:internal/migrate",
+      "evidence": ["internal/migrate/modules.go#GetModuleMeta"],
+      "basis": "限定旧知识迁移目录，模块索引在此解析和合并。"
+    },
+    {
+      "id": "w27",
+      "kind": "lookup",
+      "query": "树缓存达到容量后在哪里淘汰？",
+      "scope": "path:internal/graph",
+      "evidence": ["internal/graph/ast_cache.go#treeCache"],
+      "basis": "语法树按容量与节点数淘汰。"
+    },
+    {
+      "id": "w28",
+      "kind": "lookup",
+      "query": "Windows 上配置文件的权限检查在哪里实现？",
+      "evidence": ["internal/config/permissions_windows.go#DACL"],
+      "basis": "配置的所有者和访问权限由平台专用文件核对。"
+    },
+    {
+      "id": "w29",
+      "kind": "reject",
+      "query": "谁调用不存在的 UpsertDocsAsync？",
+      "evidence": [],
+      "basis": "不存在此异步接口。"
+    },
+    {
+      "id": "w30",
+      "kind": "reject",
+      "query": "NewMemoryEventStore 在哪里实现？",
+      "evidence": [],
+      "basis": "属于外部 SDK，不能在 Repo Wiki 本身命中。"
+    },
+    {
+      "id": "w31",
+      "kind": "reject",
+      "query": "谁调用 incremental.Sync？",
+      "scope": "path:internal/storage",
+      "evidence": [],
+      "basis": "存储层不负责调用增量索引。"
+    },
+    {
+      "id": "w32",
+      "kind": "reject",
+      "query": "如何更改 MaxUnboundedSearchResults 的配置？",
+      "evidence": [],
+      "basis": "不要只依据通用配置字样接受未知标识符。"
+    }
+  ],
+  "chains": [
+    {
+      "id": "large-r1",
+      "nodes": ["internal/mcp/context_tool.go#handleContext", "internal/context/engine.go#New"],
+      "basis": "工具显式构造上下文引擎，目标限定 context 包。"
+    },
+    {
+      "id": "large-r2",
+      "nodes": ["internal/incremental/sync.go#Sync", "internal/incremental/sync.go#syncEntries", "internal/incremental/sync.go#applyFilesAndDocs", "internal/storage/docs.go#UpsertDocs"],
+      "basis": "事务内由分批写入步骤维护全文索引。"
+    },
+    {
+      "id": "large-r3",
+      "nodes": ["internal/context/engine.go#Build", "internal/retrieval/normalize.go#NormalizeQuery"],
+      "basis": "构造上下文前规范化查询。"
+    },
+    {
+      "id": "large-r4",
+      "nodes": ["internal/context/engine.go#Build", "internal/retrieval/rank.go#Rank"],
+      "basis": "对候选执行排序。"
+    },
+    {
+      "id": "large-r5",
+      "nodes": ["internal/lifecycle/status.go#MarkPossiblyStale", "internal/lifecycle/status.go#markStale", "internal/storage/lifecycle_store.go#AppendLog"],
+      "basis": "过期状态和日志在事务内部写入。"
+    },
+    {
+      "id": "wiki-c6",
+      "nodes": ["internal/mcp/session_close_tool.go#handleSessionClose", "internal/lifecycle/close.go#CloseSession", "internal/lifecycle/impact.go#AnalyzeImpact"],
+      "basis": "会话收尾先分析知识影响。"
+    },
+    {
+      "id": "wiki-c7",
+      "nodes": ["internal/incremental/sync.go#syncEntries", "internal/graph/incremental.go#IncrementalIndex", "internal/graph/incremental.go#updateGraph", "internal/graph/calls.go#incomingCalls", "internal/storage/calls.go#CallSitesFor"],
+      "basis": "增量图谱通过入口、更新、重连和存储查询恢复未变调用点。"
+    },
+    {
+      "id": "wiki-c8",
+      "nodes": ["internal/mcp/context_tool.go#handleContext", "internal/context/engine.go#Build", "internal/context/candidates.go#candidates"],
+      "basis": "上下文构建过程的候选召回。"
+    }
+  ]
+}

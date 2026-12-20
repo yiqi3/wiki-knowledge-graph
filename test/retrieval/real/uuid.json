@@ -1,0 +1,111 @@
+{
+  "project": "uuid",
+  "questions": [
+    {
+      "id": "u01",
+      "kind": "workflow",
+      "query": "要检查所有时间型 UUID 的实现，版本 1、6、7 的生成器、时钟和节点号分别在哪些文件？",
+      "evidence": ["version1.go#NewUUID", "version6.go#NewV6", "version7.go#NewV7", "time.go#GetTime", "node.go#NodeID"],
+      "basis": "比对三种版本的生成入口，前两种读取公共时钟和节点，版本 7 另维护毫秒序列。"
+    },
+    {
+      "id": "u02",
+      "kind": "workflow",
+      "query": "从 UUID 字符串读入到写回数据库，想一起看解析、十六进制转换、文本编解码、SQL 扫描和空值处理。",
+      "evidence": ["uuid.go#Parse", "util.go#xtob", "marshal.go#UnmarshalText", "sql.go#Scan", "null.go#NullUUID"],
+      "basis": "Parse 按字节解析，xtob 做十六进制转换，普通和可空类型分别适配文本与 SQL。"
+    },
+    {
+      "id": "u03",
+      "kind": "workflow",
+      "query": "检查 UUID 各种生成方式，DCE、名字散列、随机数和三个时间版本的入口各在哪？",
+      "evidence": ["dce.go#NewDCESecurity", "hash.go#NewHash", "version4.go#NewRandom", "version1.go#NewUUID", "version6.go#NewV6", "version7.go#NewV7"],
+      "basis": "覆盖 DCE 安全标识、命名空间版本、随机版本和三个带时间的生成文件。"
+    },
+    {
+      "id": "u04",
+      "kind": "workflow",
+      "query": "UUID 节点接口在不同平台如何选择？找出 NodeID 管理、两套 getHardwareInterface 和用节点号的两个生成器。",
+      "evidence": ["node.go#NodeID", "node_js.go#getHardwareInterface", "node_net.go#getHardwareInterface", "version1.go#NewUUID", "version6.go#NewV6"],
+      "basis": "节点状态、JS 与原生平台各自的接口实现，以及直接填入节点字节的两个构造器。"
+    },
+    {
+      "id": "u05",
+      "kind": "lookup",
+      "query": "NewV7FromReader 在哪里实现？",
+      "evidence": ["version7.go#NewV7FromReader"],
+      "basis": "指定随机源的版本 7 构造器。"
+    },
+    {
+      "id": "u06",
+      "kind": "lookup",
+      "query": "数据库中的可空 UUID 类型 NullUUID 在哪里定义？",
+      "evidence": ["null.go#NullUUID"],
+      "basis": "空值标志和 Scan 实现在同一文件。"
+    },
+    {
+      "id": "u07",
+      "kind": "lookup",
+      "query": "哪些文件调用 GetTime？",
+      "evidence": ["version1.go#GetTime", "version6.go#GetTime"],
+      "basis": "两个生成器直接读取公共时间。"
+    },
+    {
+      "id": "u08",
+      "kind": "lookup",
+      "query": "如何修改 SetNodeInterface 的实现？",
+      "evidence": ["node.go#SetNodeInterface"],
+      "basis": "负责选择网卡接口的函数和节点状态同文件。"
+    },
+    {
+      "id": "u09",
+      "kind": "lookup",
+      "query": "字符串长度不对时，IsInvalidLengthError 在哪里定义？",
+      "evidence": ["uuid.go#IsInvalidLengthError"],
+      "basis": "判断长度错误的公开入口。"
+    },
+    {
+      "id": "u10",
+      "kind": "lookup",
+      "query": "哪些地方实现了 MarshalText 方法？",
+      "evidence": ["marshal.go#MarshalText", "null.go#MarshalText"],
+      "basis": "普通 UUID 和可空包装各有实现。"
+    },
+    {
+      "id": "u11",
+      "kind": "reject",
+      "query": "哪些文件调用 NewStreamableHTTPHandler？",
+      "evidence": [],
+      "basis": "该标识仅出现在另一个项目。"
+    },
+    {
+      "id": "u12",
+      "kind": "reject",
+      "query": "NewV9FromReader 的定义在哪里？",
+      "evidence": [],
+      "basis": "版本 9 构造器不存在。"
+    }
+  ],
+  "chains": [
+    {
+      "id": "uuid-c1",
+      "nodes": ["dce.go#NewDCEPerson", "dce.go#NewDCESecurity", "version1.go#NewUUID", "time.go#GetTime"],
+      "basis": "人员标识经 DCE 构造器创建版本 1 标识再读取时间。"
+    },
+    {
+      "id": "uuid-c2",
+      "nodes": ["version7.go#NewV7", "version7.go#makeV7", "version7.go#getV7Time"],
+      "basis": "版本 7 的时间字段在编码阶段获取。"
+    },
+    {
+      "id": "uuid-c3",
+      "nodes": ["version7.go#NewV7FromReader", "version4.go#NewRandomFromReader"],
+      "basis": "带随机源的版本 7 复用原有随机读取函数。"
+    },
+    {
+      "id": "uuid-c4",
+      "nodes": ["sql.go#Scan", "uuid.go#Parse"],
+      "basis": "数据库字符串交给通用解析器。"
+    }
+  ]
+}

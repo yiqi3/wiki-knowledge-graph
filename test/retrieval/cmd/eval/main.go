@@ -20,9 +20,12 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) >= 2 && os.Args[1] == "real" {
+		return runReal(os.Args[2:])
+	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 2 || os.Args[1] != "tasks" {
-			return fmt.Errorf("用法：eval [tasks]")
+			return fmt.Errorf("用法：eval [tasks | real [-check]]")
 		}
 		report, err := quality.SummarizeTasks(os.Stdin)
 		if err != nil {

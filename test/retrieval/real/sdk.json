@@ -1,0 +1,255 @@
+{
+  "project": "sdk",
+  "questions": [
+    {
+      "id": "s01",
+      "kind": "impact",
+      "query": "哪些文件定义或使用 AddReceivingMiddleware 注册接收中间件？",
+      "ref": "AddReceivingMiddleware",
+      "evidence": ["examples/auth/server/main.go#AddReceivingMiddleware", "examples/http/main.go#AddReceivingMiddleware", "examples/server/middleware/main.go#AddReceivingMiddleware", "mcp/client.go#AddReceivingMiddleware", "mcp/server.go#AddReceivingMiddleware"],
+      "basis": "客户端与服务端注册 API 及三个独立示例。"
+    },
+    {
+      "id": "s02",
+      "kind": "impact",
+      "query": "变更 NewInMemoryTransports，会涉及哪些非测试源码和示例？",
+      "ref": "NewInMemoryTransports",
+      "evidence": ["examples/server/basic/main.go#NewInMemoryTransports", "examples/server/custom-method/main.go#NewInMemoryTransports", "examples/server/elicitation/main.go#NewInMemoryTransports", "examples/server/middleware/main.go#NewInMemoryTransports", "mcp/transport.go#NewInMemoryTransports"],
+      "basis": "内存传输构造器与四个服务示例。"
+    },
+    {
+      "id": "s03",
+      "kind": "impact",
+      "query": "列出 GetAuthServerMetadata 的声明和各授权模式里的引用。",
+      "ref": "GetAuthServerMetadata",
+      "evidence": ["auth/authorization_code.go#GetAuthServerMetadata", "auth/extauth/client_credentials.go#GetAuthServerMetadata", "auth/extauth/enterprise_handler.go#GetAuthServerMetadata", "auth/extauth/oidc_login.go#GetAuthServerMetadata", "auth/shared.go#GetAuthServerMetadata"],
+      "basis": "公共发现逻辑与四种调用场景。"
+    },
+    {
+      "id": "s04",
+      "kind": "impact",
+      "query": "初始化协商和请求头里的 ProtocolVersion 标识符在哪些文件使用或定义？",
+      "ref": "ProtocolVersion",
+      "evidence": ["mcp/client.go#ProtocolVersion", "mcp/protocol.go#ProtocolVersion", "mcp/server.go#ProtocolVersion", "mcp/shared.go#ProtocolVersion", "mcp/streamable.go#ProtocolVersion"],
+      "basis": "客户端、服务端、协议类型、共享代码和 HTTP 传输。"
+    },
+    {
+      "id": "s05",
+      "kind": "impact",
+      "query": "若修改 CompleteRequest 的请求类型，要核对哪些文件？",
+      "ref": "CompleteRequest",
+      "evidence": ["conformance/everything-server/main.go#CompleteRequest", "examples/server/completion/main.go#CompleteRequest", "examples/server/everything/main.go#CompleteRequest", "mcp/requests.go#CompleteRequest", "mcp/server.go#CompleteRequest"],
+      "basis": "请求别名、服务端实现、补全样例和一致性运行程序。"
+    },
+    {
+      "id": "s06",
+      "kind": "impact",
+      "query": "进度通知参数 ProgressNotificationParams 在哪些地方定义或使用？",
+      "ref": "ProgressNotificationParams",
+      "evidence": ["conformance/everything-server/main.go#ProgressNotificationParams", "mcp/client.go#ProgressNotificationParams", "mcp/protocol.go#ProgressNotificationParams", "mcp/requests.go#ProgressNotificationParams", "mcp/server.go#ProgressNotificationParams"],
+      "basis": "包含请求、协议声明、客户端接收、服务端发送及示范调用。"
+    },
+    {
+      "id": "s07",
+      "kind": "impact",
+      "query": "要改 GetPromptRequest 的结构，需要检查哪些非测试文件？",
+      "ref": "GetPromptRequest",
+      "evidence": ["conformance/everything-server/main.go#GetPromptRequest", "examples/server/everything/main.go#GetPromptRequest", "mcp/prompt.go#GetPromptRequest", "mcp/requests.go#GetPromptRequest", "mcp/server.go#GetPromptRequest"],
+      "basis": "请求别名和回调 API 以及两处服务实现。"
+    },
+    {
+      "id": "s08",
+      "kind": "impact",
+      "query": "哪些源码和示例声明或调用 ListTools 方法？",
+      "ref": "ListTools",
+      "evidence": ["conformance/everything-client/main.go#ListTools", "examples/auth/client/main.go#ListTools", "examples/auth/enterprise/main.go#ListTools", "examples/http/main.go#ListTools", "mcp/client.go#ListTools"],
+      "basis": "客户端方法与实际调用点，区分首字母小写的服务端方法。"
+    },
+    {
+      "id": "s09",
+      "kind": "impact",
+      "query": "改资源模板的 URITemplate 字段会影响哪些代码？",
+      "ref": "URITemplate",
+      "evidence": ["conformance/everything-server/main.go#URITemplate", "examples/server/everything/main.go#URITemplate", "mcp/protocol.go#URITemplate", "mcp/resource.go#URITemplate", "mcp/server.go#URITemplate"],
+      "basis": "资源模板声明、服务处理、匹配逻辑和两个示例。"
+    },
+    {
+      "id": "s10",
+      "kind": "impact",
+      "query": "查找所有使用或定义 UnmarshalUseNumber 的非测试文件。",
+      "ref": "UnmarshalUseNumber",
+      "evidence": ["internal/json/json.go#UnmarshalUseNumber", "internal/jsonrpc2/messages.go#UnmarshalUseNumber", "mcp/protocol.go#UnmarshalUseNumber", "mcp/tool.go#UnmarshalUseNumber", "mcp/transport.go#UnmarshalUseNumber"],
+      "basis": "保留数值类型的 JSON 读入涉及内部实现和协议层。"
+    },
+    {
+      "id": "s11",
+      "kind": "impact",
+      "query": "调整 IsLoopback 的判断时，哪些源码包含实现或使用位置？",
+      "ref": "IsLoopback",
+      "evidence": ["auth/authorization_code.go#IsLoopback", "internal/util/net.go#IsLoopback", "mcp/sse.go#IsLoopback", "mcp/streamable.go#IsLoopback", "oauthex/oauth2.go#IsLoopback"],
+      "basis": "网络判断、两种传输和认证入口。"
+    },
+    {
+      "id": "s12",
+      "kind": "impact",
+      "query": "DecodeMessage 的定义和使用涵盖哪些底层实现、传输与示例？",
+      "ref": "DecodeMessage",
+      "evidence": ["examples/server/custom-transport/main.go#DecodeMessage", "internal/jsonrpc2/messages.go#DecodeMessage", "jsonrpc/jsonrpc.go#DecodeMessage", "mcp/sse.go#DecodeMessage", "mcp/streamable.go#DecodeMessage", "mcp/transport.go#DecodeMessage"],
+      "basis": "包括 JSON-RPC 的公共层、内部层与传输层。"
+    },
+    {
+      "id": "s13",
+      "kind": "workflow",
+      "query": "排查工具执行时的参数验证，找出 CallTool、callTool、CallToolParams、ToolHandler 和 CallToolRequest 的声明。",
+      "scope": "path:mcp",
+      "evidence": ["mcp/client.go#CallTool", "mcp/server.go#callTool", "mcp/protocol.go#CallToolParams", "mcp/tool.go#ToolHandler", "mcp/requests.go#CallToolRequest"],
+      "basis": "客户端和服务端方法、协议参数、处理器及请求别名。"
+    },
+    {
+      "id": "s14",
+      "kind": "workflow",
+      "query": "在 SDK 核心包里跟踪日志等级设置，从 SetLoggingLevel 到 setLevel、LoggingLevel、LoggingHandler、ServerSessionState 分别在哪？",
+      "scope": "path:mcp",
+      "evidence": ["mcp/client.go#SetLoggingLevel", "mcp/server.go#setLevel", "mcp/protocol.go#LoggingLevel", "mcp/logging.go#LoggingHandler", "mcp/session.go#ServerSessionState"],
+      "basis": "两端设置入口、协议等级、日志处理器和持久化的会话状态。"
+    },
+    {
+      "id": "s15",
+      "kind": "workflow",
+      "query": "想核对四种传输和客户端启动，StdioTransport、CommandTransport、SSEHandler、StreamableHTTPHandler 和 NewClient 各在哪里定义？",
+      "scope": "path:mcp",
+      "evidence": ["mcp/transport.go#StdioTransport", "mcp/cmd.go#CommandTransport", "mcp/sse.go#SSEHandler", "mcp/streamable.go#StreamableHTTPHandler", "mcp/client.go#NewClient"],
+      "basis": "标准输入输出、子进程、事件流、双向 HTTP 和客户端构造器。"
+    },
+    {
+      "id": "s16",
+      "kind": "workflow",
+      "query": "查找文件资源读取链路的入口和类型，ReadResource、readResource、readFileResource、ReadResourceParams 与 ReadResourceRequest 的定义在哪？",
+      "scope": "path:mcp",
+      "evidence": ["mcp/client.go#ReadResource", "mcp/server.go#readResource", "mcp/resource.go#readFileResource", "mcp/protocol.go#ReadResourceParams", "mcp/requests.go#ReadResourceRequest"],
+      "basis": "客户端发起、服务端调度、文件适配器、参数与请求包装。"
+    },
+    {
+      "id": "s17",
+      "kind": "lookup",
+      "query": "StreamableHTTPHandler 在哪个文件定义？",
+      "evidence": ["mcp/streamable.go#StreamableHTTPHandler"],
+      "basis": "流式 HTTP 处理器的结构体。"
+    },
+    {
+      "id": "s18",
+      "kind": "lookup",
+      "query": "资源文件路径的 computeURIFilepath 是在哪里实现的？",
+      "evidence": ["mcp/resource.go#computeURIFilepath"],
+      "basis": "文件资源的根目录与路径转换。"
+    },
+    {
+      "id": "s19",
+      "kind": "lookup",
+      "query": "哪些文件调用 validateElicitSchema？",
+      "evidence": ["mcp/client.go#validateElicitSchema", "mcp/server.go#validateElicitSchema"],
+      "basis": "客户端与服务端分别校验请求结构。"
+    },
+    {
+      "id": "s20",
+      "kind": "lookup",
+      "query": "事件重放的 NewMemoryEventStore 实现在哪里？",
+      "evidence": ["mcp/event.go#NewMemoryEventStore"],
+      "basis": "内存事件存储的构造入口。"
+    },
+    {
+      "id": "s21",
+      "kind": "lookup",
+      "query": "工具名称合法字符的 validToolNameRune 定义在哪里？",
+      "evidence": ["mcp/tool.go#validToolNameRune"],
+      "basis": "工具名字符校验。"
+    },
+    {
+      "id": "s22",
+      "kind": "lookup",
+      "query": "会话保活 startKeepalive 在哪些文件定义？",
+      "evidence": ["mcp/client.go#startKeepalive", "mcp/server.go#startKeepalive", "mcp/shared.go#startKeepalive"],
+      "basis": "两端会话方法和共享函数各自定义。"
+    },
+    {
+      "id": "s23",
+      "kind": "lookup",
+      "query": "日志 NewLoggingHandler 的实现在哪里？",
+      "evidence": ["mcp/logging.go#NewLoggingHandler"],
+      "basis": "把日志事件转换成协议通知。"
+    },
+    {
+      "id": "s24",
+      "kind": "lookup",
+      "query": "服务端编码和解码分页游标的 encodeCursor 和 decodeCursor 在哪里实现？",
+      "evidence": ["mcp/server.go#encodeCursor"],
+      "basis": "游标编解码在同一源文件。"
+    },
+    {
+      "id": "s25",
+      "kind": "reject",
+      "query": "哪个文件声明了 ConfigFromJSON？",
+      "evidence": [],
+      "basis": "另一个真实项目的配置入口不应跨库返回。"
+    },
+    {
+      "id": "s26",
+      "kind": "reject",
+      "query": "谁调用 RegisterWorkspace？",
+      "evidence": [],
+      "basis": "工作区注册属于 Repo Wiki。"
+    },
+    {
+      "id": "s27",
+      "kind": "reject",
+      "query": "实现 ListToolsByNamespace 的文件在哪里？",
+      "evidence": [],
+      "basis": "不能把 ListTools 当作更长标识符的定义。"
+    },
+    {
+      "id": "s28",
+      "kind": "reject",
+      "query": "哪个地方定义 StreamableHTTPHandler？",
+      "scope": "path:internal",
+      "evidence": [],
+      "basis": "排除 mcp 目录后，内部包没有这个类型。"
+    }
+  ],
+  "chains": [
+    {
+      "id": "sdk-c1",
+      "nodes": ["mcp/server.go#fileResourceHandler", "mcp/resource.go#readFileResource", "mcp/resource.go#computeURIFilepath"],
+      "basis": "资源处理器经文件适配器确认路径。"
+    },
+    {
+      "id": "sdk-c2",
+      "nodes": ["mcp/server.go#AddTool", "mcp/tool.go#validateToolName", "mcp/tool.go#validToolNameRune"],
+      "basis": "注册工具时校验名称和字符。"
+    },
+    {
+      "id": "sdk-c3",
+      "nodes": ["mcp/server.go#Elicit", "mcp/client.go#validateElicitSchema", "mcp/client.go#validateElicitProperty"],
+      "basis": "发起补充信息请求前校验 schema 和各属性。"
+    },
+    {
+      "id": "sdk-c4",
+      "nodes": ["mcp/streamable.go#ServeHTTP", "mcp/streamable.go#serveStateful", "mcp/streamable.go#serveStatefulPOST"],
+      "basis": "有状态 HTTP 分支处理 POST。"
+    },
+    {
+      "id": "sdk-c5",
+      "nodes": ["mcp/client.go#CallTool", "mcp/client.go#lookupTool"],
+      "basis": "调用前查缓存的工具信息。"
+    },
+    {
+      "id": "sdk-c6",
+      "nodes": ["mcp/transport.go#newIOConn", "mcp/transport.go#newIOConnLimited"],
+      "basis": "默认连接复用显式行长限制入口。"
+    },
+    {
+      "id": "sdk-c7",
+      "nodes": ["mcp/tool.go#applySchema", "mcp/tool.go#validationInstance"],
+      "basis": "校验前构造可比较的实例。"
+    }
+  ]
+}

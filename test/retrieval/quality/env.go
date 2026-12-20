@@ -10,6 +10,7 @@ import (
 
 	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/scanner"
+	"repo-wiki/internal/security"
 	"repo-wiki/internal/storage"
 )
 
@@ -167,7 +168,11 @@ func NewRepoFromFiles(files map[string]string) (string, error) {
 		return "", err
 	}
 	for rel, body := range files {
-		full := filepath.Join(repo, filepath.FromSlash(rel))
+		full, err := security.ResolveForWrite(repo, filepath.FromSlash(rel))
+		if err != nil {
+			_ = os.RemoveAll(repo)
+			return "", fmt.Errorf("非法评测文件路径")
+		}
 		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
 			_ = os.RemoveAll(repo)
 			return "", err

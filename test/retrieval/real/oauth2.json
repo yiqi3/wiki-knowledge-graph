@@ -1,0 +1,180 @@
+{
+  "project": "oauth2",
+  "questions": [
+    {
+      "id": "o01",
+      "kind": "impact",
+      "query": "改动 DeviceAuthURL 字段会影响哪些非测试文件？",
+      "ref": "DeviceAuthURL",
+      "evidence": ["deviceauth.go#DeviceAuthURL", "endpoints/endpoints.go#DeviceAuthURL", "google/google.go#DeviceAuthURL", "microsoft/microsoft.go#DeviceAuthURL", "oauth2.go#DeviceAuthURL"],
+      "basis": "覆盖字段定义、设备流请求和默认端点提供方。"
+    },
+    {
+      "id": "o02",
+      "kind": "impact",
+      "query": "要检查 AuthStyleInHeader 的定义和所有使用位置，包括外部账户。",
+      "ref": "AuthStyleInHeader",
+      "evidence": ["google/externalaccount/basecredentials.go#AuthStyleInHeader", "google/internal/externalaccountauthorizeduser/externalaccountauthorizeduser.go#AuthStyleInHeader", "google/internal/stsexchange/clientauth.go#AuthStyleInHeader", "internal/token.go#AuthStyleInHeader", "oauth2.go#AuthStyleInHeader"],
+      "basis": "通用换取令牌流程和外部账户的客户端认证都引用该常量。"
+    },
+    {
+      "id": "o03",
+      "kind": "impact",
+      "query": "哪些源码文件显式引用或声明 AuthStyleInParams？",
+      "ref": "AuthStyleInParams",
+      "evidence": ["google/google.go#AuthStyleInParams", "google/internal/stsexchange/clientauth.go#AuthStyleInParams", "internal/token.go#AuthStyleInParams", "linkedin/linkedin.go#AuthStyleInParams", "oauth2.go#AuthStyleInParams"],
+      "basis": "公开常量、两种客户端实现和令牌请求分支。"
+    },
+    {
+      "id": "o04",
+      "kind": "impact",
+      "query": "调整 RetrieveError 类型后，要核对哪些定义、构造和转换位置？",
+      "ref": "RetrieveError",
+      "evidence": ["clientcredentials/clientcredentials.go#RetrieveError", "deviceauth.go#RetrieveError", "google/error.go#RetrieveError", "internal/token.go#RetrieveError", "jwt/jwt.go#RetrieveError", "token.go#RetrieveError"],
+      "basis": "内部错误类型与公开封装、设备流和其他调用处。"
+    },
+    {
+      "id": "o05",
+      "kind": "impact",
+      "query": "在代码中查找 PrivateKey 这个标识符的所有定义和引用。",
+      "ref": "PrivateKey",
+      "evidence": ["google/google.go#PrivateKey", "google/jwt.go#PrivateKey", "internal/oauth2.go#PrivateKey", "jws/jws.go#PrivateKey", "jwt/jwt.go#PrivateKey"],
+      "basis": "凭据字段、解析和签名路径都使用该名字。"
+    },
+    {
+      "id": "o06",
+      "kind": "impact",
+      "query": "哪些文件直接定义或使用 Audience，包含外部账户和服务账户？",
+      "ref": "Audience",
+      "evidence": ["google/externalaccount/basecredentials.go#Audience", "google/externalaccount/executablecredsource.go#Audience", "google/google.go#Audience", "google/internal/externalaccountauthorizeduser/externalaccountauthorizeduser.go#Audience", "google/internal/stsexchange/sts_exchange.go#Audience", "jwt/jwt.go#Audience"],
+      "basis": "列出配置、运行时来源、交换请求以及服务账户的受众字段。"
+    },
+    {
+      "id": "o07",
+      "kind": "impact",
+      "query": "外部账户要扩展一种来源，现有哪些文件定义或引用 credentialSourceType？",
+      "ref": "credentialSourceType",
+      "evidence": ["google/externalaccount/aws.go#credentialSourceType", "google/externalaccount/basecredentials.go#credentialSourceType", "google/externalaccount/executablecredsource.go#credentialSourceType", "google/externalaccount/filecredsource.go#credentialSourceType", "google/externalaccount/programmaticrefreshcredsource.go#credentialSourceType", "google/externalaccount/urlcredsource.go#credentialSourceType"],
+      "basis": "含来源接口和各具体实现。"
+    },
+    {
+      "id": "o08",
+      "kind": "workflow",
+      "query": "排查设备授权到令牌请求的流程，DeviceAccessToken、retrieveToken、RetrieveToken、ContextClient 和通用 Exchange 各在哪里实现？",
+      "evidence": ["deviceauth.go#DeviceAccessToken", "token.go#retrieveToken", "internal/token.go#RetrieveToken", "internal/transport.go#ContextClient", "oauth2.go#Exchange"],
+      "basis": "设备令牌轮询和授权码交换共用两层请求与客户端选择。"
+    },
+    {
+      "id": "o09",
+      "kind": "workflow",
+      "query": "从服务账户配置到签名，JWTConfigFromJSON、JWTAccessTokenSourceFromJSON、ParseKey、ClaimSet 与 jwtSource 各在什么地方定义？",
+      "evidence": ["google/google.go#JWTConfigFromJSON", "google/jwt.go#JWTAccessTokenSourceFromJSON", "internal/oauth2.go#ParseKey", "jws/jws.go#ClaimSet", "jwt/jwt.go#jwtSource"],
+      "basis": "配置入口、直接令牌来源、密钥解析、声明集及交换令牌来源。"
+    },
+    {
+      "id": "o10",
+      "kind": "workflow",
+      "query": "要维护外部账号的文件、网址、可执行程序、AWS 和程序回调五种来源，实现分别在哪？",
+      "scope": "path:google/externalaccount",
+      "evidence": ["google/externalaccount/aws.go#credentialSourceType", "google/externalaccount/executablecredsource.go#credentialSourceType", "google/externalaccount/filecredsource.go#credentialSourceType", "google/externalaccount/programmaticrefreshcredsource.go#credentialSourceType", "google/externalaccount/urlcredsource.go#credentialSourceType"],
+      "basis": "只查五种具体来源，基础接口与公共请求头不属于实现。"
+    },
+    {
+      "id": "o11",
+      "kind": "workflow",
+      "query": "排查令牌注入，从 NewClient、RoundTrip、SetAuthHeader、ContextClient 到 newTokenRequest 各自在哪实现？",
+      "evidence": ["oauth2.go#NewClient", "transport.go#RoundTrip", "token.go#SetAuthHeader", "internal/transport.go#ContextClient", "internal/token.go#newTokenRequest"],
+      "basis": "业务请求设置授权头和内部令牌请求使用的五处实现。"
+    },
+    {
+      "id": "o12",
+      "kind": "lookup",
+      "query": "S256ChallengeOption 的定义在哪？",
+      "evidence": ["pkce.go#S256ChallengeOption"],
+      "basis": "构造授权选项的 PKCE 函数。"
+    },
+    {
+      "id": "o13",
+      "kind": "lookup",
+      "query": "怎样找到设备码轮询 DeviceAccessToken 的实现？",
+      "evidence": ["deviceauth.go#DeviceAccessToken"],
+      "basis": "设备授权响应和轮询均在设备流文件。"
+    },
+    {
+      "id": "o14",
+      "kind": "lookup",
+      "query": "谁调用 internal.RetrieveToken？",
+      "evidence": ["clientcredentials/clientcredentials.go#RetrieveToken", "token.go#RetrieveToken"],
+      "basis": "客户端凭据及通用令牌封装调用内部包。"
+    },
+    {
+      "id": "o15",
+      "kind": "lookup",
+      "query": "令牌是否有效的 Valid 方法在哪里实现？",
+      "evidence": ["token.go#Valid"],
+      "basis": "公开令牌的有效性判断。"
+    },
+    {
+      "id": "o16",
+      "kind": "lookup",
+      "query": "定义 TokenSourceWithPKCE 的文件是哪一个？",
+      "evidence": ["authhandler/authhandler.go#TokenSourceWithPKCE"],
+      "basis": "交互授权处理器提供带校验参数的来源。"
+    },
+    {
+      "id": "o17",
+      "kind": "lookup",
+      "query": "外部账号的 SubjectTokenSupplier 接口在哪定义？",
+      "evidence": ["google/externalaccount/basecredentials.go#SubjectTokenSupplier"],
+      "basis": "调用者提供令牌的接口声明。"
+    },
+    {
+      "id": "o18",
+      "kind": "lookup",
+      "query": "默认凭据的 FindDefaultCredentialsWithParams 实现在哪里？",
+      "evidence": ["google/default.go#FindDefaultCredentialsWithParams"],
+      "basis": "带参数的默认凭据发现入口。"
+    },
+    {
+      "id": "o19",
+      "kind": "reject",
+      "query": "哪些文件实现了 NewV7FromReader？",
+      "evidence": [],
+      "basis": "该构造器属于其他项目。"
+    },
+    {
+      "id": "o20",
+      "kind": "reject",
+      "query": "DeviceAccessTokenStream 支持流式刷新吗？",
+      "evidence": [],
+      "basis": "没有该 API，禁止把设备令牌的相近名字当作精确命中。"
+    }
+  ],
+  "chains": [
+    {
+      "id": "oauth-c1",
+      "nodes": ["oauth2.go#Exchange", "token.go#retrieveToken", "internal/token.go#RetrieveToken", "internal/token.go#doTokenRoundTrip"],
+      "basis": "换取授权码经过外层封装和内部令牌请求。"
+    },
+    {
+      "id": "oauth-c2",
+      "nodes": ["deviceauth.go#DeviceAccessToken", "token.go#retrieveToken"],
+      "basis": "设备码轮询直接复用通用令牌请求。"
+    },
+    {
+      "id": "oauth-c3",
+      "nodes": ["pkce.go#S256ChallengeOption", "pkce.go#S256ChallengeFromVerifier"],
+      "basis": "构造选项时生成挑战参数。"
+    },
+    {
+      "id": "oauth-c4",
+      "nodes": ["transport.go#RoundTrip", "token.go#SetAuthHeader"],
+      "basis": "请求发送前设置授权头。"
+    },
+    {
+      "id": "oauth-c5",
+      "nodes": ["google/default.go#FindDefaultCredentials", "google/default.go#FindDefaultCredentialsWithParams"],
+      "basis": "默认凭据接口复用带参入口。"
+    }
+  ]
+}
