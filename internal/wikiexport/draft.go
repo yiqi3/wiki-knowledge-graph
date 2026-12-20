@@ -14,6 +14,7 @@ import (
 )
 
 type Prompt struct {
+	Format   string      `json:"format,omitempty"`
 	Excerpts []snippet   `json:"excerpts,omitempty"`
 	Links    []bridge    `json:"links,omitempty"`
 	Overview bool        `json:"overview,omitempty"`

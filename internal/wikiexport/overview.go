@@ -26,7 +26,7 @@ type overviewPlan struct {
 }
 
 func (o *overviewPlan) prompt() Prompt {
-	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links}
+	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links, Format: "七项，每项字数约120，每项只选最直接的1至6个整数编号。第四项逐字使用其引用组 entry 的导出函数名，参数用中文解释，不复述类型签名。类型写字节切片，不出现半角方括号、反引号、尖括号。各组摘要可能截断，不能将省略内容视为事实。"}
 }
 
 func (m *unit) sourcePairs() [][2]string {
