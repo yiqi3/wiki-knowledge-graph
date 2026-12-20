@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
@@ -76,6 +76,28 @@ func (s *Store) migrate() error {
 			title TEXT NOT NULL, body TEXT NOT NULL, tokens TEXT NOT NULL)`,
 		`CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
 			title, body, tokens, key UNINDEXED, tokenize='unicode61')`,
+		`CREATE TABLE IF NOT EXISTS doc_meta(
+			key TEXT PRIMARY KEY, status TEXT NOT NULL, source_files TEXT NOT NULL,
+			basis TEXT NOT NULL, module TEXT NOT NULL, version INTEGER NOT NULL,
+			created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS knowledge_log(
+			id INTEGER PRIMARY KEY AUTOINCREMENT, doc_key TEXT NOT NULL, action TEXT NOT NULL,
+			old_version INTEGER NOT NULL, new_version INTEGER NOT NULL, source TEXT NOT NULL,
+			commit_hash TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS graph_nodes(
+			id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL,
+			language TEXT NOT NULL DEFAULT '', start_line INTEGER NOT NULL, end_line INTEGER NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS graph_edges(
+			id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT NOT NULL, dst TEXT NOT NULL,
+			rel_type TEXT NOT NULL, source_path TEXT NOT NULL, start_line INTEGER NOT NULL,
+			end_line INTEGER NOT NULL, evidence_type TEXT NOT NULL, confidence TEXT NOT NULL,
+			created_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS knowledge_conflicts(
+			id INTEGER PRIMARY KEY AUTOINCREMENT, doc_key TEXT NOT NULL, kind TEXT NOT NULL,
+			reason TEXT NOT NULL, old_evidence TEXT NOT NULL, new_evidence TEXT NOT NULL,
+			status TEXT NOT NULL, created_at TEXT NOT NULL)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := tx.Exec(stmt); err != nil {

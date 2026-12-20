@@ -86,3 +86,63 @@ type DocHit struct {
 	Snippet string  `json:"snippet"`
 	Score   float64 `json:"score"`
 }
+
+// DocMeta 是知识文档的生命周期元数据：状态、证据、版本与时间。
+type DocMeta struct {
+	Key         string   `json:"key"`
+	Status      string   `json:"status"`
+	SourceFiles []string `json:"source_files"`
+	Basis       string   `json:"basis"`
+	Module      string   `json:"module,omitempty"`
+	Version     int      `json:"version"`
+	CreatedAt   string   `json:"created_at"`
+	UpdatedAt   string   `json:"updated_at"`
+}
+
+// 知识状态的四种取值。
+const (
+	StatusVerified      = "verified"
+	StatusPending       = "pending_verification"
+	StatusPossiblyStale = "possibly_stale"
+	StatusDeprecated    = "deprecated"
+)
+
+// KnowledgeLog 是一次知识更新记录，用于追溯贡献。
+type KnowledgeLog struct {
+	ID         int64  `json:"id"`
+	DocKey     string `json:"doc_key"`
+	Action     string `json:"action"`
+	OldVersion int    `json:"old_version"`
+	NewVersion int    `json:"new_version"`
+	Source     string `json:"source"`
+	CommitHash string `json:"commit_hash,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	Status     string `json:"status,omitempty"`
+	Actor      string `json:"actor,omitempty"`
+	CreatedAt  string `json:"created_at"`
+}
+
+// GraphNode 是知识图谱节点：模块、文件、符号、配置、数据表或知识对象。
+type GraphNode struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Language  string `json:"language,omitempty"`
+	StartLine int    `json:"start_line"`
+	EndLine   int    `json:"end_line"`
+}
+
+// GraphEdge 是一条带证据来源与置信状态的关系。
+type GraphEdge struct {
+	ID           int64  `json:"id"`
+	Src          string `json:"src"`
+	Dst          string `json:"dst"`
+	RelType      string `json:"rel_type"`
+	SourcePath   string `json:"source_path"`
+	StartLine    int    `json:"start_line"`
+	EndLine      int    `json:"end_line"`
+	EvidenceType string `json:"evidence_type"`
+	Confidence   string `json:"confidence"`
+	CreatedAt    string `json:"created_at,omitempty"`
+}
