@@ -12,6 +12,8 @@ func (s *Store) WithContext(ctx context.Context) *Store {
 	return &view
 }
 
+func (s *Store) CacheNamespace() string { return s.namespace }
+
 func (s *Store) Context() context.Context {
 	if s.ctx != nil {
 		return s.ctx
@@ -29,7 +31,7 @@ type executor interface {
 // 内层写操作复用当前事务，避免单连接库因再次申请连接而阻塞。
 func (s *Store) Transaction(fn func(*Store) error) error {
 	return s.write(func(tx *sql.Tx) error {
-		return fn(&Store{db: tx, projectID: s.projectID, ctx: s.Context()})
+		return fn(&Store{namespace: s.namespace, db: tx, projectID: s.projectID, ctx: s.Context()})
 	})
 }
 

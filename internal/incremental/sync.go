@@ -13,6 +13,7 @@ import (
 
 // Result 汇总一次增量同步的计数；FilesScanned 为去重后的本次扫描条目数。
 type Result struct {
+	ASTHits            int `json:"ast_hits"`
 	FilesScanned       int `json:"files_scanned"`
 	FilesUnchanged     int `json:"files_unchanged"`
 	FilesChanged       int `json:"files_changed"`
@@ -75,6 +76,7 @@ func syncEntries(store *storage.Store, repoRoot string, entries []model.FileEntr
 	if err != nil {
 		return result, err
 	}
+	result.ASTHits = summary.ASTHits
 	result.GraphFilesAnalyzed = summary.FilesAnalyzed
 	result.GraphFilesSkipped = summary.FilesSkipped
 	result.GraphFilesRemoved = summary.FilesRemoved

@@ -2,11 +2,13 @@ package graph
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	pathpkg "path"
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 	tree_sitter_go "github.com/tree-sitter/tree-sitter-go/bindings/go"
@@ -20,8 +22,12 @@ import (
 
 // Analyzer 复用每种语法的 Tree-sitter 解析器；Close 后不可再用。
 type Analyzer struct {
-	mu      sync.Mutex
-	parsers map[string]*sitter.Parser
+	cache     *treeCache
+	namespace string
+	ctx       context.Context
+	hits      int
+	mu        sync.Mutex
+	parsers   map[string]*sitter.Parser
 }
 
 // NewAnalyzer 创建解析器集合，语法解析器在首次使用时初始化。
@@ -63,7 +69,7 @@ func (a *Analyzer) analyze(path string, source []byte, language string) (*fileAn
 	if lang == "" {
 		return nil, errors.New("不支持的解析语言")
 	}
-	tree, err := a.parse(grammar, source)
+	tree, err := a.cachedParse(grammar, source)
 	if err != nil {
 		return nil, err
 	}
@@ -104,11 +110,22 @@ func (a *Analyzer) parse(grammar string, source []byte) (*sitter.Tree, error) {
 		}
 		a.parsers[grammar] = p
 	}
-	tree := p.Parse(source, nil)
-	if tree == nil {
-		return nil, errors.New("源码解析失败")
+	// 短时间片结束后可用相同输入继续。放弃时重置解析器，防止把上次进度带到下个文件。
+	p.SetTimeoutMicros(100000)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if a.ctx != nil && a.ctx.Err() != nil {
+			p.Reset()
+			return nil, a.ctx.Err()
+		}
+		if tree := p.Parse(source, nil); tree != nil {
+			return tree, nil
+		}
+		if time.Now().After(deadline) {
+			p.Reset()
+			return nil, errors.New("源码解析超时")
+		}
 	}
-	return tree, nil
 }
 
 func grammarLanguage(key string) *sitter.Language {

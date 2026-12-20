@@ -11,6 +11,7 @@ import (
 
 // IncrementalSummary 汇总一次增量图谱解析的结果；Nodes 与 Edges 是应用后的图谱总数。
 type IncrementalSummary struct {
+	ASTHits       int `json:"ast_hits"`
 	FilesAnalyzed int `json:"files_analyzed"`
 	FilesSkipped  int `json:"files_skipped"`
 	FilesRemoved  int `json:"files_removed"`
@@ -54,11 +55,13 @@ func updateGraph(store *storage.Store, repoRoot string, changed []model.FileEntr
 		return err
 	}
 	analyzer := NewAnalyzer()
+	analyzer.cache, analyzer.ctx, analyzer.namespace = syntaxTrees, store.Context(), store.CacheNamespace()
 	defer analyzer.Close()
 	analyses, newNodes, newEdges, analyzed, skipped := analyzeChanged(store.Context(), analyzer, repoRoot, changed)
 	if err := store.Context().Err(); err != nil {
 		return err
 	}
+	summary.ASTHits = analyzer.hits
 	summary.FilesAnalyzed = analyzed
 	summary.FilesSkipped = skipped
 	newNodes = dedupeNodes(newNodes)

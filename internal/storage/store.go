@@ -17,6 +17,7 @@ const schemaVersion = 7
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
+	namespace string
 	filter    *scopeFilter
 	shared    *Store
 	ctx       context.Context
@@ -51,7 +52,7 @@ func openDatabase(file, projectID string) (*Store, error) {
 		return nil, fmt.Errorf("打开项目数据库失败: %w", err)
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{pool: db, db: db, projectID: projectID}
+	s := &Store{namespace: projectID + "|" + file, pool: db, db: db, projectID: projectID}
 	if err := initializeSQLite(s.migrate); err != nil {
 		db.Close()
 		return nil, err
