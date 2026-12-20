@@ -53,8 +53,8 @@ func validateSet(qs QuestionSet) error {
 			return fmt.Errorf("题号重复: %s", q.ID)
 		}
 		seen[q.ID] = true
-		if len(q.ExpectedPaths) == 0 && len(q.ExpectedSymbols) == 0 && len(q.ExpectedCards) == 0 {
-			return fmt.Errorf("题目 %s 没有标注答案", q.ID)
+		if len(q.ExpectedPaths) == 0 || len(toSet(q.ExpectedPaths)) != len(q.ExpectedPaths) || containsPath(q.ExpectedPaths, "") {
+			return fmt.Errorf("题目 %s 的答案路径为空或重复", q.ID)
 		}
 		if q.Annotation == "" {
 			return fmt.Errorf("题目 %s 缺少 annotation 标注依据", q.ID)

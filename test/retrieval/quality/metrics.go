@@ -6,6 +6,7 @@ var MetricKeys = []string{"recall_at_5", "precision_at_5", "precision_at_k", "mr
 
 // scoreQuestion 按返回路径与标注路径计算单题指标；Precision@5 固定分母 5。
 func scoreQuestion(project string, q Question, paths []string) (QuestionResult, int, int) {
+	paths = paths[:min(5, len(paths))]
 	r := QuestionResult{
 		Project: project, ID: q.ID, Category: q.Category, Style: q.Style, Query: q.Query,
 		ExpectedPaths: q.ExpectedPaths, ExpectedSymbols: q.ExpectedSymbols, ExpectedCards: q.ExpectedCards,
@@ -27,6 +28,8 @@ func scoreQuestion(project string, q Question, paths []string) (QuestionResult, 
 	hits := 0
 	for i, p := range paths {
 		if expected[p] {
+			// 同一路径占用后续名次，但重复结果没有新增信息。
+			delete(expected, p)
 			hits++
 			r.RelevantPaths = append(r.RelevantPaths, p)
 			if r.FirstRelevantRank == 0 {
@@ -56,9 +59,13 @@ func Aggregate(results []QuestionResult) map[string]float64 {
 		}
 		return out
 	}
-	var recall, p5, pk, mrr float64
+	var recall, p5, pk, mrr, pMax, rMax float64
 	var returned, hits int
 	for _, r := range results {
+		if want := len(r.ExpectedPaths); want > 0 {
+			pMax += float64(min(want, 5)) / 5
+			rMax += float64(min(want, 5)) / float64(want)
+		}
 		recall += r.Recall
 		p5 += r.PrecisionAt5
 		pk += r.PrecisionAtK
@@ -67,6 +74,8 @@ func Aggregate(results []QuestionResult) map[string]float64 {
 		hits += len(r.RelevantPaths)
 	}
 	n := float64(len(results))
+	out["precision_at_5_ceiling"] = pMax / n
+	out["recall_at_5_ceiling"] = rMax / n
 	out["recall_at_5"] = recall / n
 	out["precision_at_5"] = p5 / n
 	out["precision_at_k"] = pk / n

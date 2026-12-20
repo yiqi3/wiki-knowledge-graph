@@ -6,15 +6,16 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"testing"
 )
 
 // reportDoc 只读取报告中的最小字段，不依赖实现者包内类型。
 type reportDoc struct {
-	Aggregate  map[string]float64 `json:"aggregate"`
-	PerProject map[string]map[string]float64 `json:"per_project"`
-	PerQuestion []reportQuestion `json:"per_question"`
+	Aggregate   map[string]float64            `json:"aggregate"`
+	PerProject  map[string]map[string]float64 `json:"per_project"`
+	PerQuestion []reportQuestion              `json:"per_question"`
 }
 
 type reportQuestion struct {
@@ -73,10 +74,15 @@ func recompute(qs []reportQuestion) map[string]float64 {
 	var recall, precision5, precisionK, mrr float64
 	var returned, irrelevant int
 	for _, q := range qs {
-		rel := setOf(q.Relevant)
+		rel := setOf(q.Expected)
 		hits := 0
-		for _, p := range q.Returned {
+		first := 0
+		for i, p := range q.Returned {
 			if rel[p] {
+				if first == 0 {
+					first = i + 1
+				}
+				delete(rel, p)
 				hits++
 			}
 		}
@@ -89,8 +95,8 @@ func recompute(qs []reportQuestion) map[string]float64 {
 		if len(q.Returned) > 0 {
 			precisionK += float64(hits) / float64(len(q.Returned))
 		}
-		if q.Rank > 0 {
-			mrr += 1.0 / float64(q.Rank)
+		if first > 0 {
+			mrr += 1.0 / float64(first)
 		}
 	}
 	n := float64(len(qs))
@@ -154,4 +160,38 @@ func TestAuditAnnotationValidity(t *testing.T) {
 	}
 	sort.Strings(names)
 	t.Logf("报告覆盖项目: %v，总题数=%d", names, len(doc.PerQuestion))
+}
+
+// 只信任独立题库和实际返回路径，防止报告缺题或命中明细自证。
+func TestReportMatchesOriginalLabels(t *testing.T) {
+	gold := map[string]reportQuestion{}
+	for _, s := range loadQuestionSets(t) {
+		for _, q := range s.Questions {
+			gold[s.Project+"/"+q.ID] = reportQuestion{Query: q.Query, Expected: q.Expected}
+		}
+	}
+	for _, r := range loadReport(t).PerQuestion {
+		key := r.Project + "/" + r.ID
+		q, ok := gold[key]
+		if !ok || q.Query != r.Query || !slices.Equal(q.Expected, r.Expected) {
+			t.Fatalf("%s 与题库不符", key)
+		}
+		delete(gold, key)
+		hits := []string{}
+		first := 0
+		for i, p := range r.Returned {
+			if slices.Contains(q.Expected, p) && !slices.Contains(hits, p) {
+				hits = append(hits, p)
+				if first == 0 {
+					first = i + 1
+				}
+			}
+		}
+		if !slices.Equal(hits, r.Relevant) || r.Rank != first {
+			t.Errorf("%s 命中明细错误", key)
+		}
+	}
+	if len(gold) > 0 {
+		t.Errorf("报告缺少 %d 题", len(gold))
+	}
 }

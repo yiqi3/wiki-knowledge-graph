@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T05:58:26Z",
+  "generated_at": "2026-12-20T06:07:30Z",
   "repo_root": ".",
   "projects": [
     {
@@ -34,8 +34,10 @@
     "irrelevant_ratio": 0.06976744186046512,
     "mrr": 0.9666666666666668,
     "precision_at_5": 0.22857142857142868,
+    "precision_at_5_ceiling": 0.24000000000000007,
     "precision_at_k": 0.9714285714285714,
-    "recall_at_5": 0.9809523809523808
+    "recall_at_5": 0.9809523809523808,
+    "recall_at_5_ceiling": 1
   },
   "per_project": {
     "large": {
@@ -43,24 +45,30 @@
       "irrelevant_ratio": 0.13333333333333333,
       "mrr": 0.9333333333333333,
       "precision_at_5": 0.26000000000000006,
+      "precision_at_5_ceiling": 0.30000000000000004,
       "precision_at_k": 0.95,
-      "recall_at_5": 0.9333333333333332
+      "recall_at_5": 0.9333333333333332,
+      "recall_at_5_ceiling": 1
     },
     "medium": {
       "count": 15,
       "irrelevant_ratio": 0.05555555555555555,
       "mrr": 0.9666666666666667,
       "precision_at_5": 0.2266666666666667,
+      "precision_at_5_ceiling": 0.2266666666666667,
       "precision_at_k": 0.9666666666666667,
-      "recall_at_5": 1
+      "recall_at_5": 1,
+      "recall_at_5_ceiling": 1
     },
     "small": {
       "count": 10,
       "irrelevant_ratio": 0,
       "mrr": 1,
       "precision_at_5": 0.19999999999999998,
+      "precision_at_5_ceiling": 0.19999999999999998,
       "precision_at_k": 1,
-      "recall_at_5": 1
+      "recall_at_5": 1,
+      "recall_at_5_ceiling": 1
     }
   },
   "per_style": {
@@ -69,16 +77,20 @@
       "irrelevant_ratio": 0.07692307692307693,
       "mrr": 0.9696969696969696,
       "precision_at_5": 0.21818181818181828,
+      "precision_at_5_ceiling": 0.2363636363636365,
       "precision_at_k": 0.9772727272727273,
-      "recall_at_5": 0.9696969696969696
+      "recall_at_5": 0.9696969696969696,
+      "recall_at_5_ceiling": 1
     },
     "natural": {
       "count": 13,
       "irrelevant_ratio": 0.058823529411764705,
       "mrr": 0.9615384615384616,
       "precision_at_5": 0.24615384615384622,
+      "precision_at_5_ceiling": 0.24615384615384622,
       "precision_at_k": 0.9615384615384616,
-      "recall_at_5": 1
+      "recall_at_5": 1,
+      "recall_at_5_ceiling": 1
     }
   },
   "per_question": [
@@ -1589,7 +1601,7 @@
     "recall_at_5": 0.9
   },
   "notes": [
-    "Precision@5 固定分母 5；返回不足 5 条按 5 计，不以实际返回数替换。",
+    "Precision@5 固定分母 5，重复路径只计一次命中。按标注数量分别计算精度和召回的理论上限。",
     "Recall@5、Precision@5、Precision@k、MRR 为逐题等权宏平均；无关结果比例按全部题的返回条数 micro 汇总。",
     "Baseline 取自 docs/verification/quality.md 的独立小库基线（6 文件 10 题），与本题集规模不同，仅作同口径对照。",
     "大仓库档复制仓库到临时目录后索引：排除 .git、bin、.qoder、test/retrieval、docs/quality、docs/verification（题目与报告原文自命中）。",

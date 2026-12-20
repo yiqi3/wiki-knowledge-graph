@@ -162,7 +162,7 @@ func additional(all []quality.QuestionResult, report quality.Report) map[string]
 	}
 	var symSum, symCnt, cardHit, cardCnt float64
 	var blocked, empty, anyHit float64
-	var returned, expectedSum float64
+	var returned float64
 	for _, r := range all {
 		if len(r.ExpectedSymbols) > 0 {
 			symSum += r.SymbolRecall
@@ -184,7 +184,6 @@ func additional(all []quality.QuestionResult, report quality.Report) map[string]
 			anyHit++
 		}
 		returned += float64(len(r.ReturnedPaths))
-		expectedSum += float64(len(r.ExpectedPaths))
 	}
 	if symCnt > 0 {
 		out["symbol_recall_macro"] = symSum / symCnt
@@ -207,7 +206,7 @@ func additional(all []quality.QuestionResult, report quality.Report) map[string]
 
 func notes(report quality.Report) []string {
 	notes := []string{
-		"Precision@5 固定分母 5；返回不足 5 条按 5 计，不以实际返回数替换。",
+		"Precision@5 固定分母 5，重复路径只计一次命中。按标注数量分别计算精度和召回的理论上限。",
 		"Recall@5、Precision@5、Precision@k、MRR 为逐题等权宏平均；无关结果比例按全部题的返回条数 micro 汇总。",
 		"Baseline 取自 docs/verification/quality.md 的独立小库基线（6 文件 10 题），与本题集规模不同，仅作同口径对照。",
 		"大仓库档复制仓库到临时目录后索引：排除 .git、bin、.qoder、test/retrieval、docs/quality、docs/verification（题目与报告原文自命中）。",
