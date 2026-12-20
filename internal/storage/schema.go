@@ -8,6 +8,7 @@ import (
 var projectMigrations = [...]func(*sql.Tx) error{
 	createSourceTables, createKnowledgeTables, addDocHistory, createCallCache, addGitOID,
 	createVersionEvidence, indexGraphTables, createRevisions, upgradeCallTargets, reindexLargeSources,
+	createTaskUsage,
 }
 
 func (s *Store) migrate() error {
