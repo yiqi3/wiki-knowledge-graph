@@ -1,7 +1,11 @@
 package wikiexport
 
 import (
+	"bytes"
 	"context"
+	"fmt"
+
+	"go.yaml.in/yaml/v3"
 	"os"
 	"path/filepath"
 	"sync/atomic"
@@ -70,5 +74,25 @@ func TestRefsAndUnsafeOutput(t *testing.T) {
 		if _, _, err := acquire(root, false); err == nil {
 			t.Fatal("允许输出目录链接逃逸")
 		}
+	}
+}
+
+func TestCompactIndexAndSectionSources(t *testing.T) {
+	for _, n := range []int{64, 420} {
+		index := moduleIndex{}
+		for i := 0; i < n; i++ {
+			id := fmt.Sprint(i)
+			index[id] = Module{ID: id, Title: "引号, [符号]", Sources: []string{"x (a).go"}}
+		}
+		b, err := yaml.Marshal(map[string]any{"modules": index})
+		var parsed struct{ Modules map[string]Module }
+		if err != nil || bytes.Count(b, []byte("\n")) > 400 || yaml.Unmarshal(b, &parsed) != nil || len(parsed.Modules) != n || parsed.Modules["1"].Title != index["1"].Title {
+			t.Fatal(n, err)
+		}
+	}
+	m := unit{}
+	evidence := link("x (a).go", 42)
+	if m.sectionRefs(evidence+evidence) != evidence {
+		t.Fatal("章节未按实际调用行引用")
 	}
 }

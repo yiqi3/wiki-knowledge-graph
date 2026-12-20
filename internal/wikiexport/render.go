@@ -25,6 +25,25 @@ type Module struct {
 	Depends  []string `json:"depends_on" yaml:"depends_on,flow"`
 	Page     string   `json:"page,omitempty" yaml:"page,omitempty"`
 }
+
+// 每个模块在总索引中占一行，模块目录内仍保留便于手工核对的展开格式。
+type moduleIndex map[string]Module
+
+func (index moduleIndex) MarshalYAML() (any, error) {
+	var node yaml.Node
+	if err := node.Encode(map[string]Module(index)); err != nil {
+		return nil, err
+	}
+	if len(index) > 380 {
+		node.Style = yaml.FlowStyle
+	} else {
+		for i := 1; i < len(node.Content); i += 2 {
+			node.Content[i].Style = yaml.FlowStyle
+		}
+	}
+	return &node, nil
+}
+
 type Result struct {
 	Files     int      `json:"files"`
 	Modules   int      `json:"modules"`
@@ -82,7 +101,7 @@ func (c *catalog) render(r *Result, drafts map[string]Draft) (bundle, error) {
 		r.Cards++
 		b.WriteString("[跨模块依赖管理](" + home + "依赖管理.md)\n\n")
 	}
-	meta := map[string]Module{}
+	meta := moduleIndex{}
 	for i, m := range c.Units {
 		p := r.Plan[i]
 		root.Children = append(root.Children, p.ID)
@@ -97,7 +116,24 @@ func (c *catalog) render(r *Result, drafts map[string]Draft) (bundle, error) {
 		return nil, err
 	}
 	out[home+"_index.yaml"] = data
-	out["README.md"] = []byte(b.String())
+	nav := b.String()
+	if len(c.Units) > 380 {
+		rows := strings.Split(nav, "\n- ")
+		stride := (len(rows) + 379) / 380
+		var compressed strings.Builder
+		for i, row := range rows {
+			if i > 0 {
+				if (i-1)%stride == 0 {
+					compressed.WriteString("\n- ")
+				} else {
+					compressed.WriteString(" · ")
+				}
+			}
+			compressed.WriteString(row)
+		}
+		nav = compressed.String()
+	}
+	out["README.md"] = []byte(nav)
 	r.Plan = nil
 	return out, out.validate()
 }
