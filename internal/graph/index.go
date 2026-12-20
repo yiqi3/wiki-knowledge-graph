@@ -33,40 +33,19 @@ func IndexProject(store *storage.Store, repoRoot string, files []model.FileEntry
 	if strings.TrimSpace(repoRoot) == "" {
 		return summary, errors.New("仓库根不能为空")
 	}
-	if err := store.ClearGraph(); err != nil {
-		return summary, err
-	}
-	analyzer := NewAnalyzer()
-	defer analyzer.Close()
-	nodes := make([]model.GraphNode, 0)
-	edges := make([]model.GraphEdge, 0)
-	analyses := make([]*fileAnalysis, 0)
-	for _, f := range files {
-		fa, ok := analyzeUserFile(analyzer, repoRoot, f)
-		if !ok {
-			summary.FilesSkipped++
-			continue
+	err := store.Transaction(func(view *storage.Store) error {
+		if err := view.ClearGraph(); err != nil {
+			return err
 		}
-		analyses = append(analyses, fa)
-		nodes = append(nodes, fa.nodes...)
-		edges = append(edges, fa.edges...)
-		summary.FilesAnalyzed++
-	}
-	index := indexSymbols(nodes)
-	for _, fa := range analyses {
-		edges = append(edges, resolveCalls(fa.calls, fa.language, fa.path, index[fa.language])...)
-	}
-	nodes = dedupeNodes(nodes)
-	edges = dedupeEdges(edges)
-	if err := store.UpsertGraphNodes(nodes); err != nil {
-		return summary, err
-	}
-	if err := store.UpsertGraphEdges(edges); err != nil {
-		return summary, err
-	}
-	summary.Nodes = len(nodes)
-	summary.Edges = len(edges)
-	return summary, nil
+		var result IncrementalSummary
+		if err := updateGraph(view, repoRoot, files, nil, &result); err != nil {
+			return err
+		}
+		summary.FilesAnalyzed, summary.FilesSkipped = result.FilesAnalyzed, result.FilesSkipped
+		summary.Nodes, summary.Edges = result.Nodes, result.Edges
+		return nil
+	})
+	return summary, err
 }
 
 // analyzeUserFile 做路径逃逸、大小、二进制与解析校验；任一不满足都返回 false 跳过。

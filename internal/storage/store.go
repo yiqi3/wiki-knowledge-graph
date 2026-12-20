@@ -12,11 +12,12 @@ import (
 	"github.com/google/uuid"
 )
 
-const schemaVersion = 3
+const schemaVersion = 4
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
-	db        *sql.DB
+	pool      *sql.DB
+	db        executor
 	projectID string
 }
 
@@ -42,7 +43,7 @@ func OpenProjectStore(dataDir, projectID string) (*Store, error) {
 		return nil, fmt.Errorf("打开项目数据库失败: %w", err)
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, projectID: projectID}
+	s := &Store{pool: db, db: db, projectID: projectID}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -58,7 +59,7 @@ func (s *Store) migrate() error {
 	if ver >= schemaVersion {
 		return nil
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.pool.Begin()
 	if err != nil {
 		return err
 	}
@@ -139,6 +140,11 @@ func (s *Store) migrate() error {
 			}
 		}
 	}
+	if ver < 4 {
+		if err := createCallCache(tx); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
 		return err
 	}
@@ -147,10 +153,10 @@ func (s *Store) migrate() error {
 
 // Close 关闭项目数据库。
 func (s *Store) Close() error {
-	if s == nil || s.db == nil {
+	if s == nil || s.pool == nil {
 		return nil
 	}
-	return s.db.Close()
+	return s.pool.Close()
 }
 
 // EnsureWorkspace 记录工作区标识；同一工作区更新路径。

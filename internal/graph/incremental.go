@@ -18,7 +18,7 @@ type IncrementalSummary struct {
 }
 
 // IncrementalIndex 只清理并重解析变化的文件，不清空整张图谱。
-// 限制：未变文件里对被改符号的调用边不会重算，符号改名或删除后这些边可能过期。
+// 旧调用边被清理后，通过调用点缓存恢复未变文件对新增或移动定义的引用。
 func IncrementalIndex(store *storage.Store, repoRoot string, changed []model.FileEntry, removedPaths []string) (IncrementalSummary, error) {
 	summary := IncrementalSummary{FilesRemoved: len(removedPaths)}
 	if store == nil {
@@ -30,6 +30,13 @@ func IncrementalIndex(store *storage.Store, repoRoot string, changed []model.Fil
 	if len(changed) == 0 && len(removedPaths) == 0 {
 		return IncrementalSummary{}, nil
 	}
+	err := store.Transaction(func(view *storage.Store) error {
+		return updateGraph(view, repoRoot, changed, removedPaths, &summary)
+	})
+	return summary, err
+}
+
+func updateGraph(store *storage.Store, repoRoot string, changed []model.FileEntry, removedPaths []string, summary *IncrementalSummary) error {
 	paths := make([]string, 0, len(removedPaths)+len(changed))
 	for _, p := range removedPaths {
 		paths = append(paths, p)
@@ -38,38 +45,38 @@ func IncrementalIndex(store *storage.Store, repoRoot string, changed []model.Fil
 		paths = append(paths, f.Path)
 	}
 	if err := store.DeleteGraphByPaths(paths); err != nil {
-		return summary, err
+		return err
 	}
 	// 清掉旧版本后再读取剩余节点，作为未变文件的符号索引。
 	existing, err := store.ListGraphNodes()
 	if err != nil {
-		return summary, err
+		return err
 	}
 	analyzer := NewAnalyzer()
 	defer analyzer.Close()
 	analyses, newNodes, newEdges, analyzed, skipped := analyzeChanged(analyzer, repoRoot, changed)
 	summary.FilesAnalyzed = analyzed
 	summary.FilesSkipped = skipped
-	newEdges = append(newEdges, linkIncrementalCalls(analyses, existing, newNodes)...)
 	newNodes = dedupeNodes(newNodes)
-	newEdges = dedupeEdges(newEdges)
+	if len(existing) > 0 {
+		cached, err := incomingCalls(store, existing, newNodes)
+		if err != nil {
+			return err
+		}
+		newEdges = append(newEdges, cached...)
+	}
+	newEdges = append(newEdges, linkIncrementalCalls(analyses, existing, newNodes)...)
 	if err := store.UpsertGraphNodes(newNodes); err != nil {
-		return summary, err
+		return err
 	}
-	if err := store.UpsertGraphEdges(newEdges); err != nil {
-		return summary, err
+	if err := saveCalls(store, analyses); err != nil {
+		return err
 	}
-	nodes, err := store.ListGraphNodes()
-	if err != nil {
-		return summary, err
+	if err := store.UpsertGraphEdges(dedupeEdges(newEdges)); err != nil {
+		return err
 	}
-	edges, err := store.ListGraphEdges()
-	if err != nil {
-		return summary, err
-	}
-	summary.Nodes = len(nodes)
-	summary.Edges = len(edges)
-	return summary, nil
+	summary.Nodes, summary.Edges, err = store.GraphCounts()
+	return err
 }
 
 // analyzeChanged 只解析变化文件，单文件失败只计数不中断。

@@ -2,6 +2,7 @@
 package storage
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -15,32 +16,29 @@ func (s *Store) UpsertDocs(docs []model.Doc) error {
 	if len(docs) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for _, d := range docs {
-		if d.Key == "" || d.Path == "" {
-			return errors.New("文档标识与路径不能为空")
+	return s.write(func(tx *sql.Tx) error {
+		for _, d := range docs {
+			if d.Key == "" || d.Path == "" {
+				return errors.New("文档标识与路径不能为空")
+			}
+			if _, err := tx.Exec(`DELETE FROM docs WHERE key = ?`, d.Key); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key = ?`, d.Key); err != nil {
+				return err
+			}
+			tokens := strings.Join(d.Tokens, " ")
+			if _, err := tx.Exec(`INSERT INTO docs(key, kind, path, title, body, tokens) VALUES(?,?,?,?,?,?)`,
+				d.Key, d.Kind, d.Path, d.Title, d.Body, tokens); err != nil {
+				return fmt.Errorf("写入文档失败: %w", err)
+			}
+			if _, err := tx.Exec(`INSERT INTO docs_fts(title, body, tokens, key) VALUES(?,?,?,?)`,
+				d.Title, d.Body, tokens, d.Key); err != nil {
+				return fmt.Errorf("写入全文索引失败: %w", err)
+			}
 		}
-		if _, err := tx.Exec(`DELETE FROM docs WHERE key = ?`, d.Key); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key = ?`, d.Key); err != nil {
-			return err
-		}
-		tokens := strings.Join(d.Tokens, " ")
-		if _, err := tx.Exec(`INSERT INTO docs(key, kind, path, title, body, tokens) VALUES(?,?,?,?,?,?)`,
-			d.Key, d.Kind, d.Path, d.Title, d.Body, tokens); err != nil {
-			return fmt.Errorf("写入文档失败: %w", err)
-		}
-		if _, err := tx.Exec(`INSERT INTO docs_fts(title, body, tokens, key) VALUES(?,?,?,?)`,
-			d.Title, d.Body, tokens, d.Key); err != nil {
-			return fmt.Errorf("写入全文索引失败: %w", err)
-		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // DeleteDocs 批量删除文档及其全文索引。
@@ -48,20 +46,17 @@ func (s *Store) DeleteDocs(keys []string) error {
 	if len(keys) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for _, k := range keys {
-		if _, err := tx.Exec(`DELETE FROM docs WHERE key = ?`, k); err != nil {
-			return err
+	return s.write(func(tx *sql.Tx) error {
+		for _, k := range keys {
+			if _, err := tx.Exec(`DELETE FROM docs WHERE key = ?`, k); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key = ?`, k); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key = ?`, k); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // SearchDocs 用清洗后的词元做 AND 全文检索；结果按相关度降序。

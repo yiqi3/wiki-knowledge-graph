@@ -2,6 +2,7 @@
 package storage
 
 import (
+	"database/sql"
 	"errors"
 	"strings"
 	"time"
@@ -14,27 +15,24 @@ func (s *Store) UpsertGraphNodes(nodes []model.GraphNode) error {
 	if len(nodes) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	stmt, err := tx.Prepare(`INSERT INTO graph_nodes(id, kind, name, path, language, start_line, end_line)
+	return s.write(func(tx *sql.Tx) error {
+		stmt, err := tx.Prepare(`INSERT INTO graph_nodes(id, kind, name, path, language, start_line, end_line)
 		VALUES(?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, name=excluded.name,
 		path=excluded.path, language=excluded.language, start_line=excluded.start_line, end_line=excluded.end_line`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-	for _, n := range nodes {
-		if n.ID == "" || n.Kind == "" || n.Name == "" {
-			return errors.New("图谱节点缺少标识、类型或名称")
-		}
-		if _, err := stmt.Exec(n.ID, n.Kind, n.Name, n.Path, n.Language, n.StartLine, n.EndLine); err != nil {
+		if err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		defer stmt.Close()
+		for _, n := range nodes {
+			if n.ID == "" || n.Kind == "" || n.Name == "" {
+				return errors.New("图谱节点缺少标识、类型或名称")
+			}
+			if _, err := stmt.Exec(n.ID, n.Kind, n.Name, n.Path, n.Language, n.StartLine, n.EndLine); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // UpsertGraphEdges 追加图谱边（按 src/dst/rel_type/source_path/start_line 去重）。
@@ -42,50 +40,44 @@ func (s *Store) UpsertGraphEdges(edges []model.GraphEdge) error {
 	if len(edges) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	for _, e := range edges {
-		if e.Src == "" || e.Dst == "" || e.RelType == "" {
-			return errors.New("图谱边缺少起点、终点或关系类型")
-		}
-		if !validEvidenceType(e.EvidenceType) || !validConfidence(e.Confidence) {
-			return errors.New("图谱边证据类型或置信状态不合法")
-		}
-		var exists int
-		err := tx.QueryRow(`SELECT COUNT(1) FROM graph_edges WHERE src=? AND dst=? AND rel_type=? AND source_path=? AND start_line=?`,
-			e.Src, e.Dst, e.RelType, e.SourcePath, e.StartLine).Scan(&exists)
-		if err != nil {
-			return err
-		}
-		if exists > 0 {
-			continue
-		}
-		if _, err := tx.Exec(`INSERT INTO graph_edges(src, dst, rel_type, source_path, start_line, end_line, evidence_type, confidence, created_at)
+	return s.write(func(tx *sql.Tx) error {
+		for _, e := range edges {
+			if e.Src == "" || e.Dst == "" || e.RelType == "" {
+				return errors.New("图谱边缺少起点、终点或关系类型")
+			}
+			if !validEvidenceType(e.EvidenceType) || !validConfidence(e.Confidence) {
+				return errors.New("图谱边证据类型或置信状态不合法")
+			}
+			var exists int
+			err := tx.QueryRow(`SELECT COUNT(1) FROM graph_edges WHERE src=? AND dst=? AND rel_type=? AND source_path=? AND start_line=?`,
+				e.Src, e.Dst, e.RelType, e.SourcePath, e.StartLine).Scan(&exists)
+			if err != nil {
+				return err
+			}
+			if exists > 0 {
+				continue
+			}
+			if _, err := tx.Exec(`INSERT INTO graph_edges(src, dst, rel_type, source_path, start_line, end_line, evidence_type, confidence, created_at)
 			VALUES(?,?,?,?,?,?,?,?,?)`, e.Src, e.Dst, e.RelType, e.SourcePath, e.StartLine, e.EndLine,
-			e.EvidenceType, e.Confidence, time.Now().UTC().Format(time.RFC3339)); err != nil {
-			return err
+				e.EvidenceType, e.Confidence, time.Now().UTC().Format(time.RFC3339)); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // ClearGraph 清空图谱节点与边，重扫前调用。
 func (s *Store) ClearGraph() error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM graph_edges`); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM graph_nodes`); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.write(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM graph_edges`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM graph_nodes`); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 // ListGraphNodes 返回全部图谱节点。

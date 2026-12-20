@@ -154,7 +154,7 @@ func envPaths(env *Env, query string) ([]string, error) {
 	return paths, nil
 }
 
-// checkStaleCallLimit 复现已知限制：未变文件指向被改符号的旧调用边不会重算。
+// 被调函数换行后，调用方源码不变也应恢复唯一的静态调用边。
 func checkStaleCallLimit() (KnownLimitation, error) {
 	lim := KnownLimitation{Name: "未变文件旧调用边未重算"}
 	repo, err := NewRepoFromFiles(map[string]string{
@@ -198,7 +198,7 @@ func checkStaleCallLimit() (KnownLimitation, error) {
 			mainToHelper++
 		}
 	}
-	lim.Detail = fmt.Sprintf("改 b.go 后 main->helper 调用边数=%d（a.go 未变被跳过，旧边被清理且未重算；全量重建可恢复）", mainToHelper)
+	lim.Detail = fmt.Sprintf("改 b.go 后 main->helper 调用边数=%d（a.go 未变，期望恰好一条）", mainToHelper)
 	lim.Reproduced = mainToHelper != 1
 	return lim, nil
 }

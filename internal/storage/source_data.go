@@ -15,28 +15,27 @@ type ClearCounts struct {
 // 卡片/页面/记忆文档、doc_meta、doc_versions、knowledge_log 与冲突记录均保留。
 func (s *Store) ClearSourceData() (ClearCounts, error) {
 	var counts ClearCounts
-	tx, err := s.db.Begin()
-	if err != nil {
-		return counts, err
-	}
-	defer tx.Rollback()
-	// 按“不属于用户知识文档”清理全文索引，连同无主 FTS 行一并清掉。
-	if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key NOT IN (SELECT key FROM docs WHERE kind <> 'file')`); err != nil {
-		return counts, err
-	}
-	if counts.Docs, err = countAffected(tx.Exec(`DELETE FROM docs WHERE kind = 'file'`)); err != nil {
-		return counts, err
-	}
-	if counts.Files, err = countAffected(tx.Exec(`DELETE FROM files`)); err != nil {
-		return counts, err
-	}
-	if counts.GraphEdges, err = countAffected(tx.Exec(`DELETE FROM graph_edges`)); err != nil {
-		return counts, err
-	}
-	if counts.GraphNodes, err = countAffected(tx.Exec(`DELETE FROM graph_nodes`)); err != nil {
-		return counts, err
-	}
-	return counts, tx.Commit()
+	err := s.write(func(tx *sql.Tx) error {
+		var err error
+		// 按“不属于用户知识文档”清理全文索引，连同无主 FTS 行一并清掉。
+		if _, err := tx.Exec(`DELETE FROM docs_fts WHERE key NOT IN (SELECT key FROM docs WHERE kind <> 'file')`); err != nil {
+			return err
+		}
+		if counts.Docs, err = countAffected(tx.Exec(`DELETE FROM docs WHERE kind = 'file'`)); err != nil {
+			return err
+		}
+		if counts.Files, err = countAffected(tx.Exec(`DELETE FROM files`)); err != nil {
+			return err
+		}
+		if counts.GraphEdges, err = countAffected(tx.Exec(`DELETE FROM graph_edges`)); err != nil {
+			return err
+		}
+		if counts.GraphNodes, err = countAffected(tx.Exec(`DELETE FROM graph_nodes`)); err != nil {
+			return err
+		}
+		return nil
+	})
+	return counts, err
 }
 
 func countAffected(res sql.Result, err error) (int, error) {

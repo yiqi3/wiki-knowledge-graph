@@ -1,7 +1,10 @@
-// graph_cache 提供增量索引所需的图谱清理辅助，不改动全量建图路径。
+// 图谱更新时同时清理节点、关系与调用点。
 package storage
 
-import "strings"
+import (
+	"database/sql"
+	"strings"
+)
 
 // DeleteGraphByPaths 删除指定源码路径的节点及其相关边，供增量索引清理旧版本与已删文件。
 // 边按来源路径或端点命中这些节点删除，避免留下指向已删节点的悬挂边。
@@ -19,11 +22,20 @@ func (s *Store) DeleteGraphByPaths(paths []string) error {
 	if len(cleaned) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+	return s.write(func(tx *sql.Tx) error {
+		// 同一批路径用于三个条件，分批绑定以免大仓库超过 SQLite 参数数量限制。
+		for len(cleaned) > 0 {
+			size := min(len(cleaned), 300)
+			if err := deleteGraphBatch(tx, cleaned[:size]); err != nil {
+				return err
+			}
+			cleaned = cleaned[size:]
+		}
+		return nil
+	})
+}
+
+func deleteGraphBatch(tx *sql.Tx, cleaned []string) error {
 	marks := make([]string, len(cleaned))
 	args := make([]any, len(cleaned))
 	for i, p := range cleaned {
@@ -45,5 +57,11 @@ func (s *Store) DeleteGraphByPaths(paths []string) error {
 	if _, err := tx.Exec("DELETE FROM graph_nodes WHERE path IN "+in, args...); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
+}
+
+func (s *Store) GraphCounts() (int, int, error) {
+	var nodes, edges int
+	err := s.db.QueryRow(`SELECT (SELECT count(*) FROM graph_nodes),(SELECT count(*) FROM graph_edges)`).Scan(&nodes, &edges)
+	return nodes, edges, err
 }

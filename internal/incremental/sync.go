@@ -1,5 +1,5 @@
 // Package incremental 按文件哈希做增量同步：未变文件不重读、不重建文档、不重解析图谱。
-// 已知限制：图谱增量解析不会重算未变文件指向被改符号的调用边，这些边可能过期。
+// 文件哈希、全文索引与图谱必须同时生效，防止失败重试时跳过未完成的变更。
 package incremental
 
 import (
@@ -34,6 +34,19 @@ func Sync(store *storage.Store, repoRoot string, entries []model.FileEntry) (Res
 	if strings.TrimSpace(repoRoot) == "" {
 		return Result{}, errors.New("仓库根不能为空")
 	}
+	var result Result
+	err := store.Transaction(func(view *storage.Store) error {
+		var err error
+		result, err = syncEntries(view, repoRoot, entries)
+		return err
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	return result, nil
+}
+
+func syncEntries(store *storage.Store, repoRoot string, entries []model.FileEntry) (Result, error) {
 	stored, err := store.ListFiles()
 	if err != nil {
 		return Result{}, err

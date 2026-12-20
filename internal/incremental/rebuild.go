@@ -24,11 +24,17 @@ func Rebuild(store *storage.Store, repoRoot string, entries []model.FileEntry) (
 	if strings.TrimSpace(repoRoot) == "" {
 		return out, errors.New("仓库根不能为空")
 	}
-	cleared, err := store.ClearSourceData()
+	err := store.Transaction(func(view *storage.Store) error {
+		var err error
+		out.Cleared, err = view.ClearSourceData()
+		if err != nil {
+			return err
+		}
+		out.Sync, err = syncEntries(view, repoRoot, entries)
+		return err
+	})
 	if err != nil {
-		return out, err
+		return RebuildResult{}, err
 	}
-	out.Cleared = cleared
-	out.Sync, err = Sync(store, repoRoot, entries)
-	return out, err
+	return out, nil
 }

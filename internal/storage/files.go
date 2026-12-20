@@ -46,27 +46,24 @@ func (s *Store) UpsertFiles(files []model.FileEntry) error {
 	if len(files) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	stmt, err := tx.Prepare(`INSERT INTO files(path, hash, size, mod_time, language) VALUES(?,?,?,?,?)
+	return s.write(func(tx *sql.Tx) error {
+		stmt, err := tx.Prepare(`INSERT INTO files(path, hash, size, mod_time, language) VALUES(?,?,?,?,?)
 		ON CONFLICT(path) DO UPDATE SET hash=excluded.hash, size=excluded.size,
 		mod_time=excluded.mod_time, language=excluded.language`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-	for _, f := range files {
-		if f.Path == "" {
-			return errors.New("文件路径不能为空")
+		if err != nil {
+			return err
 		}
-		if _, err := stmt.Exec(f.Path, f.Hash, f.Size, f.ModTime, f.Language); err != nil {
-			return fmt.Errorf("写入文件记录失败: %w", err)
+		defer stmt.Close()
+		for _, f := range files {
+			if f.Path == "" {
+				return errors.New("文件路径不能为空")
+			}
+			if _, err := stmt.Exec(f.Path, f.Hash, f.Size, f.ModTime, f.Language); err != nil {
+				return fmt.Errorf("写入文件记录失败: %w", err)
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // DeleteFiles 批量删除文件记录。
@@ -74,22 +71,19 @@ func (s *Store) DeleteFiles(paths []string) error {
 	if len(paths) == 0 {
 		return nil
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	stmt, err := tx.Prepare(`DELETE FROM files WHERE path = ?`)
-	if err != nil {
-		return err
-	}
-	defer stmt.Close()
-	for _, p := range paths {
-		if _, err := stmt.Exec(p); err != nil {
+	return s.write(func(tx *sql.Tx) error {
+		stmt, err := tx.Prepare(`DELETE FROM files WHERE path = ?`)
+		if err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		defer stmt.Close()
+		for _, p := range paths {
+			if _, err := stmt.Exec(p); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // MoveFile 重命名文件记录及其关联文档路径。
@@ -97,19 +91,16 @@ func (s *Store) MoveFile(oldPath, newPath string) error {
 	if oldPath == "" || newPath == "" {
 		return errors.New("新旧路径不能为空")
 	}
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM files WHERE path = ?`, newPath); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE files SET path = ? WHERE path = ?`, newPath, oldPath); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`UPDATE docs SET path = ? WHERE path = ?`, newPath, oldPath); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.write(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM files WHERE path = ?`, newPath); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE files SET path = ? WHERE path = ?`, newPath, oldPath); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE docs SET path = ? WHERE path = ?`, newPath, oldPath); err != nil {
+			return err
+		}
+		return nil
+	})
 }
