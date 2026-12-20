@@ -12,7 +12,7 @@ import (
 
 func runReal(suite string, args []string) error {
 	if len(args) > 1 || len(args) == 1 && args[0] != "-check" {
-		return fmt.Errorf("用法：eval (real | holdout) [-check]")
+		return fmt.Errorf("用法：eval (real | holdout | encoding) [-check]")
 	}
 	root, err := findRepoRoot()
 	if err != nil {
@@ -25,6 +25,9 @@ func runReal(suite string, args []string) error {
 	evaluate := quality.EvaluateReal
 	if suite == "holdout" {
 		evaluate = quality.EvaluateHoldout
+	}
+	if suite == "encoding" {
+		evaluate = quality.EvaluateEncoding
 	}
 	report, err := evaluate(root, dir)
 	if err != nil {

@@ -68,6 +68,10 @@ func (r RealReport) Check() error {
 		if len(r.Projects) != 4 || len(r.PerQuestion) != 80 || len(r.Rejections) != 12 || len(r.Chains) != 24 || r.Current != 11 || r.Original != 11 {
 			return fmt.Errorf("四项目复测不完整或原关系复核失败")
 		}
+	case "encoding":
+		if len(r.Projects) != 1 || r.Projects[0].ID != encodingProject.ID || len(r.PerQuestion) != 10 || len(r.Rejections) != 4 || len(r.Chains) != 3 {
+			return fmt.Errorf("编码项目复测不完整")
+		}
 	case "holdout":
 		if len(r.Projects) != 1 || r.Projects[0].ID != heldOut.ID || len(r.PerQuestion) != 40 || len(r.Rejections) != 8 || len(r.Chains) != 10 {
 			return fmt.Errorf("独立项目复测不完整")

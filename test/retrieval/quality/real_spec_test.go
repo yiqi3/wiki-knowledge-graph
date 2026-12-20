@@ -11,7 +11,7 @@ import (
 
 func TestPinnedLabels(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
-	for _, p := range append(corpora, heldOut) {
+	for _, p := range append(corpora, heldOut, encodingProject) {
 		t.Run(p.ID, func(t *testing.T) {
 			set, err := loadReal("..", p.ID)
 			if err != nil {

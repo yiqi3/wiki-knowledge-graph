@@ -1,0 +1,439 @@
+{
+  "suite": "encoding",
+  "projects": [
+    {
+      "file_documents": 84,
+      "project": "encoding",
+      "module": "github.com/segmentio/encoding",
+      "version": "v0.5.4",
+      "source_sha256": "fdad92a6c483effb6450be3469b020eee6ca8c63193304faa7048a54ae7b70c4",
+      "files_indexed": 84,
+      "test_files": 32
+    }
+  ],
+  "aggregate": {
+    "irrelevant_ratio": 0.09090909090909091,
+    "mrr": 0.4,
+    "precision_at_5": 0.2,
+    "precision_at_5_ceiling": 0.36,
+    "precision_at_k": 0.375,
+    "recall_at_5": 0.38333333333333336,
+    "recall_at_5_ceiling": 0.9833333333333334
+  },
+  "five_or_more": {
+    "count": 1,
+    "irrelevant_ratio": 0,
+    "mrr": 1,
+    "precision_at_5": 1,
+    "precision_at_5_ceiling": 1,
+    "precision_at_k": 1,
+    "recall_at_5": 0.8333333333333334,
+    "recall_at_5_ceiling": 0.8333333333333334
+  },
+  "per_kind": {
+    "impact": {
+      "count": 1,
+      "irrelevant_ratio": 0,
+      "mrr": 1,
+      "precision_at_5": 1,
+      "precision_at_5_ceiling": 1,
+      "precision_at_k": 1,
+      "recall_at_5": 0.8333333333333334,
+      "recall_at_5_ceiling": 0.8333333333333334
+    },
+    "lookup": {
+      "count": 9,
+      "irrelevant_ratio": 0.16666666666666666,
+      "mrr": 0.3333333333333333,
+      "precision_at_5": 0.1111111111111111,
+      "precision_at_5_ceiling": 0.2888888888888889,
+      "precision_at_k": 0.3055555555555556,
+      "recall_at_5": 0.3333333333333333,
+      "recall_at_5_ceiling": 1
+    }
+  },
+  "per_project": {
+    "encoding": {
+      "count": 10,
+      "irrelevant_ratio": 0.09090909090909091,
+      "mrr": 0.4,
+      "precision_at_5": 0.2,
+      "precision_at_5_ceiling": 0.36,
+      "precision_at_k": 0.375,
+      "recall_at_5": 0.38333333333333336,
+      "recall_at_5_ceiling": 0.9833333333333334
+    }
+  },
+  "per_question": [
+    {
+      "project": "encoding",
+      "id": "e01",
+      "category": "lookup",
+      "style": "natural",
+      "query": "时间戳遇到闰年二月二十九日时在哪里校验？",
+      "expected_paths": [
+        "iso8601/parse.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [],
+      "relevant_paths": [],
+      "first_relevant_rank": 0,
+      "gaps_status": "blocked",
+      "gaps_reason": "not_found",
+      "confidence": "low",
+      "recall_at_5": 0,
+      "precision_at_5": 0,
+      "precision_at_k": 0,
+      "mrr": 0,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e02",
+      "category": "lookup",
+      "style": "natural",
+      "query": "How does JSON reject unknown fields?",
+      "expected_paths": [
+        "json/json.go",
+        "json/decode.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [],
+      "relevant_paths": [],
+      "first_relevant_rank": 0,
+      "gaps_status": "blocked",
+      "gaps_reason": "not_found",
+      "confidence": "low",
+      "recall_at_5": 0,
+      "precision_at_5": 0,
+      "precision_at_k": 0,
+      "mrr": 0,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e03",
+      "category": "lookup",
+      "style": "natural",
+      "query": "Thrift 反序列化时缺少必填字段会返回什么错误？",
+      "expected_paths": [
+        "thrift/decode.go",
+        "thrift/error.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [],
+      "relevant_paths": [],
+      "first_relevant_rank": 0,
+      "gaps_status": "blocked",
+      "gaps_reason": "not_found",
+      "confidence": "low",
+      "recall_at_5": 0,
+      "precision_at_5": 0,
+      "precision_at_k": 0,
+      "mrr": 0,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e04",
+      "category": "lookup",
+      "style": "natural",
+      "query": "ASCII 可打印字符的单元测试在哪里？",
+      "expected_paths": [
+        "ascii/ascii_test.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [],
+      "relevant_paths": [],
+      "first_relevant_rank": 0,
+      "gaps_status": "blocked",
+      "gaps_reason": "not_found",
+      "confidence": "low",
+      "recall_at_5": 0,
+      "precision_at_5": 0,
+      "precision_at_k": 0,
+      "mrr": 0,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e05",
+      "category": "lookup",
+      "style": "natural",
+      "query": "Where is month out of range reported?",
+      "expected_paths": [
+        "iso8601/parse.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [],
+      "relevant_paths": [],
+      "first_relevant_rank": 0,
+      "gaps_status": "blocked",
+      "gaps_reason": "not_found",
+      "confidence": "low",
+      "recall_at_5": 0,
+      "precision_at_5": 0,
+      "precision_at_k": 0,
+      "mrr": 0,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e06",
+      "category": "lookup",
+      "style": "natural",
+      "query": "proto 布尔值编码时缓冲区太小怎么处理？",
+      "expected_paths": [
+        "proto/bool.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [],
+      "relevant_paths": [],
+      "first_relevant_rank": 0,
+      "gaps_status": "blocked",
+      "gaps_reason": "not_found",
+      "confidence": "low",
+      "recall_at_5": 0,
+      "precision_at_5": 0,
+      "precision_at_k": 0,
+      "mrr": 0,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e07",
+      "category": "lookup",
+      "style": "natural",
+      "query": "Marshal 在哪些包定义了同名序列化入口？",
+      "expected_paths": [
+        "json/json.go",
+        "proto/proto.go",
+        "thrift/encode.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [
+        "json/json.go",
+        "proto/message.go",
+        "proto/proto.go",
+        "thrift/encode.go"
+      ],
+      "relevant_paths": [
+        "json/json.go",
+        "proto/proto.go",
+        "thrift/encode.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.6,
+      "precision_at_k": 0.75,
+      "mrr": 1,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e08",
+      "category": "lookup",
+      "style": "natural",
+      "query": "decodeVarlen 遇到截断数据在哪里返回错误？",
+      "expected_paths": [
+        "proto/decode.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [
+        "proto/decode.go"
+      ],
+      "relevant_paths": [
+        "proto/decode.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e09",
+      "category": "lookup",
+      "style": "natural",
+      "query": "ValidPrintRune 的实现在哪？",
+      "expected_paths": [
+        "ascii/valid_print.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [
+        "ascii/valid_print.go"
+      ],
+      "relevant_paths": [
+        "ascii/valid_print.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    },
+    {
+      "project": "encoding",
+      "id": "e10",
+      "category": "impact",
+      "style": "natural",
+      "query": "哪些生产文件引用 Writer 标识符，包括不同包同名接口？",
+      "expected_paths": [
+        "json/json.go",
+        "thrift/binary.go",
+        "thrift/compact.go",
+        "thrift/debug.go",
+        "thrift/encode.go",
+        "thrift/protocol.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "returned_paths": [
+        "thrift/binary.go",
+        "thrift/compact.go",
+        "thrift/debug.go",
+        "thrift/protocol.go",
+        "json/json.go"
+      ],
+      "relevant_paths": [
+        "thrift/binary.go",
+        "thrift/compact.go",
+        "thrift/debug.go",
+        "thrift/protocol.go",
+        "json/json.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "partial",
+      "gaps_reason": "max_items",
+      "confidence": "medium",
+      "recall_at_5": 0.8333333333333334,
+      "precision_at_5": 1,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [],
+      "symbol_recall": 0,
+      "card_hit": false
+    }
+  ],
+  "negative_controls": [
+    {
+      "reason": "not_found",
+      "project": "encoding",
+      "id": "e11",
+      "query": "DisallowUnknownFieldStrict",
+      "returned_paths": [],
+      "blocked": true
+    },
+    {
+      "reason": "not_found",
+      "project": "encoding",
+      "id": "e12",
+      "query": "MarshalYAML",
+      "returned_paths": [],
+      "blocked": true
+    },
+    {
+      "scope": "ascii",
+      "reason": "not_found",
+      "project": "encoding",
+      "id": "e13",
+      "query": "decodeVarlen",
+      "returned_paths": [],
+      "blocked": true
+    },
+    {
+      "reason": "not_found",
+      "project": "encoding",
+      "id": "e14",
+      "query": "ISO8601 的 Parse 调用 RedisCacheLookup 在哪里？",
+      "returned_paths": [],
+      "blocked": true
+    }
+  ],
+  "chains": [
+    {
+      "project": "encoding",
+      "id": "ec1",
+      "nodes": [
+        "json/decode.go#decodeTime",
+        "iso8601/parse.go#Parse",
+        "iso8601/parse.go#validate",
+        "iso8601/parse.go#isLeapYear"
+      ],
+      "call_lines": [
+        497,
+        65,
+        122
+      ],
+      "extra_targets": 0,
+      "false_shortcut": false,
+      "matched": true
+    },
+    {
+      "project": "encoding",
+      "id": "ec2",
+      "nodes": [
+        "thrift/decode.go#readBinary",
+        "thrift/error.go#dontExpectEOF"
+      ],
+      "call_lines": [
+        536
+      ],
+      "extra_targets": 0,
+      "false_shortcut": false,
+      "matched": true
+    },
+    {
+      "project": "encoding",
+      "id": "ec3",
+      "nodes": [
+        "proto/decode.go#decodeVarlen",
+        "proto/decode.go#decodeVarint"
+      ],
+      "call_lines": [
+        83
+      ],
+      "extra_targets": 0,
+      "false_shortcut": false,
+      "matched": true
+    }
+  ],
+  "current_relations_matched": 0,
+  "original_relation_count": 0
+}

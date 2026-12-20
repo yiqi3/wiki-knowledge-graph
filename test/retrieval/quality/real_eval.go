@@ -59,6 +59,10 @@ func EvaluateHoldout(root, dir string) (RealReport, error) {
 	return evaluateCorpora(root, dir, "holdout", []corpus{heldOut})
 }
 
+func EvaluateEncoding(root, dir string) (RealReport, error) {
+	return evaluateCorpora(root, dir, "encoding", []corpus{encodingProject})
+}
+
 func evaluateCorpora(root, dir, suite string, projects []corpus) (RealReport, error) {
 	r := RealReport{Suite: suite}
 	dataDir, err := os.MkdirTemp("", "rw-real-*")

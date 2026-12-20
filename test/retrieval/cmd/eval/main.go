@@ -20,12 +20,12 @@ func main() {
 }
 
 func run() error {
-	if len(os.Args) >= 2 && (os.Args[1] == "real" || os.Args[1] == "holdout") {
+	if len(os.Args) >= 2 && (os.Args[1] == "real" || os.Args[1] == "holdout" || os.Args[1] == "encoding") {
 		return runReal(os.Args[1], os.Args[2:])
 	}
 	if len(os.Args) > 1 {
 		if len(os.Args) != 2 || os.Args[1] != "tasks" {
-			return fmt.Errorf("用法：eval [tasks | real [-check] | holdout [-check]]")
+			return fmt.Errorf("用法：eval [tasks | real [-check] | holdout [-check] | encoding [-check]]")
 		}
 		report, err := quality.SummarizeTasks(os.Stdin)
 		if err != nil {

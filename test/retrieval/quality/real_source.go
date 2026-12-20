@@ -19,6 +19,8 @@ import (
 // 只读取项目已锁定的模块。离线复测不执行第三方代码，不在只读模块缓存里创建项目标记。
 type corpus struct{ ID, Module, Version string }
 
+var encodingProject = corpus{"encoding", "github.com/segmentio/encoding", "v0.5.4"}
+
 var heldOut = corpus{"sys", "golang.org/x/sys", "v0.49.0"}
 
 var corpora = []corpus{
