@@ -1,19 +1,7 @@
-node_modules/
+bin/
+.repo-wiki-data/
+config.yaml
 *.log
 .DS_Store
-.mimosa/
-# 派生产物：可重建的向量/图谱索引，以及写入时的 .bak 回滚副本（wiki/ 内容本体必须跟踪）
-wiki/index/
 *.bak
-wiki/.meta/
 .tmp-*/
-# SQLite 内存库落盘残留（形如 ":memory:.ses"），运行时自动重建，不入库。
-# 必须写成 *:memory:* —— git 把以冒号开头的模式当成「命名空间前缀」而非普通 glob，
-# 直接写 :memory:* 实测不生效（文件仍会被当成未跟踪）。
-*:memory:*
-
-# 语义模型缓存（91MB，超 Gitee 单文件限制）：用 npm run fetch-model 下载，不进仓库
-.cache/hf/
-
-# 外部分发用户回传的适配报告（个人环境路径/机器信息），不当仓库资产
-适配报告.md
