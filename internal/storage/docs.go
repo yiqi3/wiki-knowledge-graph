@@ -121,3 +121,23 @@ func cleanTokens(tokens []string) []string {
 	}
 	return out
 }
+
+// ListDocs 返回全部已入库文档的元数据（不含正文），供状态与一致性检查使用。
+func (s *Store) ListDocs() ([]model.Doc, error) {
+	rows, err := s.db.Query(`SELECT key, kind, path, title, body, tokens FROM docs ORDER BY path, key`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := make([]model.Doc, 0)
+	for rows.Next() {
+		var d model.Doc
+		var tokens string
+		if err := rows.Scan(&d.Key, &d.Kind, &d.Path, &d.Title, &d.Body, &tokens); err != nil {
+			return nil, err
+		}
+		d.Tokens = strings.Fields(tokens)
+		list = append(list, d)
+	}
+	return list, rows.Err()
+}
