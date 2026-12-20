@@ -188,3 +188,16 @@ bin/repo-wiki.exe wiki check -repo .
 ```
 
 `ai_dispatch` 汇总本次请求、主备采纳数、失败原因和服务上报的 token 数。遇到 `ai_unavailable` 可重跑，完整的缓存命中不再请求模型。核查建议保持待验证，Go 分支和返回值仅在本地提取。详见[真实模型生成实测](docs/verification/encoding-ai.md)。
+
+## 让第三方模型撰写 Wiki 正文
+
+先确认项目允许将 Go 源码片段发给所选服务。配置上一节的网关、模型和临时密钥后，选择以下命令。第一条只在本地预览分组，第二条会请求模型并产生用量。
+
+```powershell
+bin/repo-wiki.exe wiki plan -repo . -ai-source
+bin/repo-wiki.exe wiki build -repo . -ai -ai-source -workers 4 -ai-timeout 50
+```
+
+单独使用 `-ai` 仍只发送符号和调用名称。搭配 `-ai-source` 时，每组最多取 9 个 Go 函数片段，代码正文共不超过 8500 字节。注释和非空字符串值会被省略，但标识符、数值和实现仍可能敏感。范围内没有生产函数样本时可取测试样本。没有可用片段时沿用符号建议流程。
+
+返回的 `ai_articles` 是已采用的结构化稿件数，含总览和可编写的模块。每份模块稿供页面及四张卡片复用，来源不足三份的目录仍只出卡。模型引用编号，程序回填本地位置。未开启 AI 的后续构建可继续复用有效稿件。详见[源码编写模式](docs/architecture/REPO-WIKI-2.0/10-有向图谱与模型调度.md)。
