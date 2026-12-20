@@ -11,7 +11,7 @@ import (
 
 func TestPinnedLabels(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
-	for _, p := range corpora {
+	for _, p := range append(corpora, heldOut) {
 		t.Run(p.ID, func(t *testing.T) {
 			set, err := loadReal("..", p.ID)
 			if err != nil {
@@ -25,6 +25,9 @@ func TestPinnedLabels(t *testing.T) {
 			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if p == heldOut && (len(set.Questions) != 48 || len(set.Chains) != 10 || len(files) != 488) {
+				t.Fatal("迁移复测规模变化", len(set.Questions), len(set.Chains), len(files))
 			}
 			if err := set.validate(files); err != nil {
 				t.Fatal(err)

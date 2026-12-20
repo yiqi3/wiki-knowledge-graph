@@ -10,9 +10,9 @@ import (
 	"repo-wiki/test/retrieval/quality"
 )
 
-func runReal(args []string) error {
+func runReal(suite string, args []string) error {
 	if len(args) > 1 || len(args) == 1 && args[0] != "-check" {
-		return fmt.Errorf("用法：eval real [-check]")
+		return fmt.Errorf("用法：eval (real | holdout) [-check]")
 	}
 	root, err := findRepoRoot()
 	if err != nil {
@@ -22,7 +22,11 @@ func runReal(args []string) error {
 	if err != nil {
 		return fmt.Errorf("评测目录不可用")
 	}
-	report, err := quality.EvaluateReal(root, dir)
+	evaluate := quality.EvaluateReal
+	if suite == "holdout" {
+		evaluate = quality.EvaluateHoldout
+	}
+	report, err := evaluate(root, dir)
 	if err != nil {
 		return err
 	}
@@ -30,7 +34,7 @@ func runReal(args []string) error {
 	if err != nil {
 		return err
 	}
-	out, err := security.ResolveForWrite(dir, filepath.Join("out", "real.json"))
+	out, err := security.ResolveForWrite(dir, filepath.Join("out", report.Suite+".json"))
 	if err != nil || os.MkdirAll(filepath.Dir(out), 0700) != nil || os.WriteFile(out, append(data, '\n'), 0600) != nil {
 		return fmt.Errorf("写入真实项目评测报告失败")
 	}
@@ -51,7 +55,10 @@ func runReal(args []string) error {
 			blocked++
 		}
 	}
-	fmt.Printf("拒答 %d/%d，调用链 %d/%d，原关系按当前源码复核 %d/%d\n", blocked, len(report.Rejections), matched, len(report.Chains), report.Current, report.Original)
+	fmt.Printf("拒答 %d/%d，调用链 %d/%d\n", blocked, len(report.Rejections), matched, len(report.Chains))
+	if report.Original > 0 {
+		fmt.Printf("原关系按当前源码复核 %d/%d\n", report.Current, report.Original)
+	}
 	if len(args) > 0 {
 		return report.Check()
 	}

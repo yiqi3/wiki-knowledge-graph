@@ -1,0 +1,432 @@
+{
+  "project": "sys",
+  "questions": [
+    {
+      "id": "x01",
+      "kind": "impact",
+      "query": "调整 Windows 的 Filetime，哪些非测试文件里有这个标识符？",
+      "ref": "Filetime",
+      "evidence": ["windows/registry/key.go#Filetime", "windows/setupapi_windows.go#Filetime", "windows/syscall_windows.go#Filetime", "windows/types_windows.go#Filetime", "windows/zsyscall_windows.go#Filetime"],
+      "basis": "包含类型、时间转换、注册表时间和生成的调用包装。"
+    },
+    {
+      "id": "x02",
+      "kind": "impact",
+      "query": "Where is GUID defined or referenced outside tests?",
+      "ref": "GUID",
+      "evidence": ["windows/security_windows.go#GUID", "windows/setupapi_windows.go#GUID", "windows/syscall_windows.go#GUID", "windows/types_windows.go#GUID", "windows/zknownfolderids_windows.go#GUID", "windows/zsyscall_windows.go#GUID"],
+      "basis": "既看结构声明与已知文件夹常量，也看设备安装、安全对象及底层封装。"
+    },
+    {
+      "id": "x03",
+      "kind": "impact",
+      "query": "遇到缓冲区过小，哪些非测试源码定义或使用 ERROR_MORE_DATA？",
+      "ref": "ERROR_MORE_DATA",
+      "evidence": ["windows/registry/key.go#ERROR_MORE_DATA", "windows/registry/value.go#ERROR_MORE_DATA", "windows/svc/mgr/mgr.go#ERROR_MORE_DATA", "windows/svc/mgr/service.go#ERROR_MORE_DATA", "windows/zerrors_windows.go#ERROR_MORE_DATA"],
+      "basis": "错误码来源、枚举注册表、读取值、列服务及依赖服务都要核对。"
+    },
+    {
+      "id": "x04",
+      "kind": "impact",
+      "query": "若要复查 SyscallN 的实际标识符用法，除测试外有哪些文件？",
+      "ref": "SyscallN",
+      "evidence": ["cpu/zcpu_windows.go#SyscallN", "windows/dll_windows.go#SyscallN", "windows/mkwinsyscall/mkwinsyscall.go#SyscallN", "windows/registry/zsyscall_windows.go#SyscallN", "windows/zsyscall_windows.go#SyscallN"],
+      "basis": "包含动态库调用、生成器的方法声明和三个生成文件。"
+    },
+    {
+      "id": "x05",
+      "kind": "impact",
+      "query": "查找代码中对 Uint32 的定义与使用，忽略测试。",
+      "ref": "Uint32",
+      "evidence": ["cpu/byteorder.go#Uint32", "cpu/hwcap_linux.go#Uint32", "unix/ifreq_linux.go#Uint32", "unix/syscall_linux.go#Uint32", "windows/setupapi_windows.go#Uint32"],
+      "basis": "字节序解码、硬件特性、网络接口、系统调用与设备安装中出现这个同名标识符。"
+    },
+    {
+      "id": "x06",
+      "kind": "impact",
+      "query": "跨系统比较 TCP_KEEPALIVE 的定义，涉及哪些非测试文件？",
+      "ref": "TCP_KEEPALIVE",
+      "evidence": ["unix/zerrors_darwin_amd64.go#TCP_KEEPALIVE", "unix/zerrors_darwin_arm64.go#TCP_KEEPALIVE", "unix/zerrors_solaris_amd64.go#TCP_KEEPALIVE", "unix/zerrors_zos_s390x.go#TCP_KEEPALIVE", "windows/types_windows.go#TCP_KEEPALIVE"],
+      "basis": "包含 Darwin 两种架构、Solaris、z/OS 和 Windows 的套接字常量。"
+    },
+    {
+      "id": "x07",
+      "kind": "impact",
+      "query": "哪些非测试文件有 setMinimalFeatures 的声明或调用？",
+      "ref": "setMinimalFeatures",
+      "evidence": ["cpu/cpu_arm64.go#setMinimalFeatures", "cpu/cpu_darwin_arm64.go#setMinimalFeatures", "cpu/cpu_darwin_arm64_other.go#setMinimalFeatures", "cpu/cpu_netbsd_arm64.go#setMinimalFeatures", "cpu/cpu_openbsd_arm64.go#setMinimalFeatures", "cpu/cpu_other_arm64.go#setMinimalFeatures"],
+      "basis": "核对基础特性设置及苹果系统、两个 BSD 和其他 ARM64 的分支。"
+    },
+    {
+      "id": "x08",
+      "kind": "impact",
+      "query": "Which files define or reference isSet, excluding tests?",
+      "ref": "isSet",
+      "evidence": ["cpu/cpu_linux_arm.go#isSet", "cpu/cpu_linux_arm64.go#isSet", "cpu/cpu_linux_mips64x.go#isSet", "cpu/cpu_linux_ppc64x.go#isSet", "cpu/cpu_linux_riscv64.go#isSet", "cpu/cpu_x86.go#isSet"],
+      "basis": "按原大小写统计架构特性位判断，排除公开方法 IsSet。"
+    },
+    {
+      "id": "x09",
+      "kind": "impact",
+      "query": "复查 Accept4 的平台差异，要看哪些非测试源文件？",
+      "ref": "Accept4",
+      "evidence": ["unix/syscall_dragonfly.go#Accept4", "unix/syscall_freebsd.go#Accept4", "unix/syscall_illumos.go#Accept4", "unix/syscall_linux.go#Accept4", "unix/syscall_zos_s390x.go#Accept4"],
+      "basis": "检查各平台带标志的连接接收封装。"
+    },
+    {
+      "id": "x10",
+      "kind": "impact",
+      "query": "修改 Fdatasync 会影响哪些文件？包含生成代码，不含测试。",
+      "ref": "Fdatasync",
+      "evidence": ["unix/zsyscall_aix_ppc.go#Fdatasync", "unix/zsyscall_aix_ppc64.go#Fdatasync", "unix/zsyscall_linux.go#Fdatasync", "unix/zsyscall_solaris_amd64.go#Fdatasync", "unix/zsyscall_zos_s390x.go#Fdatasync"],
+      "basis": "需要核对 AIX 两种架构、Linux、Solaris 和 z/OS 的生成封装。"
+    },
+    {
+      "id": "x11",
+      "kind": "impact",
+      "query": "找出 Poll 在各平台的全部定义和使用位置，忽略测试。",
+      "ref": "Poll",
+      "evidence": ["unix/syscall_aix.go#Poll", "unix/syscall_bsd.go#Poll", "unix/syscall_linux.go#Poll", "unix/syscall_solaris.go#Poll", "unix/zsyscall_zos_s390x.go#Poll"],
+      "basis": "只检查完整标识符，不计同名片段或系统调用注释。"
+    },
+    {
+      "id": "x12",
+      "kind": "impact",
+      "query": "列出使用或声明 shmat 的实现文件，不含测试。",
+      "ref": "shmat",
+      "evidence": ["unix/sysvshm_unix.go#shmat", "unix/zsyscall_darwin_amd64.go#shmat", "unix/zsyscall_darwin_arm64.go#shmat", "unix/zsyscall_linux.go#shmat", "unix/zsyscall_zos_s390x.go#shmat"],
+      "basis": "共享内存连接包装层和四个平台生成的入口。"
+    },
+    {
+      "id": "x13",
+      "kind": "impact",
+      "query": "审计 recvmsgRaw 的上层使用和平台实现，非测试代码分布在哪些地方？",
+      "ref": "recvmsgRaw",
+      "evidence": ["unix/syscall_aix.go#recvmsgRaw", "unix/syscall_bsd.go#recvmsgRaw", "unix/syscall_linux.go#recvmsgRaw", "unix/syscall_solaris.go#recvmsgRaw", "unix/syscall_unix.go#recvmsgRaw"],
+      "basis": "公共接收层加四组平台的原始消息读取实现。"
+    },
+    {
+      "id": "x14",
+      "kind": "impact",
+      "query": "Find references and definitions for sendmsgN outside tests.",
+      "ref": "sendmsgN",
+      "evidence": ["unix/syscall_aix.go#sendmsgN", "unix/syscall_bsd.go#sendmsgN", "unix/syscall_linux.go#sendmsgN", "unix/syscall_solaris.go#sendmsgN", "unix/syscall_unix.go#sendmsgN"],
+      "basis": "区分未导出的发送帮助函数与公开入口，核对各平台实现及公共层。"
+    },
+    {
+      "id": "x15",
+      "kind": "impact",
+      "query": "需要调整 TCPInfo，哪些非测试文件用到这个类型或给出定义？",
+      "ref": "TCPInfo",
+      "evidence": ["unix/linux/types.go#TCPInfo", "unix/syscall_linux.go#TCPInfo", "unix/syscall_zos_s390x.go#TCPInfo", "unix/ztypes_linux.go#TCPInfo", "unix/ztypes_zos_s390x.go#TCPInfo"],
+      "basis": "涉及 Linux 的类型生成输入、两种系统的接口和类型文件。"
+    },
+    {
+      "id": "x16",
+      "kind": "impact",
+      "query": "跟踪 mremapNetBSD 的定义和使用，除了测试还应看哪里？",
+      "ref": "mremapNetBSD",
+      "evidence": ["unix/syscall_netbsd.go#mremapNetBSD", "unix/zsyscall_netbsd_386.go#mremapNetBSD", "unix/zsyscall_netbsd_amd64.go#mremapNetBSD", "unix/zsyscall_netbsd_arm.go#mremapNetBSD", "unix/zsyscall_netbsd_arm64.go#mremapNetBSD"],
+      "basis": "NetBSD 的重映射适配和四种处理器上的生成函数。"
+    },
+    {
+      "id": "x17",
+      "kind": "workflow",
+      "query": "Windows 服务从确认运行身份到远程启动，IsWindowsService、ConnectRemote、Start、UpdateConfig、SetRecoveryActions 分别在哪里？",
+      "scope": "path:windows/svc",
+      "evidence": ["windows/svc/security.go#IsWindowsService", "windows/svc/mgr/mgr.go#ConnectRemote", "windows/svc/mgr/service.go#Start", "windows/svc/mgr/config.go#UpdateConfig", "windows/svc/mgr/recovery.go#SetRecoveryActions"],
+      "basis": "覆盖宿主判断、连接、操作、配置与故障恢复。"
+    },
+    {
+      "id": "x18",
+      "kind": "workflow",
+      "query": "追踪事件日志接入，找出 InstallAsEventCreate、CreateKey、SetExpandStringValue、OpenRemote、RegisterEventSource 的定义。",
+      "scope": "path:windows",
+      "evidence": ["windows/svc/eventlog/install.go#InstallAsEventCreate", "windows/registry/key.go#CreateKey", "windows/registry/value.go#SetExpandStringValue", "windows/svc/eventlog/log.go#OpenRemote", "windows/zsyscall_windows.go#RegisterEventSource"],
+      "basis": "核对日志源安装、注册表键、可展开字符串值、日志打开和系统绑定。"
+    },
+    {
+      "id": "x19",
+      "kind": "workflow",
+      "query": "示例服务程序的 main、installService、controlService、runService 和宿主 serviceMain 各在哪个文件实现？",
+      "scope": "path:windows/svc",
+      "evidence": ["windows/svc/example/main.go#main", "windows/svc/example/install.go#installService", "windows/svc/example/manage.go#controlService", "windows/svc/example/service.go#runService", "windows/svc/service.go#serviceMain"],
+      "basis": "从示例入口分别定位安装、控制与运行，再追踪到服务回调。"
+    },
+    {
+      "id": "x20",
+      "kind": "workflow",
+      "query": "Where are ReadSubKeyNames, GetIntegerValue, regSetValueEx, RegQueryValueEx and LoadRegLoadMUIString defined?",
+      "scope": "path:windows",
+      "evidence": ["windows/registry/key.go#ReadSubKeyNames", "windows/registry/value.go#GetIntegerValue", "windows/registry/zsyscall_windows.go#regSetValueEx", "windows/zsyscall_windows.go#RegQueryValueEx", "windows/registry/syscall.go#LoadRegLoadMUIString"],
+      "basis": "注册表枚举、整数、读写底层入口和延迟加载的多语言支持分属五处。"
+    },
+    {
+      "id": "x21",
+      "kind": "workflow",
+      "query": "准备 Windows 子进程时，命令行 ComposeCommandLine、环境 Environ、CreateEnvironmentBlock、令牌 GetCurrentProcessToken 与 StartupInfoEx 分别在哪定义？",
+      "scope": "path:windows",
+      "evidence": ["windows/exec_windows.go#ComposeCommandLine", "windows/env_windows.go#Environ", "windows/zsyscall_windows.go#CreateEnvironmentBlock", "windows/security_windows.go#GetCurrentProcessToken", "windows/types_windows.go#StartupInfoEx"],
+      "basis": "在 Windows 范围内检查参数、用户环境、系统调用、令牌和扩展启动结构。"
+    },
+    {
+      "id": "x22",
+      "kind": "workflow",
+      "query": "示例服务在调试和真实宿主间切换。runService、两种 Run、控制台 ConsoleLog 和事件日志 OpenRemote 的实现在哪？",
+      "scope": "path:windows/svc",
+      "evidence": ["windows/svc/example/service.go#runService", "windows/svc/debug/service.go#Run", "windows/svc/service.go#Run", "windows/svc/debug/log.go#ConsoleLog", "windows/svc/eventlog/log.go#OpenRemote"],
+      "basis": "示例选择运行模式；调试版与正式版的宿主入口、两种日志后端是独立实现。"
+    },
+    {
+      "id": "x23",
+      "kind": "workflow",
+      "query": "跨平台启动子进程前想核对所有 Environ 实现，以及 ComposeCommandLine 与 CommandContext 的定义。",
+      "evidence": ["plan9/env_plan9.go#Environ", "unix/env_unix.go#Environ", "windows/env_windows.go#Environ", "windows/exec_windows.go#ComposeCommandLine", "execabs/execabs.go#CommandContext"],
+      "basis": "三套环境读取入口、Windows 参数合成以及限制可执行文件路径的命令封装。"
+    },
+    {
+      "id": "x24",
+      "kind": "workflow",
+      "query": "排查 Linux 硬件能力探测，想定位 readHWCAP、readLinuxProcCPUInfo、linuxKernelCanEmulateCPUID、getAuxv、parseRelease 的实现。",
+      "scope": "path:cpu",
+      "evidence": ["cpu/hwcap_linux.go#readHWCAP", "cpu/proc_cpuinfo_linux.go#readLinuxProcCPUInfo", "cpu/cpu_linux_arm64.go#linuxKernelCanEmulateCPUID", "cpu/runtime_auxv.go#getAuxv", "cpu/parse.go#parseRelease"],
+      "basis": "检查辅助向量、处理器信息、内核版本判断以及版本解析。"
+    },
+    {
+      "id": "x25",
+      "kind": "workflow",
+      "query": "读取寄存器前的系统判断和实际读取分布在哪里？关注 linuxKernelCanEmulateCPUID、parseRelease、readARM64Registers 和两种 getisar0 声明。",
+      "scope": "path:cpu",
+      "evidence": ["cpu/cpu_linux_arm64.go#linuxKernelCanEmulateCPUID", "cpu/parse.go#parseRelease", "cpu/cpu_arm64.go#readARM64Registers", "cpu/cpu_gc_arm64.go#getisar0", "cpu/cpu_gccgo_arm64.go#getisar0"],
+      "basis": "前置检测和版本解析分开，再看 ARM64 逻辑及两套编译器接口。"
+    },
+    {
+      "id": "x26",
+      "kind": "workflow",
+      "query": "Where are cpuid and darwinSupportsAVX512 declared for the different builds?",
+      "scope": "path:cpu",
+      "evidence": ["cpu/cpu_gc_x86.go#cpuid", "cpu/cpu_gccgo_x86.go#cpuid", "cpu/cpu_darwin_x86.go#darwinSupportsAVX512", "cpu/cpu_netbsd_amd64.go#darwinSupportsAVX512", "cpu/cpu_other_x86.go#darwinSupportsAVX512"],
+      "basis": "两套编译器的指令入口以及三个操作系统条件分支。"
+    },
+    {
+      "id": "x27",
+      "kind": "workflow",
+      "query": "Linux 各架构的硬件特性入口 readHWCAP、riscvHWProbe、initS390Xbase、hwcIsSet、linuxKernelCanEmulateCPUID 在哪？",
+      "scope": "path:cpu",
+      "evidence": ["cpu/hwcap_linux.go#readHWCAP", "cpu/cpu_linux_riscv64.go#riscvHWProbe", "cpu/cpu_linux_s390x.go#initS390Xbase", "cpu/cpu_linux_loong64.go#hwcIsSet", "cpu/cpu_linux_arm64.go#linuxKernelCanEmulateCPUID"],
+      "basis": "在处理器包内比较公共能力、RISC-V、主机、龙芯和 ARM64 的分支。"
+    },
+    {
+      "id": "x28",
+      "kind": "workflow",
+      "query": "辅助向量的公开和内部路径都要看。Auxv、getAuxv、hostByteOrder 和 readHWCAP 分别在哪里实现？",
+      "evidence": ["unix/auxv.go#Auxv", "unix/auxv_unsupported.go#Auxv", "cpu/runtime_auxv.go#getAuxv", "cpu/byteorder.go#hostByteOrder", "cpu/hwcap_linux.go#readHWCAP"],
+      "basis": "公开接口有支持和不支持两套实现，内部逻辑需要读取原始向量、选择字节序并解码。"
+    },
+    {
+      "id": "x29",
+      "kind": "workflow",
+      "query": "共享内存和重映射的入口 SysvShmGet、各平台 SysvShmCtl、Mremap 和 Getpagesize 分别在哪？",
+      "scope": "path:unix",
+      "evidence": ["unix/sysvshm_unix.go#SysvShmGet", "unix/sysvshm_linux.go#SysvShmCtl", "unix/sysvshm_unix_other.go#SysvShmCtl", "unix/mremap.go#Mremap", "unix/pagesize_unix.go#Getpagesize"],
+      "basis": "对照共享段申请、两套控制接口、重映射与页尺寸封装。"
+    },
+    {
+      "id": "x30",
+      "kind": "workflow",
+      "query": "目录缓冲区按页分配后要读取和解析。Getpagesize、ReadDirent 与 ParseDirent 的各套实现在哪里？",
+      "scope": "path:unix",
+      "evidence": ["unix/pagesize_unix.go#Getpagesize", "unix/readdirent_getdents.go#ReadDirent", "unix/readdirent_getdirentries.go#ReadDirent", "unix/syscall_solaris.go#ReadDirent", "unix/dirent.go#ParseDirent"],
+      "basis": "核对页大小、三种读目录实现及统一解析器。"
+    },
+    {
+      "id": "x31",
+      "kind": "workflow",
+      "query": "网络接口查询到接收控制消息，要去哪里看 NewIfreq、IoctlIfreq、RecvmsgBuffers、ParseSocketControlMessage 和 ParseOrigDstAddr 的实现？",
+      "scope": "path:unix",
+      "evidence": ["unix/ifreq_linux.go#NewIfreq", "unix/ioctl_linux.go#IoctlIfreq", "unix/syscall_unix.go#RecvmsgBuffers", "unix/sockcmsg_unix.go#ParseSocketControlMessage", "unix/sockcmsg_linux.go#ParseOrigDstAddr"],
+      "basis": "包含接口请求构造、设备控制、分散读、控制消息解析以及原始目标地址。"
+    },
+    {
+      "id": "x32",
+      "kind": "workflow",
+      "query": "核对 Linux 线程调度，NewCPUSet、SchedSetAttr、Prctl 以及两处 SchedAttr 类型定义各在哪？",
+      "scope": "path:unix",
+      "evidence": ["unix/affinity_linux.go#NewCPUSet", "unix/syscall_linux.go#SchedSetAttr", "unix/zsyscall_linux.go#Prctl", "unix/linux/types.go#SchedAttr", "unix/ztypes_linux.go#SchedAttr"],
+      "basis": "包括动态亲和性集合、调度接口、进程控制、类型生成源和生成后的布局。"
+    },
+    {
+      "id": "x33",
+      "kind": "lookup",
+      "query": "Windows 下 EscapeArg 和 ComposeCommandLine 的实现分别在哪？",
+      "scope": "path:windows",
+      "evidence": ["windows/exec_windows.go#EscapeArg"],
+      "basis": "同一文件中的参数转义和参数列表拼接只计算一次。"
+    },
+    {
+      "id": "x34",
+      "kind": "lookup",
+      "query": "从哪里读取 Windows 注册表中的多字符串值？",
+      "scope": "path:windows/registry",
+      "evidence": ["windows/registry/value.go#GetStringsValue"],
+      "basis": "读取多字符串值的 GetStringsValue 方法位于值访问层。"
+    },
+    {
+      "id": "x35",
+      "kind": "lookup",
+      "query": "找不到绝对路径时，哪个文件负责拦截相对路径执行并生成错误？",
+      "scope": "path:execabs",
+      "evidence": ["execabs/execabs.go#fixCmd"],
+      "basis": "fixCmd 通过 relError 构造错误，版本适配文件仅判断字段状态。"
+    },
+    {
+      "id": "x36",
+      "kind": "lookup",
+      "query": "Windows 服务的 RecoveryActions 和 ResetRecoveryActions 在哪里实现？",
+      "evidence": ["windows/svc/mgr/recovery.go#RecoveryActions"],
+      "basis": "恢复动作的查询和重置在同一实现中。"
+    },
+    {
+      "id": "x37",
+      "kind": "lookup",
+      "query": "Which files define Getpagesize?",
+      "evidence": ["plan9/syscall_plan9.go#Getpagesize", "unix/pagesize_unix.go#Getpagesize", "windows/syscall_windows.go#Getpagesize"],
+      "basis": "比较 Plan 9、Unix 和 Windows 三个包的定义。"
+    },
+    {
+      "id": "x38",
+      "kind": "lookup",
+      "query": "Linux 获取和设置线程 CPU 亲和性，动态位图在哪个文件里实现？",
+      "scope": "path:unix",
+      "evidence": ["unix/affinity_linux.go#NewCPUSet"],
+      "basis": "动态亲和性位图的构造、读写和调度接口位于同一实现。"
+    },
+    {
+      "id": "x39",
+      "kind": "lookup",
+      "query": "谁调用 parseRelease 来判断内核版本？",
+      "scope": "path:cpu",
+      "evidence": ["cpu/cpu_linux_arm64.go#linuxKernelCanEmulateCPUID"],
+      "basis": "ARM64 的内核能力检查直接调用版本解析函数。"
+    },
+    {
+      "id": "x40",
+      "kind": "lookup",
+      "query": "Where are IoctlGetEthtoolDrvinfo and NewIfreq implemented?",
+      "scope": "path:unix",
+      "evidence": ["unix/ioctl_linux.go#IoctlGetEthtoolDrvinfo", "unix/ifreq_linux.go#NewIfreq"],
+      "basis": "从接口请求构造定位到获取驱动信息的设备控制实现。"
+    },
+    {
+      "id": "x41",
+      "kind": "reject",
+      "query": "谁调用 SchedGetaffinityDynamicV2？",
+      "evidence": [],
+      "basis": "不存在第二版入口，不可返回相近的动态接口。"
+    },
+    {
+      "id": "x42",
+      "kind": "reject",
+      "query": "OpenRemoteKey 的定义在哪里？",
+      "scope": "path:unix",
+      "evidence": [],
+      "basis": "注册表方法在 Windows 包，Unix 范围不应命中。"
+    },
+    {
+      "id": "x43",
+      "kind": "reject",
+      "query": "Where is NewCPUSet defined?",
+      "scope": "path:windows",
+      "evidence": [],
+      "basis": "亲和性集合不在 Windows 包内。"
+    },
+    {
+      "id": "x44",
+      "kind": "reject",
+      "query": "哪里实现了 CommandContext？",
+      "scope": "path:cpu",
+      "evidence": [],
+      "basis": "命令封装不能串入硬件探测包。"
+    },
+    {
+      "id": "x45",
+      "kind": "reject",
+      "query": "查询 TCP_KEEPALIVE_FOREVER 的定义。",
+      "evidence": [],
+      "basis": "不存在该常量，不能用相同前缀的套接字常量凑数。"
+    },
+    {
+      "id": "x46",
+      "kind": "reject",
+      "query": "Windows 服务的 ResetRecoveryPlan 入口在哪？",
+      "evidence": [],
+      "basis": "近义虚构接口，不是已有的恢复动作重置方法。"
+    },
+    {
+      "id": "x47",
+      "kind": "reject",
+      "query": "NonexistentDriver 的配置、日志、缓存分别在哪？",
+      "evidence": [],
+      "basis": "点名的驱动不存在，通用词不能支持回答。"
+    },
+    {
+      "id": "x48",
+      "kind": "reject",
+      "query": "哪些文件使用 GetAuthCodeURL？",
+      "evidence": [],
+      "basis": "该外部组件名称未在此系统库中使用。"
+    }
+  ],
+  "chains": [
+    {
+      "id": "x-r01",
+      "nodes": ["windows/registry/value.go#SetStringValue", "windows/registry/value.go#setStringValue", "windows/registry/value.go#setValue", "windows/registry/zsyscall_windows.go#regSetValueEx"],
+      "basis": "字符串写入经两层转换到注册表调用。"
+    },
+    {
+      "id": "x-r02",
+      "nodes": ["windows/svc/eventlog/log.go#Info", "windows/svc/eventlog/log.go#report", "windows/zsyscall_windows.go#ReportEvent"],
+      "basis": "事件日志信息经本地方法统一上报。"
+    },
+    {
+      "id": "x-r03",
+      "nodes": ["windows/svc/mgr/config.go#UpdateConfig", "windows/svc/mgr/config.go#updateStartUp", "windows/zsyscall_windows.go#ChangeServiceConfig2"],
+      "basis": "服务配置修改延迟启动状态。"
+    },
+    {
+      "id": "x-r04",
+      "nodes": ["windows/svc/example/install.go#installService", "windows/svc/mgr/mgr.go#Connect", "windows/svc/mgr/mgr.go#ConnectRemote"],
+      "basis": "示例通过服务管理包连接本机服务控制管理器。"
+    },
+    {
+      "id": "x-r05",
+      "nodes": ["windows/svc/example/install.go#installService", "windows/svc/eventlog/install.go#InstallAsEventCreate", "windows/svc/eventlog/install.go#Install"],
+      "basis": "示例安装服务时注册日志来源。"
+    },
+    {
+      "id": "x-r06",
+      "nodes": ["execabs/execabs.go#CommandContext", "execabs/execabs.go#fixCmd", "execabs/execabs.go#relError"],
+      "basis": "命令行验证失败时的错误构造路径。"
+    },
+    {
+      "id": "x-r07",
+      "nodes": ["cpu/cpu_linux_arm64.go#doinit", "cpu/cpu_linux_arm64.go#linuxKernelCanEmulateCPUID", "cpu/parse.go#parseRelease"],
+      "basis": "内核特性检查先判定是否可模拟寄存器，再读取版本号。"
+    },
+    {
+      "id": "x-r08",
+      "nodes": ["cpu/cpu_linux_arm64.go#doinit", "cpu/hwcap_linux.go#readHWCAP", "cpu/runtime_auxv.go#getAuxv"],
+      "basis": "ARM64 通过硬件能力读取器取得运行时的向量。"
+    },
+    {
+      "id": "x-r09",
+      "nodes": ["unix/affinity_linux.go#SchedGetaffinityDynamic", "unix/affinity_linux.go#schedAffinity"],
+      "basis": "动态位图读取走通用系统调用封装。"
+    },
+    {
+      "id": "x-r10",
+      "nodes": ["unix/ifreq_linux.go#SetInet4Addr", "unix/ifreq_linux.go#clear"],
+      "basis": "更新 IPv4 地址前清理接口请求联合体。"
+    }
+  ]
+}

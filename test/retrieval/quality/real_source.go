@@ -17,7 +17,11 @@ import (
 )
 
 // 只读取项目已锁定的模块。离线复测不执行第三方代码，不在只读模块缓存里创建项目标记。
-var corpora = []struct{ ID, Module, Version string }{
+type corpus struct{ ID, Module, Version string }
+
+var heldOut = corpus{"sys", "golang.org/x/sys", "v0.49.0"}
+
+var corpora = []corpus{
 	{"uuid", "github.com/google/uuid", "v1.6.0"},
 	{"oauth2", "golang.org/x/oauth2", "v0.35.0"},
 	{"sdk", "github.com/modelcontextprotocol/go-sdk", "v1.9.1"},

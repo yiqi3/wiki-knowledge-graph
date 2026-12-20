@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -31,6 +30,7 @@ type Rejection struct {
 }
 
 type RealReport struct {
+	Suite       string                        `json:"suite"`
 	Projects    []RealProject                 `json:"projects"`
 	Aggregate   map[string]float64            `json:"aggregate"`
 	Five        map[string]float64            `json:"five_or_more"`
@@ -44,13 +44,26 @@ type RealReport struct {
 }
 
 func EvaluateReal(root, dir string) (RealReport, error) {
-	var r RealReport
+	r, err := evaluateCorpora(root, dir, "real", corpora)
+	if err == nil {
+		err = r.auditOriginal(root, dir)
+	}
+	return r, err
+}
+
+// 单独报告陌生项目的首测与复测，防止小项目上的好成绩掩盖平台实现中的遗漏。
+func EvaluateHoldout(root, dir string) (RealReport, error) {
+	return evaluateCorpora(root, dir, "holdout", []corpus{heldOut})
+}
+
+func evaluateCorpora(root, dir, suite string, projects []corpus) (RealReport, error) {
+	r := RealReport{Suite: suite}
 	dataDir, err := os.MkdirTemp("", "rw-real-*")
 	if err != nil {
 		return r, fmt.Errorf("创建隔离评测目录失败")
 	}
 	defer os.RemoveAll(dataDir)
-	for _, p := range corpora {
+	for _, p := range projects {
 		set, err := loadReal(dir, p.ID)
 		if err != nil {
 			return r, err
@@ -70,8 +83,7 @@ func EvaluateReal(root, dir string) (RealReport, error) {
 		}
 	}
 	r.aggregate()
-	err = r.auditOriginal(root, dir)
-	return r, err
+	return r, nil
 }
 
 func (r *RealReport) evaluateProject(data string, p RealProject, set realSet, files map[string]string) error {
@@ -154,74 +166,4 @@ func (r *RealReport) aggregate() {
 	}
 	r.Five = Aggregate(wide)
 	r.Five["count"] = float64(len(wide))
-}
-
-// 原题只更新直接调用与间接调用的解释，保留原符号和起始文件，并单独报告旧版分数。
-func (r *RealReport) auditOriginal(root, dir string) error {
-	sets, err := LoadQuestionSets(filepath.Join(dir, "questions"))
-	if err != nil {
-		return err
-	}
-	for _, s := range sets {
-		r.Original += len(s.Relations)
-		if s.Source != "repo" {
-			env, err := OpenEnv(root, dir, s)
-			if err != nil {
-				return err
-			}
-			res, err := EvaluateStructureRelations(env, s)
-			env.Close()
-			if err != nil {
-				return err
-			}
-			r.Current += res.Matched
-			continue
-		}
-		for _, old := range s.Relations {
-			found := false
-			for _, c := range r.Chains {
-				if c.Project != "wiki" || c.ID != old.ID {
-					continue
-				}
-				_, end, _ := strings.Cut(c.Nodes[len(c.Nodes)-1], "#")
-				if c.Nodes[0] != old.SourcePath+"#"+old.FromSymbol || end != old.ToSymbol {
-					return fmt.Errorf("%s 改写了原题端点", old.ID)
-				}
-				if c.Matched {
-					r.Current++
-				}
-				found = true
-			}
-			if !found {
-				return fmt.Errorf("%s 没有对应的当前源码调用链", old.ID)
-			}
-		}
-	}
-	return nil
-}
-
-// 复测门槛保留原固定分母，少答案题仍报告原值和理论上限。
-func (r RealReport) Check() error {
-	if r.Five["count"] == 0 || r.Five["precision_at_5"] < 0.85 {
-		return fmt.Errorf("多答案精度未达到 85%%")
-	}
-	for _, m := range []map[string]float64{r.Aggregate, r.Five, r.Groups["lookup"]} {
-		if m["recall_at_5"] < 0.90 || m["mrr"] < 0.85 || m["irrelevant_ratio"] > 0.10 {
-			return fmt.Errorf("召回、首条排序或无关比例未达标")
-		}
-	}
-	if len(r.Chains) == 0 || len(r.Rejections) == 0 || r.Current == 0 || r.Current != r.Original {
-		return fmt.Errorf("缺少对照或原关系复核失败")
-	}
-	for _, c := range r.Chains {
-		if !c.Matched || c.Extra > 0 {
-			return fmt.Errorf("调用链 %s 未命中或出现同名歧义", c.ID)
-		}
-	}
-	for _, q := range r.Rejections {
-		if !q.Blocked {
-			return fmt.Errorf("反例 %s 误命中", q.ID)
-		}
-	}
-	return nil
 }
