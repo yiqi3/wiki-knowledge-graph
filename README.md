@@ -48,10 +48,11 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 
 最终交付只需三个文件：`repo-wiki.bundle`（一个单文件包，内含 Linux 与 Windows 两个平台的程序）、`run.sh`（Linux）和 `run.bat`（Windows）。把三个文件放在同一目录即可分发：
 
-- Linux/macOS 执行 `./run.sh`（宝塔入口同样调用它）；Windows 双击 `run.bat`。两个脚本都固定只监听 `127.0.0.1:21873`，只接受本机回环访问，不接受端口参数，并会从单文件包中取出当前平台的程序到 `.repo-wiki-runtime/<系统>-<架构>/`（校验一致时复用），再从应用目录启动。
+- Linux 执行 `./run.sh`（宝塔入口同样调用它）；Windows 双击 `run.bat`。两个脚本都固定监听 `0.0.0.0:21873`（对所有网卡开放），不接受端口参数，并会从单文件包中取出当前平台的程序到 `.repo-wiki-runtime/<系统>-<架构>/`（校验一致时复用），再从应用目录启动。
 - 首次启动时若目录下没有 `config.yaml`，程序会自动生成一份权限仅当前账号可读写、带两个随机令牌的配置。终端只在这次启动打印访问地址和令牌；请保存好 `config.yaml` 或记录令牌，不要把令牌发给别人。
 - 浏览器打开 `http://127.0.0.1:21873/admin`，用 `admin_token` 登录后可以：查看项目列表与索引文件/文档数量、新增项目（填服务器上的 Git 仓库根路径）、对项目执行增量扫描或重建索引、按关键字筛选和搜索知识文档。
-- 同一端口的 `/mcp` 仍是对外 MCP 接口，需在请求头带 `Authorization: Bearer <auth_token>` 或 `X-API-Token: <auth_token>`（`config.yaml` 中的 `auth_token`）。
+- 同一端口的 `/mcp` 仍是 MCP 接口，但**只允许本机与局域网来源访问**：公网直连会被拒绝（403）；经反向代理转发的请求按代理转发的真实来源判断，真实来源在公网同样被拒绝。使用反向代理时请确保代理传递 `X-Forwarded-For`（多层代理取最右一项，即代理实际看到的来源）或 `X-Real-IP`，否则程序无法判断真实来源；也可以在代理层直接拒绝公网访问 `/mcp` 作为第二道限制。请求头需带 `Authorization: Bearer <auth_token>` 或 `X-API-Token: <auth_token>`（`config.yaml` 中的 `auth_token`）。
+- 网页管理页对所有地址开放（包括公网和反向代理），登录只靠 `admin_token`；公网使用时请启用 HTTPS 并保管好令牌。
 - 单文件包当前只包含 `linux-amd64` 与 `windows-amd64` 两个平台；其他系统或架构会收到明确的中文提示并退出。macOS 暂不支持。
 - 重新打包：安装 Zig 后执行 `scripts/build-bundle.sh`，会重新交叉编译并生成 `repo-wiki.bundle`，脚本说明见 `scripts/README.md`。
 

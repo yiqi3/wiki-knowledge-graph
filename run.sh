@@ -1,10 +1,10 @@
 #!/bin/sh
 # repo-wiki 统一启动脚本（Linux）：从同目录 repo-wiki.bundle 取出当前平台程序并启动。
-# 端口固定 127.0.0.1:21873，不接受参数；配置由程序首次启动自动生成。
+# 端口固定 0.0.0.0:21873（网页对外，MCP 仅本机与局域网），不接受参数；配置由程序首次启动自动生成。
 set -eu
 
 PORT=21873
-LISTEN_ADDR="127.0.0.1:$PORT"
+LISTEN_ADDR="0.0.0.0:$PORT"
 DATA_START=4096
 PLATFORM=""
 

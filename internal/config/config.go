@@ -47,7 +47,7 @@ type SearchConfig struct {
 func Default() Config {
 	return Config{
 		DataDir:        ".repo-wiki-data",
-		HTTPAddr:       "127.0.0.1:21873",
+		HTTPAddr:       "0.0.0.0:21873",
 		LogLevel:       "info",
 		MaxConcurrency: 4, TaskTimeoutSeconds: 300,
 		MaxRequestBytes: 1 << 20,

@@ -54,6 +54,7 @@ func TestBuildHTTPHandlerRoutes(t *testing.T) {
 		t.Fatalf("管理页应可打开: %d", w.Code)
 	}
 	req = httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{}`))
+	req.RemoteAddr = "127.0.0.1:40000"
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code != http.StatusUnauthorized {
@@ -66,6 +67,7 @@ func TestBuildHTTPHandlerRoutes(t *testing.T) {
 		t.Fatalf("根路径应跳转管理页: %d %s", w.Code, w.Header().Get("Location"))
 	}
 	req = httptest.NewRequest(http.MethodGet, "/mcp", nil)
+	req.RemoteAddr = "127.0.0.1:40000"
 	w = httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	if w.Code == http.StatusOK {
@@ -80,7 +82,7 @@ func TestAnnounceFirstStart(t *testing.T) {
 	cfg.AdminToken = "admin-1"
 	announce(&buf, "127.0.0.1:21873", cfg, true)
 	out := buf.String()
-	for _, want := range []string{"127.0.0.1:21873/admin", "admin_token: admin-1", "auth_token: auth-1", "只在此次启动显示"} {
+	for _, want := range []string{"127.0.0.1:21873/admin", "admin_token: admin-1", "auth_token: auth-1", "仅允许本机与局域网", "只在此次启动显示"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("首次启动输出缺少 %q: %s", want, out)
 		}

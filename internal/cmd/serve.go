@@ -91,19 +91,32 @@ func buildHTTPHandler(cfg config.Config) (http.Handler, error) {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", mcpHandler)
+	mux.Handle("/mcp", mcpLANOnly(mcpHandler))
 	mux.Handle("/", admin)
 	return mux, nil
 }
 
-// announce 首次启动打印访问地址与令牌，后续启动只提示网页地址。
+// announce 首次启动打印访问地址与令牌；网页对所有地址开放，MCP 仅本机与局域网可用。
 func announce(w io.Writer, addr string, cfg config.Config, created bool) {
 	if created {
-		fmt.Fprintf(w, "已生成配置文件，访问地址 http://%s/admin\n", addr)
+		fmt.Fprintf(w, "已生成配置文件，管理页 http://%s/admin（局域网与公网地址均可访问）\n", displayAddr(addr))
 		fmt.Fprintf(w, "管理页登录令牌 admin_token: %s\n", cfg.AdminToken)
 		fmt.Fprintf(w, "MCP 客户端访问令牌 auth_token: %s\n", cfg.AuthToken)
+		fmt.Fprintln(w, "MCP 接口仅允许本机与局域网访问；跨公网请用反向代理访问管理页，并在代理层限制 /mcp。")
 		fmt.Fprintln(w, "令牌只在此次启动显示，请妥善保存，勿泄露给他人。")
 		return
 	}
-	fmt.Fprintf(w, "repo-wiki HTTP 已监听 %s；管理页 http://%s/admin（用配置中的 admin_token 登录）\n", addr, addr)
+	fmt.Fprintf(w, "repo-wiki HTTP 已监听 %s；管理页 http://%s/admin（用配置中的 admin_token 登录）\n", addr, displayAddr(addr))
+}
+
+// displayAddr 把通配监听地址换成用户能直接打开的本机地址。
+func displayAddr(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
+		return "127.0.0.1:" + port
+	}
+	return addr
 }

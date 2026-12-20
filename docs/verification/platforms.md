@@ -32,7 +32,7 @@ Linux 使用 Zig 目标 `x86_64-linux-musl`，链接参数为 `-linkmode externa
 - `internal/mcp/invoke_test.go` 和 `scheduler_test.go` 覆盖工具异常、超时、取消、队列释放、日志脱敏和单个项目数据库打不开时其他项目继续扫描。限时采用协作取消，未承诺强制中断系统调用。
 - Windows 隔离临时目录中，TRAE CN 自带的 `@byted/modelcontextprotocol-client` 通过 STDIO 发现 9 个工具、2 个资源、3 个提示词，在中文目录初始化并扫描项目。Codex App Server 在临时配置下列出工具和项目。两个客户端均通过 `kb_context` 按 `ext:go` 检索 `CalculateCharge` 并命中 `billing.go`。
 - Windows 上另用仓库副本核对两个 `incremental.Sync` 调用方。写入带来源的已验证卡片后，用两次临时 Git 提交验证影响分析，再由 `kb_session_close` 标为可能过期。未改动用户知识库。
-- Linux 使用离线虚拟机，回环接口仅用于 HTTP 测试。CLI 第二次扫描复用 1 个哈希、重算 0 个。启动脚本固定监听 `127.0.0.1:21873`，在 21873 上对缺少凭据的请求返回 401。
+- Linux 使用离线虚拟机，回环接口仅用于 HTTP 测试。CLI 第二次扫描复用 1 个哈希、重算 0 个。启动脚本固定监听 `0.0.0.0:21873`，在 21873 上对缺少凭据的请求返回 401；`/mcp` 仅本机与局域网可用，公网直连 403。
 - 2026-12-20 本机 Linux 复测三文件分发：仓库根生成 `repo-wiki.bundle`（含 linux-amd64 静态与 windows-amd64 两个程序），在仓库外临时中文目录复制包与 `run.sh`，`run.sh` 首次启动自动生成 0600 配置并打印两个随机令牌，管理页登录、新增项目、重建索引与增量扫描（2489 个文件/文档）、重启复用解包产物均通过；带参数退出码 2，缺包与不支持平台给出中文提示。`run.bat` 因本机无 Windows/PowerShell 未实机执行，只校验了 CRLF、结构与包内 Windows 程序解压校验。macOS 未支持。
 
 ## 复测入口
