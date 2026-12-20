@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-20T05:26:23Z",
+  "generated_at": "2026-12-20T05:53:55Z",
   "repo_root": ".",
   "projects": [
     {
       "project": "large",
       "source": "repo",
       "repo_root": ".",
-      "files_indexed": 210,
-      "docs_indexed": 211,
+      "files_indexed": 223,
+      "docs_indexed": 224,
       "cards_written": 1,
       "question_count": 10
     },
@@ -1320,7 +1320,7 @@
         "matched": true,
         "evidence_type": "static_analysis",
         "confidence": "static",
-        "observed": "handleContext-\u003eNew|calls|internal/mcp/context_tool.go|30"
+        "observed": "handleContext-\u003eNew|calls|internal/mcp/context_tool.go|42"
       },
       {
         "project": "large",
@@ -1342,7 +1342,7 @@
         "matched": true,
         "evidence_type": "static_analysis",
         "confidence": "static",
-        "observed": "Build-\u003eNormalizeQuery|calls|internal/context/engine.go|66"
+        "observed": "Build-\u003eNormalizeQuery|calls|internal/context/engine.go|78"
       },
       {
         "project": "large",
@@ -1354,7 +1354,7 @@
         "matched": true,
         "evidence_type": "static_analysis",
         "confidence": "static",
-        "observed": "Build-\u003eRank|calls|internal/context/engine.go|76"
+        "observed": "Build-\u003eRank|calls|internal/context/engine.go|88"
       },
       {
         "project": "large",
