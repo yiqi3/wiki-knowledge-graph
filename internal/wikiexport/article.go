@@ -8,6 +8,9 @@ import (
 	"unicode/utf8"
 )
 
+// 七段中文可能超过八千字节，仍按每段字数和引用个数独立校验。
+const MaxArticleBytes = 16 << 10
+
 type articleSection struct {
 	Text string `json:"text"`
 	Refs []int  `json:"refs"`
@@ -31,7 +34,7 @@ func safeProse(value string, maxLen int) bool {
 }
 
 func (p Prompt) parseArticle(raw string) *article {
-	if len(raw) > 8192 || len(p.Excerpts) == 0 {
+	if len(raw) > MaxArticleBytes || len(p.Excerpts) == 0 {
 		return nil
 	}
 	raw = strings.TrimSpace(raw)

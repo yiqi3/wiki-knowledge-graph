@@ -17,33 +17,42 @@ import (
 )
 
 type dispatchStats struct {
-	Peak           int            `json:"peak_parallel,omitempty"`
-	CooldownMS     int64          `json:"cooldown_ms,omitempty"`
-	Attempts       int            `json:"attempts"`
-	Primary        int            `json:"primary_accepted"`
-	Fallback       int            `json:"fallback_accepted"`
-	Failures       map[string]int `json:"failures,omitempty"`
-	ReportedTokens int            `json:"reported_tokens,omitempty"`
+	Peak             int            `json:"peak_parallel,omitempty"`
+	CooldownMS       int64          `json:"cooldown_ms,omitempty"`
+	Attempts         int            `json:"attempts"`
+	Primary          int            `json:"primary_accepted"`
+	Fallback         int            `json:"fallback_accepted"`
+	Failures         map[string]int `json:"failures,omitempty"`
+	RateStopped      bool           `json:"rate_stopped,omitempty"`
+	Compatible       bool           `json:"reasoning_compat,omitempty"`
+	ReasoningTokens  int            `json:"reasoning_tokens,omitempty"`
+	CompletionTokens int            `json:"completion_tokens,omitempty"`
+	ReportedTokens   int            `json:"reported_tokens,omitempty"`
 }
 
 type dispatcher struct {
-	timeout time.Duration
-	mu      sync.Mutex
-	stats   dispatchStats
-	denied  bool
-	blocked chan struct{}
-	active  int
-	gate    cooldown
+	stop              context.CancelFunc
+	timeout           time.Duration
+	output, reasoning int
+	mu                sync.Mutex
+	stats             dispatchStats
+	denied            bool
+	blocked           chan struct{}
+	active            int
+	gate              cooldown
 }
 
-func (d *dispatcher) record(route int, reason string, tokens int, probe bool) {
+func (d *dispatcher) record(route int, reason string, usage modelUsage, probe bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.active--
 	d.finishProbe(probe)
 	d.stats.Attempts++
-	if tokens > 0 {
-		d.stats.ReportedTokens += tokens
+	d.stats.ReportedTokens += max(0, usage.Total)
+	d.stats.CompletionTokens += max(0, usage.Completion)
+	d.stats.ReasoningTokens += max(0, usage.Reasoning)
+	if reason == "unsupported_reasoning" {
+		d.stats.Compatible = true
 	}
 	if reason != "" {
 		if d.stats.Failures == nil {
@@ -51,7 +60,7 @@ func (d *dispatcher) record(route int, reason string, tokens int, probe bool) {
 		}
 		d.stats.Failures[reason]++
 		if reason == "auth" && !d.denied {
-			if d.blocked != nil {
+			if d.blocked != nil && !d.stats.RateStopped {
 				close(d.blocked)
 			}
 			d.denied = true
@@ -90,54 +99,92 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 	if len(data) > 16384 {
 		return "", false
 	}
-	models = models[:min(2, len(models))]
-	transient := false
-	compact := false
-	for i := 0; i < len(models)+1; i++ {
-		route := i
-		if i == len(models) {
-			if !transient || (system != articlePrompt && system != overviewPrompt) {
-				break
-			}
-			select {
-			case <-ctx.Done():
-				return "", false
-			case <-time.After(850 * time.Millisecond):
-			}
-			route = 0
-		}
-		model := models[route]
-		if strings.TrimSpace(model) == "" {
+
+	r := draftRequest{system: system, data: data, valid: valid}
+	var backup string
+	for i, name := range models[:min(len(models), 2)] {
+		name = strings.TrimSpace(name)
+		if name == "" || name == r.model {
 			continue
 		}
-		text, reason := d.attempt(ctx, client, endpoint, model, data, system, valid, route)
-		if reason == "stopped" {
-			return "", false
+		if r.model == "" {
+			r.model = name
+			r.route = i
+		} else {
+			backup = name
 		}
-		transient = reason == "server" || reason == "transport"
-		if !compact && reason == "http_400" && (system == articlePrompt || system == overviewPrompt) && i < len(models) {
-			var p wiki.Prompt
-			if json.Unmarshal(data, &p) == nil && len(p.Excerpts) > 0 {
-				reduced, _ := json.Marshal(p.Compact())
-				if len(reduced) < len(data) {
-					data = reduced
-					compact = true
-					transient = true
+	}
+	if r.model == "" {
+		return "", false
+	}
+	text, reason := d.attempt(ctx, client, endpoint, r)
+	if reason == "" {
+		return text, true
+	}
+	if !r.adjust(reason, backup) {
+		return "", false
+	}
+	if reason == "server" || reason == "transport" || r.repair {
+		select {
+		case <-ctx.Done():
+			return "", false
+		case <-time.After(850 * time.Millisecond):
+		}
+	}
+	text, reason = d.attempt(ctx, client, endpoint, r)
+	return text, reason == ""
+}
+
+// 同一组只允许一次调整，空答、主备切换和输入压缩不能叠加成多轮请求。
+func (r *draftRequest) adjust(reason, backup string) bool {
+	switch reason {
+	case "stopped", "auth", "request", "timeout_or_cancel":
+		return false
+	case "unsupported_reasoning":
+		return r.article()
+	case "empty_response", "output_length", "reasoning_exhausted":
+		r.repair = true
+	case "http_400":
+		var p wiki.Prompt
+		if r.article() && json.Unmarshal(r.data, &p) == nil && len(p.Excerpts) > 0 {
+			reduced, _ := json.Marshal(p.Compact())
+			if len(reduced) < len(r.data) {
+				r.data = reduced
+				if backup == "" {
+					return true
 				}
 			}
 		}
-		if reason == "" {
-			return text, true
-		}
 	}
-	return "", false
+	if backup != "" {
+		r.model = backup
+		r.route = 1
+		return true
+	}
+	return r.repair
 }
 
-// 响应正文和授权头不得进入错误信息。仅保留服务明确上报的用量。
-func (d *dispatcher) completeDraft(ctx context.Context, client *http.Client, endpoint string, payload []byte) (string, int, string) {
+func (d *dispatcher) requestDraft(ctx context.Context, client *http.Client, endpoint string, r draftRequest, payload []byte) (string, modelUsage, string) {
+	part, cancel := context.WithTimeout(ctx, d.timeout)
+	defer cancel()
+	maxBytes := 8192
+	if r.article() {
+		maxBytes = wiki.MaxArticleBytes
+	}
+	text, u, reason := d.completeDraft(part, client, endpoint, payload, maxBytes)
+	if part.Err() != nil && reason != "rate_limit" {
+		return "", u, "timeout_or_cancel"
+	}
+	if reason == "" && r.valid != nil && !r.valid(text) {
+		return "", u, "evidence"
+	}
+	return text, u, reason
+}
+
+func (d *dispatcher) completeDraft(ctx context.Context, client *http.Client, endpoint string, payload []byte, maxBytes int) (string, modelUsage, string) {
 	req, err := http.NewRequestWithContext(ctx, "POST", endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return "", 0, "request"
+		return "", modelUsage{}, "request"
 	}
 	req.Header.Set("Content-Type", "application/json")
 	token := os.Getenv("RW_AI_KEY")
@@ -146,59 +193,32 @@ func (d *dispatcher) completeDraft(ctx context.Context, client *http.Client, end
 	}
 	res, err := client.Do(req)
 	if err != nil {
-		return "", 0, "transport"
+		return "", modelUsage{}, "transport"
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
-	case 401:
-		return "", 0, "auth"
+	case 401, 403:
+		return "", modelUsage{}, "auth"
 	case 429:
 		d.throttle(res.Header.Get("Retry-After"))
-		return "", 0, "rate_limit"
+		return "", modelUsage{}, "rate_limit"
 	case 200:
+		b, err := io.ReadAll(io.LimitReader(res.Body, 131073))
+		if err != nil || len(b) > 131072 {
+			return "", modelUsage{}, "response"
+		}
+		if len(bytes.TrimSpace(b)) == 0 {
+			return "", modelUsage{}, "empty_response"
+		}
+		return decodeDraft(b, token, maxBytes)
 	default:
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 8192))
+		if reason := gatewayFailure(res.StatusCode, b); reason != "" {
+			return "", modelUsage{}, reason
+		}
 		if res.StatusCode >= 500 {
-			return "", 0, "server"
+			return "", modelUsage{}, "server"
 		}
-		return "", 0, "http_" + strconv.Itoa(res.StatusCode)
+		return "", modelUsage{}, "http_" + strconv.Itoa(res.StatusCode)
 	}
-	var result struct {
-		Choices []struct {
-			Message struct{ Content string }
-			Finish  string `json:"finish_reason"`
-		}
-		Usage struct {
-			Total int `json:"total_tokens"`
-		}
-	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, 65537))
-	if err != nil || len(b) > 65536 || json.Unmarshal(b, &result) != nil || len(result.Choices) == 0 {
-		return "", 0, "response"
-	}
-	choice := result.Choices[0]
-	text := strings.TrimSpace(choice.Message.Content)
-	if (choice.Finish != "" && choice.Finish != "stop") || text == "" || len(text) > 8192 || token != "" && strings.Contains(text, token) {
-		return "", result.Usage.Total, "response"
-	}
-	return text, result.Usage.Total, ""
-}
-
-func (d *dispatcher) requestDraft(ctx context.Context, client *http.Client, endpoint, model string, data []byte, system string, valid func(string) bool) (string, int, string) {
-	budget := 500
-	if system == articlePrompt || system == overviewPrompt {
-		budget = 2400
-	}
-	payload, _ := json.Marshal(map[string]any{"model": strings.TrimSpace(model), "max_tokens": budget, "messages": []map[string]string{
-		{"role": "system", "content": system}, {"role": "user", "content": string(data)},
-	}})
-	part, cancel := context.WithTimeout(ctx, d.timeout)
-	text, n, reason := d.completeDraft(part, client, endpoint, payload)
-	if part.Err() != nil {
-		reason = "timeout_or_cancel"
-	}
-	cancel()
-	if reason == "" && valid != nil && !valid(text) {
-		reason = "evidence"
-	}
-	return text, n, reason
 }

@@ -43,6 +43,8 @@ func runBook(ctx context.Context, action string, args []string, out, diag io.Wri
 	ai := fs.Bool("ai", false, "允许向配置的服务发送符号名和调用对")
 	source := fs.Bool("ai-source", false, "配合 -ai 允许发送 Go 函数片段，生成带证据的七节正文和知识卡片")
 	timeout := fs.Int("ai-timeout", 15, "整库单次模型请求超时秒数（1–60）")
+	output := fs.Int("ai-output-tokens", 6144, "七段正文预算上限（1024–8192）")
+	reasoning := fs.Int("ai-reasoning-tokens", 0, "七段推理预算（0 关闭，-1 兼容，1–4096 限额）")
 	workers := fs.Int("workers", 2, "同时处理的模块数（1–8）")
 	if err := parseFlags(fs, args); err != nil {
 		return err
@@ -53,7 +55,10 @@ func runBook(ctx context.Context, action string, args []string, out, diag io.Wri
 	if *timeout < 1 || *timeout > 60 {
 		return errors.New("ai-timeout 应在 1 到 60 秒之间")
 	}
-	d := &dispatcher{timeout: time.Duration(*timeout) * time.Second}
+	if *output < 1024 || *output > 8192 || *reasoning < -1 || *reasoning > 4096 {
+		return errors.New("ai-output-tokens 应为 1024 到 8192，ai-reasoning-tokens 应为 -1 到 4096")
+	}
+	d := &dispatcher{timeout: time.Duration(*timeout) * time.Second, output: *output, reasoning: *reasoning}
 	if (*ai && action != "build") || *workers < 1 || *workers > 8 || (flags.repo == "") == (flags.project == "") {
 		return errors.New("请用 -repo 或 -project 指定一个工作区，-ai 仅用于 build，并发范围为 1–8")
 	}
@@ -65,7 +70,7 @@ func runBook(ctx context.Context, action string, args []string, out, diag io.Wri
 	defer cancel()
 	o := wiki.Options{Source: *source, Scan: scanner.Options{ExtraIgnoreDirs: cfg.Scan.ExtraIgnoreDirs, MaxFileBytes: cfg.Scan.MaxFileBytes}}
 	if *ai {
-
+		d.stop = cancel
 		prompt := bookPrompt
 		if *source {
 			prompt += articlePrompt + overviewPrompt
@@ -100,6 +105,10 @@ func publishBook(ctx context.Context, action string, flags commonFlags, cfg conf
 	}
 	defer s.Close()
 	result, err := wiki.Generate(ctx, p.RepoRoot, s, o, action == "check")
+	if d.stats.RateStopped {
+		_ = printJSON(diag, d.stats)
+		return errors.Join(errors.New("网关连续限流，本次构建已停止，未发布未完成的 Wiki"), err)
+	}
 	if err != nil {
 		return err
 	}

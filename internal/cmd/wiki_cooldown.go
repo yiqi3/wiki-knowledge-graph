@@ -10,9 +10,9 @@ import (
 
 // 主备模型共用网关。等待期只延长，恢复时先允许一次探测，避免同时唤醒所有请求。
 type cooldown struct {
-	until   time.Time
-	probe   chan struct{}
-	backoff time.Duration
+	until  time.Time
+	probe  chan struct{}
+	rounds int
 }
 
 func retryDelay(raw string, now time.Time, fallback time.Duration) time.Duration {
@@ -35,11 +35,29 @@ func (d *dispatcher) throttle(raw string) {
 	g := &d.gate
 	now := time.Now()
 	base := g.until
+	if d.stats.RateStopped || d.denied {
+		return
+	}
 	if !base.After(now) {
 		base = now
-		g.backoff = min(30*time.Second, max(time.Second, 2*g.backoff))
+		g.rounds++
+		if g.rounds >= 3 {
+			d.stats.RateStopped = true
+			if d.stop != nil {
+				d.stop()
+			}
+			if d.blocked != nil {
+				close(d.blocked)
+			}
+			return
+		}
 	}
-	until := now.Add(retryDelay(raw, now, g.backoff))
+	// 重复的短 Retry-After 不能让所有工作协程每秒打一次网关。
+	delay := retryDelay(raw, now, 15*time.Second)
+	if g.rounds > 1 {
+		delay = max(delay, 30*time.Second)
+	}
+	until := now.Add(delay)
 	if until.After(base) {
 		g.until = until
 		d.stats.CooldownMS += (until.Sub(base)).Milliseconds()
@@ -49,7 +67,7 @@ func (d *dispatcher) throttle(raw string) {
 func (d *dispatcher) enter(ctx context.Context) (bool, bool) {
 	for {
 		d.mu.Lock()
-		if d.denied || ctx.Err() != nil {
+		if d.denied || d.stats.RateStopped || ctx.Err() != nil {
 			d.mu.Unlock()
 			return false, false
 		}
@@ -107,14 +125,22 @@ func (d *dispatcher) finishProbe(probe bool) {
 	}
 }
 
-func (d *dispatcher) attempt(ctx context.Context, client *http.Client, endpoint, model string, data []byte, system string, valid func(string) bool, route int) (string, string) {
+func (d *dispatcher) attempt(ctx context.Context, client *http.Client, endpoint string, r draftRequest) (string, string) {
+	var body []byte
+	var extended bool
 	for {
 		probe, ok := d.enter(ctx)
 		if !ok {
 			return "", "stopped"
 		}
-		text, n, reason := d.requestDraft(ctx, client, endpoint, model, data, system, valid)
-		d.record(route, reason, n, probe)
+		if body == nil {
+			body, extended = d.payload(r)
+		}
+		text, n, reason := d.requestDraft(ctx, client, endpoint, r, body)
+		if reason == "unsupported_reasoning" && !extended {
+			reason = "response"
+		}
+		d.record(r.route, reason, n, probe)
 		if reason != "rate_limit" {
 			return text, reason
 		}

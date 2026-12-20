@@ -29,7 +29,7 @@ func TestDispatchMeter(t *testing.T) {
 		_, ok := d.chat(context.Background(), srv.Client(), srv.URL, []string{"a", "b"}, []byte("{}"), bookPrompt, nil)
 		return ok
 	}
-	if !run() || run() || run() || d.stats.Attempts != 3 || d.stats.Fallback != 1 || d.stats.ReportedTokens != 22 || d.stats.Failures["auth"] != 1 || d.stats.Failures["response"] != 1 {
+	if !run() || run() || run() || d.stats.Attempts != 3 || d.stats.Fallback != 1 || d.stats.ReportedTokens != 22 || d.stats.Failures["auth"] != 1 || d.stats.Failures["output_length"] != 1 {
 		t.Fatal(d.stats)
 	}
 }
@@ -48,7 +48,7 @@ func TestTemporaryAuthorFailure(t *testing.T) {
 	defer srv.Close()
 	d := &dispatcher{timeout: time.Second}
 	_, ok := d.chat(context.Background(), srv.Client(), srv.URL, []string{"a", "b"}, []byte("{}"), overviewPrompt, nil)
-	if !ok || d.stats.Attempts != 3 || d.stats.Failures["server"] != 2 {
+	if ok || d.stats.Attempts != 2 || d.stats.Failures["server"] != 2 {
 		t.Fatal(d.stats)
 	}
 }

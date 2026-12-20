@@ -75,11 +75,11 @@ func TestSharedPauseAndCancellation(t *testing.T) {
 	if _, ok = d.enter(hold); ok {
 		t.Fatal("探测完成前不可并发重试")
 	}
-	d.record(0, "", 1, probe)
+	d.record(0, "", modelUsage{Total: 1}, probe)
 	if p, ok := d.enter(context.Background()); !ok || p {
 		t.Fatal("成功后未恢复并发")
 	}
-	d.record(0, "", 1, false)
+	d.record(0, "", modelUsage{Total: 1}, false)
 	if d.active != 0 || d.stats.Peak != 1 {
 		t.Fatal(d.stats)
 	}
@@ -122,7 +122,7 @@ func TestDeniedInterruptsSharedWait(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	go func() { _, ok := d.enter(ctx); done <- ok }()
-	d.record(0, "auth", 0, false)
+	d.record(0, "auth", modelUsage{}, false)
 	select {
 	case ok := <-done:
 		if ok {

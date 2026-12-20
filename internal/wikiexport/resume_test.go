@@ -135,3 +135,11 @@ func TestCompactOverviewKeepsEvidence(t *testing.T) {
 		t.Fatal("摘要未收缩或原始证据被修改")
 	}
 }
+
+func TestArticleByteLimitKeepsSectionLimits(t *testing.T) {
+	p := Prompt{Excerpts: []snippet{{ID: 1}}}
+	text := strings.ReplaceAll(report("示例", 1), "调用 Run 读取输入并检查返回错误。", strings.Repeat("中", 450))
+	if len(text) <= 8192 || !p.Valid(text) || p.Valid(strings.ReplaceAll(text, strings.Repeat("中", 450), strings.Repeat("中", 501))) || p.Valid(text+strings.Repeat(" ", MaxArticleBytes)) {
+		t.Fatal("正文总字节数与分段上限没有分别生效")
+	}
+}
