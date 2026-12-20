@@ -3,10 +3,8 @@ package cmd
 
 import (
 	"io"
-	"path/filepath"
 
 	"repo-wiki/internal/gitdiff"
-	"repo-wiki/internal/storage"
 )
 
 func runCheck(args []string, stdout, stderr io.Writer) error {
@@ -60,29 +58,8 @@ func runSync(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	dataDir, _ := filepath.Abs(cfg.DataDir)
-	store, err := storage.OpenProjectStore(dataDir, p.ProjectID)
-	if err != nil {
+	if err := scanAndStore(c.configPath, p.ProjectID, "", stdout, stderr); err != nil {
 		return err
 	}
-	defer store.Close()
-	deleted, renamed := 0, 0
-	for _, ch := range changes {
-		switch ch.Status {
-		case "deleted":
-			deleted++
-			_ = store.DeleteFiles([]string{ch.Path})
-			_ = store.DeleteDocs([]string{"file:" + ch.Path})
-		case "renamed":
-			if ch.OldPath != "" {
-				renamed++
-				_ = store.MoveFile(ch.OldPath, ch.Path)
-			}
-		}
-	}
-	// 修改/新增文件重新扫描并写入，保证索引与工作区一致
-	if err := scanAndStore(c.configPath, p.ProjectID, "", true, io.Discard, stderr); err != nil {
-		return err
-	}
-	return printJSON(stdout, map[string]any{"project_id": p.ProjectID, "changes": len(changes), "renamed": renamed, "deleted": deleted})
+	return printJSON(stdout, map[string]any{"project_id": p.ProjectID, "changes": len(changes)})
 }

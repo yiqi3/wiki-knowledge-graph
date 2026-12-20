@@ -80,4 +80,6 @@ type maintenanceInput struct {
 	ConflictID int64  `json:"conflict_id,omitempty"`
 	Resolution string `json:"resolution,omitempty"`
 	Version    int    `json:"version,omitempty"`
+	SourceRoot string `json:"source_root,omitempty"`
+	Lang       string `json:"lang,omitempty"`
 }

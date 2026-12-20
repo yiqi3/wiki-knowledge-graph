@@ -1,4 +1,4 @@
-// files 实现 init/scan/index 三个项目准备命令。
+// files 实现 init/scan/index/migrate 四个项目准备命令。
 package cmd
 
 import (
@@ -6,11 +6,9 @@ import (
 	"io"
 	"path/filepath"
 
-	"repo-wiki/internal/graph"
-	"repo-wiki/internal/model"
-	"repo-wiki/internal/retrieval"
+	"repo-wiki/internal/incremental"
+	"repo-wiki/internal/migrate"
 	"repo-wiki/internal/scanner"
-	"repo-wiki/internal/security"
 	"repo-wiki/internal/storage"
 )
 
@@ -40,7 +38,8 @@ func runInit(args []string, stdout, stderr io.Writer) error {
 	return printJSON(stdout, p)
 }
 
-func scanAndStore(cfgPath, projectID, repo string, withDocs bool, stdout, stderr io.Writer) error {
+// scanAndStore 扫描项目并增量同步：未变文件不重读、不重建文档、不重解析图谱。
+func scanAndStore(cfgPath, projectID, repo string, stdout, stderr io.Writer) error {
 	c := commonFlags{configPath: cfgPath, project: projectID, repo: repo}
 	cfg, err := c.load()
 	if err != nil {
@@ -72,60 +71,13 @@ func scanAndStore(cfgPath, projectID, repo string, withDocs bool, stdout, stderr
 		return err
 	}
 	defer store.Close()
-	if err := store.UpsertFiles(entries); err != nil {
-		return err
-	}
-	indexed := 0
-	graphNodes, graphEdges := 0, 0
-	if withDocs {
-		docs, err := buildDocs(p.RepoRoot, entries)
-		if err != nil {
-			return err
-		}
-		if err := store.UpsertDocs(docs); err != nil {
-			return err
-		}
-		indexed = len(docs)
-	}
-	summary, err := graph.IndexProject(store, p.RepoRoot, entries)
+	result, err := incremental.Sync(store, p.RepoRoot, entries)
 	if err != nil {
 		return err
 	}
-	graphNodes, graphEdges = summary.Nodes, summary.Edges
 	return printJSON(stdout, map[string]any{
-		"project_id":  p.ProjectID,
-		"files":       len(entries),
-		"docs":        indexed,
-		"graph_nodes": graphNodes,
-		"graph_edges": graphEdges,
+		"project_id": p.ProjectID, "sync": result,
 	})
-}
-
-func buildDocs(repoRoot string, entries []model.FileEntry) ([]model.Doc, error) {
-	docs := make([]model.Doc, 0, len(entries))
-	for _, e := range entries {
-		full, err := security.ResolveInside(repoRoot, e.Path)
-		if err != nil {
-			continue
-		}
-		body, err := readTextFile(full)
-		if err != nil {
-			continue
-		}
-		tokens := append(retrieval.NormalizeText(e.Path), retrieval.NormalizeText(body)...)
-		if len(tokens) > 256 {
-			tokens = tokens[:256]
-		}
-		docs = append(docs, model.Doc{
-			Key:    "file:" + e.Path,
-			Kind:   "file",
-			Path:   e.Path,
-			Title:  filepath.Base(e.Path),
-			Body:   body,
-			Tokens: tokens,
-		})
-	}
-	return docs, nil
 }
 
 func runScan(args []string, stdout, stderr io.Writer) error {
@@ -135,7 +87,7 @@ func runScan(args []string, stdout, stderr io.Writer) error {
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	return scanAndStore(c.configPath, c.project, c.repo, false, stdout, stderr)
+	return scanAndStore(c.configPath, c.project, c.repo, stdout, stderr)
 }
 
 func runIndex(args []string, stdout, stderr io.Writer) error {
@@ -145,5 +97,47 @@ func runIndex(args []string, stdout, stderr io.Writer) error {
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	return scanAndStore(c.configPath, c.project, c.repo, true, stdout, stderr)
+	return scanAndStore(c.configPath, c.project, c.repo, stdout, stderr)
+}
+
+func runMigrate(args []string, stdout, stderr io.Writer) error {
+	fs := newFlagSet("migrate", stderr)
+	var c commonFlags
+	addCommonFlags(fs, &c)
+	source := fs.String("source", "", "旧知识库所在仓库根目录")
+	lang := fs.String("lang", "zh", "旧知识库语言目录")
+	if err := parseFlags(fs, args); err != nil {
+		return err
+	}
+	if *source == "" {
+		return errors.New("migrate 必须通过 -source 指定旧仓库根目录")
+	}
+	cfg, err := c.load()
+	if err != nil {
+		return err
+	}
+	reg, err := openRegistry(cfg)
+	if err != nil {
+		return err
+	}
+	defer reg.Close()
+	p, err := resolveProject(reg, c.project, c.repo)
+	if err != nil {
+		return err
+	}
+	dataDir, err := filepath.Abs(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	store, err := storage.OpenProjectStore(dataDir, p.ProjectID)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	knowledgeDir := filepath.Join(dataDir, "projects", p.ProjectID, "knowledge")
+	report, err := migrate.Import(store, migrate.Options{SourceRoot: *source, Lang: *lang, KnowledgeDir: knowledgeDir})
+	if err != nil {
+		return err
+	}
+	return printJSON(stdout, map[string]any{"project_id": p.ProjectID, "report": report})
 }

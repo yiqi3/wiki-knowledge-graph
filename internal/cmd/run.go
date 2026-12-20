@@ -20,6 +20,8 @@ func Run(ctx context.Context, name string, args []string, stdout, stderr io.Writ
 		return runScan(args, stdout, stderr)
 	case "index":
 		return runIndex(args, stdout, stderr)
+	case "migrate":
+		return runMigrate(args, stdout, stderr)
 	case "check":
 		return runCheck(args, stdout, stderr)
 	case "sync":

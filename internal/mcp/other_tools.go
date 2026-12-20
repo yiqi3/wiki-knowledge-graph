@@ -9,6 +9,7 @@ import (
 
 	"repo-wiki/internal/graph"
 	"repo-wiki/internal/lifecycle"
+	"repo-wiki/internal/migrate"
 	"repo-wiki/internal/model"
 )
 
@@ -55,13 +56,22 @@ func handleIndex(_ context.Context, deps Deps, in indexInput) (*mcp.CallToolResu
 		files, _ := store.ListFiles()
 		docs, _ := store.ListDocs()
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs)}), nil, nil
-	case "incremental", "full", "rebuild":
+	case "incremental":
+		before, _ := store.ListFiles()
 		if err := scanInto(deps, p, store); err != nil {
 			return errResult(err.Error()), nil, nil
 		}
-		files, _ := store.ListFiles()
+		after, _ := store.ListFiles()
 		docs, _ := store.ListDocs()
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files": len(files), "docs": len(docs)}), nil, nil
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental"}), nil, nil
+	case "full", "rebuild":
+		before, _ := store.ListFiles()
+		if err := scanInto(deps, p, store); err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		after, _ := store.ListFiles()
+		docs, _ := store.ListDocs()
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental"}), nil, nil
 	default:
 		return errResult("未知 action: " + in.Action), nil, nil
 	}
@@ -102,6 +112,22 @@ func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.
 			return errResult(err.Error()), nil, nil
 		}
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "deprecated": true}), nil, nil
+	case "migrate":
+		if deps.HTTPMode {
+			return errResult("HTTP 模式下不允许客户端指定服务器文件系统路径"), nil, nil
+		}
+		if in.SourceRoot == "" {
+			return errResult("migrate 需要 source_root"), nil, nil
+		}
+		knowledgeDir := filepath.Join(deps.Config.DataDir, "projects", p.ProjectID, "knowledge")
+		if abs, err := filepath.Abs(knowledgeDir); err == nil {
+			knowledgeDir = abs
+		}
+		rep, err := migrate.Import(store, migrate.Options{SourceRoot: in.SourceRoot, Lang: in.Lang, KnowledgeDir: knowledgeDir})
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "report": rep}), nil, nil
 	case "cleanup":
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "candidates": []any{}, "dry_run": true, "note": "清理仅返回清单，不删除任何内容"}), nil, nil
 	case "rollback":

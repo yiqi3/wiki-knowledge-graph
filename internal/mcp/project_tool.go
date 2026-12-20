@@ -3,14 +3,11 @@ package mcp
 
 import (
 	"context"
-	"path/filepath"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"repo-wiki/internal/graph"
-	"repo-wiki/internal/model"
-	"repo-wiki/internal/retrieval"
+	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/scanner"
 	"repo-wiki/internal/storage"
 )
@@ -87,37 +84,8 @@ func scanInto(deps Deps, p storage.Project, store *storage.Store) error {
 	if err != nil {
 		return err
 	}
-	if err := store.UpsertFiles(entries); err != nil {
-		return err
-	}
-	docs, err := docsFromEntries(p.RepoRoot, entries)
-	if err != nil {
-		return err
-	}
-	if err := store.UpsertDocs(docs); err != nil {
-		return err
-	}
-	if _, err := graph.IndexProject(store, p.RepoRoot, entries); err != nil {
-		return err
-	}
-	return nil
-}
-
-func docsFromEntries(repoRoot string, entries []model.FileEntry) ([]model.Doc, error) {
-	docs := make([]model.Doc, 0, len(entries))
-	for _, e := range entries {
-		full := filepath.Join(repoRoot, filepath.FromSlash(e.Path))
-		body, err := readText(full)
-		if err != nil {
-			continue
-		}
-		tokens := append(retrieval.NormalizeText(e.Path), retrieval.NormalizeText(body)...)
-		if len(tokens) > 256 {
-			tokens = tokens[:256]
-		}
-		docs = append(docs, model.Doc{Key: "file:" + e.Path, Kind: "file", Path: e.Path, Title: filepath.Base(e.Path), Body: body, Tokens: tokens})
-	}
-	return docs, nil
+	_, err = incremental.Sync(store, p.RepoRoot, entries)
+	return err
 }
 
 func mustJSON(v any) *mcp.CallToolResult {
