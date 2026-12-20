@@ -38,7 +38,11 @@ func IndexProject(store *storage.Store, repoRoot string, files []model.FileEntry
 			return err
 		}
 		var result IncrementalSummary
-		if err := updateGraph(view, repoRoot, files, nil, &result); err != nil {
+		module := readModule(repoRoot)
+		if _, err := view.UpdateGraphModule(module); err != nil {
+			return err
+		}
+		if err := updateGraph(view, repoRoot, module, files, nil, &result); err != nil {
 			return err
 		}
 		summary.FilesAnalyzed, summary.FilesSkipped = result.FilesAnalyzed, result.FilesSkipped

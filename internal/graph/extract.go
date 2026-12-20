@@ -9,10 +9,11 @@ import (
 )
 
 type callRef struct {
-	callerID string
-	callee   string
-	line     int
-	endLine  int
+	targetDir string
+	callerID  string
+	callee    string
+	line      int
+	endLine   int
 }
 
 type fileAnalysis struct {
@@ -24,6 +25,7 @@ type fileAnalysis struct {
 }
 
 type extractor struct {
+	imports  map[string]string
 	path     string
 	fileID   string
 	language string
@@ -56,7 +58,10 @@ func (e *extractor) walk(n *sitter.Node) {
 	if len(e.stack) > 0 {
 		if callee := e.callName(n); callee != "" {
 			start, end := nodeLines(n)
-			e.calls = append(e.calls, callRef{callerID: e.stack[len(e.stack)-1], callee: callee, line: start, endLine: end})
+			target := e.importTarget(n)
+			if target != externalPackage {
+				e.calls = append(e.calls, callRef{callerID: e.stack[len(e.stack)-1], callee: callee, line: start, endLine: end, targetDir: target})
+			}
 		}
 	}
 	for i := uint(0); i < n.NamedChildCount(); i++ {

@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const schemaVersion = 8
+const schemaVersion = 9
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
@@ -192,6 +192,11 @@ func (s *Store) migrate() error {
 	}
 	if ver < 8 {
 		if err := createRevisions(tx); err != nil {
+			return err
+		}
+	}
+	if ver < 9 {
+		if err := upgradeCallTargets(tx); err != nil {
 			return err
 		}
 	}

@@ -9,7 +9,7 @@ func saveCalls(store *storage.Store, analyses []*fileAnalysis) error {
 	var sites []storage.CallSite
 	for _, fa := range analyses {
 		for _, c := range fa.calls {
-			sites = append(sites, storage.CallSite{Caller: c.callerID, Callee: c.callee, Line: c.line, EndLine: c.endLine})
+			sites = append(sites, storage.CallSite{Caller: c.callerID, Callee: c.callee, Line: c.line, EndLine: c.endLine, TargetDir: c.targetDir})
 		}
 	}
 	return store.SaveCallSites(sites)
@@ -37,10 +37,10 @@ func incomingCalls(store *storage.Store, existing, added []model.GraphNode) ([]m
 			return nil, err
 		}
 		for _, site := range calls {
-			if local[[3]string{site.Language, site.Path, site.Callee}] {
+			if site.TargetDir == "" && local[[3]string{site.Language, site.Path, site.Callee}] {
 				continue
 			}
-			ref := callRef{callerID: site.Caller, callee: site.Callee, line: site.Line, endLine: site.EndLine}
+			ref := callRef{callerID: site.Caller, callee: site.Callee, line: site.Line, endLine: site.EndLine, targetDir: site.TargetDir}
 			edges = append(edges, resolveCalls([]callRef{ref}, site.Language, site.Path, index[site.Language])...)
 		}
 	}

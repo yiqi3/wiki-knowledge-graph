@@ -27,9 +27,9 @@
     {
       "project": "wiki",
       "module": "repo-wiki",
-      "source_sha256": "65f65d1f356bcf1ead3fcdddd096b496582a25c84efa3635b8f2aec54043452d",
-      "files_indexed": 164,
-      "test_files": 56
+      "source_sha256": "5908cd9326305db6388cffdd38fa7b603d60259e4ed182dc6c879e0d3799a733",
+      "files_indexed": 166,
+      "test_files": 57
     }
   ],
   "aggregate": {
@@ -2763,7 +2763,7 @@
       "call_lines": [
         42
       ],
-      "extra_targets": 1,
+      "extra_targets": 0,
       "false_shortcut": false,
       "matched": true
     },
@@ -2779,7 +2779,7 @@
       "call_lines": [
         41,
         69,
-        108
+        105
       ],
       "extra_targets": 0,
       "false_shortcut": false,
@@ -2856,9 +2856,9 @@
         "internal/storage/calls.go#CallSitesFor"
       ],
       "call_lines": [
-        75,
-        36,
-        69,
+        72,
+        38,
+        72,
         35
       ],
       "extra_targets": 0,

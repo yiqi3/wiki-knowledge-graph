@@ -22,6 +22,7 @@ import (
 
 // Analyzer 复用每种语法的 Tree-sitter 解析器；Close 后不可再用。
 type Analyzer struct {
+	module    string
 	cache     *treeCache
 	namespace string
 	ctx       context.Context
@@ -83,6 +84,9 @@ func (a *Analyzer) analyze(path string, source []byte, language string) (*fileAn
 	}
 	clean := pathpkg.Clean(filepath.ToSlash(path))
 	ex := &extractor{path: clean, language: lang, source: source, fileID: "file:" + clean}
+	if lang == "go" && a.module != "" {
+		ex.imports = goImports(source, a.module)
+	}
 	ex.nodes = append(ex.nodes, model.GraphNode{
 		ID: ex.fileID, Kind: KindFile, Name: pathpkg.Base(clean), Path: clean,
 		Language: lang, StartLine: 1, EndLine: lineCount(source),

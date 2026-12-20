@@ -29,16 +29,18 @@ func IncrementalIndex(store *storage.Store, repoRoot string, changed []model.Fil
 	if strings.TrimSpace(repoRoot) == "" {
 		return summary, errors.New("仓库根不能为空")
 	}
-	if len(changed) == 0 && len(removedPaths) == 0 {
-		return IncrementalSummary{}, nil
-	}
 	err := store.Transaction(func(view *storage.Store) error {
-		return updateGraph(view, repoRoot, changed, removedPaths, &summary)
+		module := readModule(repoRoot)
+		changed, err := moduleChanges(view, module, changed, removedPaths)
+		if err != nil || len(changed)+len(removedPaths) == 0 {
+			return err
+		}
+		return updateGraph(view, repoRoot, module, changed, removedPaths, &summary)
 	})
 	return summary, err
 }
 
-func updateGraph(store *storage.Store, repoRoot string, changed []model.FileEntry, removedPaths []string, summary *IncrementalSummary) error {
+func updateGraph(store *storage.Store, repoRoot, module string, changed []model.FileEntry, removedPaths []string, summary *IncrementalSummary) error {
 	paths := make([]string, 0, len(removedPaths)+len(changed))
 	for _, p := range removedPaths {
 		paths = append(paths, p)
@@ -55,6 +57,7 @@ func updateGraph(store *storage.Store, repoRoot string, changed []model.FileEntr
 		return err
 	}
 	analyzer := NewAnalyzer()
+	analyzer.module = module
 	analyzer.cache, analyzer.ctx, analyzer.namespace = syntaxTrees, store.Context(), store.CacheNamespace()
 	defer analyzer.Close()
 	analyses, newNodes, newEdges, analyzed, skipped := analyzeChanged(store.Context(), analyzer, repoRoot, changed)

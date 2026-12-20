@@ -69,9 +69,6 @@ func syncEntries(store *storage.Store, repoRoot string, entries []model.FileEntr
 	if err := applyFilesAndDocs(store, repoRoot, changed, set.removed, &result); err != nil {
 		return result, err
 	}
-	if len(changed) == 0 && len(set.removed) == 0 {
-		return result, nil
-	}
 	summary, err := graph.IncrementalIndex(store, repoRoot, changed, set.removed)
 	if err != nil {
 		return result, err

@@ -1,12 +1,13 @@
 package graph
 
 import (
+	pathpkg "path"
 	"strconv"
 
 	"repo-wiki/internal/model"
 )
 
-// resolveCalls 按同语言同名符号匹配调用目标；同文件优先，跨文件仅同名匹配。
+// 显式包调用只能指向导入目录。未确定包的调用仍优先选择本文件同语言同名符号。
 func resolveCalls(calls []callRef, language, path string, symbols map[string][]model.GraphNode) []model.GraphEdge {
 	if len(calls) == 0 || len(symbols) == 0 {
 		return nil
@@ -24,11 +25,11 @@ func resolveCalls(calls []callRef, language, path string, symbols map[string][]m
 				local = append(local, n)
 			}
 		}
-		if len(local) > 0 {
+		if c.targetDir == "" && len(local) > 0 {
 			candidates = local
 		}
 		for _, dst := range candidates {
-			if dst.Language != language {
+			if dst.Language != language || c.targetDir != "" && pathpkg.Dir(dst.Path) != c.targetDir {
 				continue
 			}
 			key := c.callerID + "|" + dst.ID + "|" + RelCalls + "|" + path + "|" + strconv.Itoa(c.line)

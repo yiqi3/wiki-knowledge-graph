@@ -214,8 +214,8 @@ func (r RealReport) Check() error {
 		return fmt.Errorf("缺少对照或原关系复核失败")
 	}
 	for _, c := range r.Chains {
-		if !c.Matched {
-			return fmt.Errorf("调用链 %s 未命中", c.ID)
+		if !c.Matched || c.Extra > 0 {
+			return fmt.Errorf("调用链 %s 未命中或出现同名歧义", c.ID)
 		}
 	}
 	for _, q := range r.Rejections {
