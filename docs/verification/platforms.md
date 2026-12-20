@@ -96,7 +96,14 @@ Linux QEMU 普通测试共 21/21 包通过。real、holdout、encoding 在同版
 
 Windows 和 Linux amd64 的普通测试各通过 21 个包，Windows 竞态测试通过 21 包。Linux 在 QEMU 中实际运行。最后两次汇总输入调整后另测 cmd 和 wikiexport，两个平台均通过普通与竞态测试。两个目标均通过 go vet。Linux 全量竞态的慢项单列在[并发复测记录](parallel-audit.md)。
 
-交付程序的 SHA-256 如下。
+并发调度首版程序的 SHA-256 如下。
 
 - Windows 为 `A25689963016C971C0C747183E82B03493A35F10119AA3ABA49AA4CC2BA9A041`。
 - Linux 为 `0A13FB6B6C5B8E0F596587A7ECD1E5684762E48D373AEB7476ECD9970820AE77`。
+
+## 预算与限流修订版
+
+Windows 两次全量检查分别执行普通和竞态测试，均为 21 个包通过。Linux amd64 在 QEMU 内运行 cmd、wikiexport 两包普通及竞态二进制，均通过。两个目标均通过 go vet。本轮未在 Linux 重跑其他包。真实服务仅在 Windows 调用一次，见[修订版生成记录](parallel-audit.md)。
+
+- Windows SHA-256 为 `84BDF0F11EEDD29823BBFDECD5AFE059C9B7A383C380C61D224409A9E56BBE6A`。
+- Linux SHA-256 为 `BF7E1CA42007FA27EB9E016C4467456A65509D81933E2ABA60A0AE585E3A17A0`。
