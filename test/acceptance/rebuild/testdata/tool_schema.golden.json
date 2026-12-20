@@ -1,0 +1,330 @@
+{
+  "names": [
+    "kb_changes",
+    "kb_context",
+    "kb_graph",
+    "kb_index",
+    "kb_knowledge_write",
+    "kb_maintenance",
+    "kb_memory",
+    "kb_project",
+    "kb_session_close"
+  ],
+  "tools": {
+    "kb_changes": {
+      "description": "Git 变更检测与知识影响分析",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_context": {
+      "description": "组织任务上下文：任务识别、核心知识、相关文件、关系、历史、缺口与预算（七段结构）",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "include_history": {
+            "type": "boolean"
+          },
+          "include_relations": {
+            "type": "boolean"
+          },
+          "max_item_tokens": {
+            "type": "integer"
+          },
+          "max_items": {
+            "type": "integer"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "task_type": {
+            "type": "string"
+          },
+          "token_budget": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_graph": {
+      "description": "知识图谱查询（调用链、依赖链、影响分析）",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer"
+          },
+          "node": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_index": {
+      "description": "增量索引、全量索引、索引状态与重建",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_knowledge_write": {
+      "description": "写入知识卡片、页面或记忆（需校验路径与状态）",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "source_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "path",
+          "title",
+          "content"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_maintenance": {
+      "description": "知识一致性检查、清理清单、冲突查询与回滚",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "conflict_id": {
+            "type": "integer"
+          },
+          "doc_key": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "resolution": {
+            "type": "string"
+          },
+          "source_root": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_memory": {
+      "description": "读写项目级长期记忆",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_project": {
+      "description": "项目初始化、识别、扫描、统计与列表",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "repo_root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "kb_session_close": {
+      "description": "任务结束维护：Git 差异、受影响知识、可能过期标记与更新建议",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "commit_hash": {
+            "type": "string"
+          },
+          "decisions": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "verified_results": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      }
+    }
+  }
+}

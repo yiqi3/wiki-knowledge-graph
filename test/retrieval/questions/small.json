@@ -1,0 +1,195 @@
+{
+  "project": "small",
+  "source": "fixture",
+  "fixture_dir": "testdata/small",
+  "cards": [
+    {
+      "doc_key": "card/order-discount-rule",
+      "path": "card/order-discount-rule.md",
+      "kind": "card",
+      "title": "满减规则知识卡",
+      "body": "满减规则：订单满 100 元减 20 元；规则实现在 order/discount.go 的 discount 函数。",
+      "status": "verified",
+      "source_files": [
+        "order/discount.go"
+      ],
+      "basis": "源码 order/discount.go 的 discount 函数确认满 100 减 20",
+      "module": "order",
+      "symbols": [
+        "discount"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "s1",
+      "category": "配置定义",
+      "style": "natural",
+      "query": "服务端口和数据目录在哪个配置结构里定义？",
+      "expected_paths": [
+        "config/config.go"
+      ],
+      "expected_symbols": [
+        "Config"
+      ],
+      "expected_cards": [],
+      "annotation": "Config 结构体定义 Port 与 DataDir，见 config/config.go。"
+    },
+    {
+      "id": "s2",
+      "category": "配置定义",
+      "style": "keyword",
+      "query": "Config Port DataDir 配置",
+      "expected_paths": [
+        "config/config.go"
+      ],
+      "expected_symbols": [
+        "Config",
+        "Port",
+        "DataDir"
+      ],
+      "expected_cards": [],
+      "annotation": "Config 结构体定义 Port 与 DataDir，见 config/config.go。"
+    },
+    {
+      "id": "s3",
+      "category": "业务规则",
+      "style": "natural",
+      "query": "登录时密码校验在哪里实现？",
+      "expected_paths": [
+        "auth/password.go"
+      ],
+      "expected_symbols": [
+        "verifyPassword"
+      ],
+      "expected_cards": [],
+      "annotation": "verifyPassword 在 auth/password.go 实现密码校验。"
+    },
+    {
+      "id": "s4",
+      "category": "业务规则",
+      "style": "keyword",
+      "query": "verifyPassword 密码校验",
+      "expected_paths": [
+        "auth/password.go"
+      ],
+      "expected_symbols": [
+        "verifyPassword"
+      ],
+      "expected_cards": [],
+      "annotation": "verifyPassword 在 auth/password.go 实现密码校验。"
+    },
+    {
+      "id": "s5",
+      "category": "调用关系",
+      "style": "natural",
+      "query": "谁调用 verifyPassword 校验登录？",
+      "expected_paths": [
+        "auth/login.go"
+      ],
+      "expected_symbols": [
+        "Login"
+      ],
+      "expected_cards": [],
+      "annotation": "Login 在 auth/login.go 调用 verifyPassword。"
+    },
+    {
+      "id": "s6",
+      "category": "调用关系",
+      "style": "keyword",
+      "query": "Login 登录会话",
+      "expected_paths": [
+        "auth/login.go"
+      ],
+      "expected_symbols": [
+        "Login"
+      ],
+      "expected_cards": [],
+      "annotation": "Login 在 auth/login.go 创建登录会话。"
+    },
+    {
+      "id": "s7",
+      "category": "金额计算",
+      "style": "keyword",
+      "query": "CalcTotal 订单总金额",
+      "expected_paths": [
+        "order/price.go"
+      ],
+      "expected_symbols": [
+        "CalcTotal"
+      ],
+      "expected_cards": [],
+      "annotation": "CalcTotal 在 order/price.go 计算订单总金额。"
+    },
+    {
+      "id": "s8",
+      "category": "业务规则",
+      "style": "keyword",
+      "query": "discount 满减折扣 100",
+      "expected_paths": [
+        "order/discount.go"
+      ],
+      "expected_symbols": [
+        "discount"
+      ],
+      "expected_cards": [],
+      "annotation": "discount 在 order/discount.go 实现满 100 减 20。"
+    },
+    {
+      "id": "s9",
+      "category": "金额计算",
+      "style": "natural",
+      "query": "订单金额怎么计算？",
+      "expected_paths": [
+        "order/price.go"
+      ],
+      "expected_symbols": [
+        "CalcTotal"
+      ],
+      "expected_cards": [],
+      "annotation": "CalcTotal 在 order/price.go 计算订单总金额。"
+    },
+    {
+      "id": "s10",
+      "category": "知识卡",
+      "style": "natural",
+      "query": "满减规则记录在哪个知识卡里？",
+      "expected_paths": [
+        "card/order-discount-rule.md"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [
+        "card/order-discount-rule.md"
+      ],
+      "annotation": "已写入知识卡 card/order-discount-rule.md，来源 order/discount.go。"
+    }
+  ],
+  "relations": [
+    {
+      "id": "small-r1",
+      "from_symbol": "Login",
+      "to_symbol": "verifyPassword",
+      "type": "calls",
+      "source_path": "auth/login.go",
+      "annotation": "Login 静态调用 verifyPassword，见 auth/login.go。"
+    },
+    {
+      "id": "small-r2",
+      "from_symbol": "CalcTotal",
+      "to_symbol": "discount",
+      "type": "calls",
+      "source_path": "order/price.go",
+      "annotation": "CalcTotal 静态调用 discount，见 order/price.go。"
+    }
+  ],
+  "relation_context_queries": [
+    {
+      "id": "small-ctx-1",
+      "query": "verifyPassword 调用关系",
+      "expect_relation_ids": [
+        "small-r1"
+      ],
+      "annotation": "期望上下文关系段给出 Login -> verifyPassword；当前因关键词小写化匹配失败。"
+    }
+  ]
+}

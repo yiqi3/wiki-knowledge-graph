@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/graph"
+	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/migrate"
 	"repo-wiki/internal/model"
@@ -66,12 +67,23 @@ func handleIndex(_ context.Context, deps Deps, in indexInput) (*mcp.CallToolResu
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental"}), nil, nil
 	case "full", "rebuild":
 		before, _ := store.ListFiles()
-		if err := scanInto(deps, p, store); err != nil {
+		entries, err := scanEntries(deps, p)
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		rebuild, err := incremental.Rebuild(store, p.RepoRoot, entries)
+		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
 		after, _ := store.ListFiles()
 		docs, _ := store.ListDocs()
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental"}), nil, nil
+		return mustJSON(map[string]any{
+			"project_id": p.ProjectID, "action": in.Action, "mode": "full",
+			"files_before": len(before), "files": len(after), "docs": len(docs),
+			"files_removed": rebuild.Cleared.Files, "docs_removed": rebuild.Cleared.Docs,
+			"graph_nodes_removed": rebuild.Cleared.GraphNodes, "graph_edges_removed": rebuild.Cleared.GraphEdges,
+			"sync": rebuild.Sync,
+		}), nil, nil
 	default:
 		return errResult("未知 action: " + in.Action), nil, nil
 	}
@@ -129,7 +141,11 @@ func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.
 		}
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "report": rep}), nil, nil
 	case "cleanup":
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "candidates": []any{}, "dry_run": true, "note": "清理仅返回清单，不删除任何内容"}), nil, nil
+		candidates, err := lifecycle.CleanupCandidates(store, p.RepoRoot)
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "candidates": candidates, "dry_run": true, "note": "清理仅返回清单，不删除任何内容"}), nil, nil
 	case "rollback":
 		if in.DocKey == "" || in.Version <= 0 {
 			return errResult("回滚需要 doc_key 与正数 version"), nil, nil

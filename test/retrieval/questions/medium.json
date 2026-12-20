@@ -1,0 +1,294 @@
+{
+  "project": "medium",
+  "source": "fixture",
+  "fixture_dir": "testdata/medium",
+  "cards": [
+    {
+      "doc_key": "card/stock-rule",
+      "path": "card/stock-rule.md",
+      "kind": "card",
+      "title": "库存预占规则卡",
+      "body": "库存预占规则：ReserveStock 在请求数量大于 20 时返回 false；CreateOrder 在预占失败时终止下单。",
+      "status": "verified",
+      "source_files": [
+        "service/stock_service.go",
+        "service/order_service.go"
+      ],
+      "basis": "源码 service/stock_service.go 与 service/order_service.go 确认阈值 20 与终止逻辑",
+      "module": "service",
+      "symbols": [
+        "ReserveStock",
+        "CreateOrder"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "m1",
+      "category": "配置定义",
+      "style": "natural",
+      "query": "数据库地址和库存阈值在哪里配置？",
+      "expected_paths": [
+        "config/settings.go"
+      ],
+      "expected_symbols": [
+        "Settings",
+        "DSN",
+        "LowStockLimit"
+      ],
+      "expected_cards": [],
+      "annotation": "Settings 结构体定义 DSN、ListenAddr、LowStockLimit，见 config/settings.go。"
+    },
+    {
+      "id": "m2",
+      "category": "配置定义",
+      "style": "keyword",
+      "query": "Settings LowStockLimit 配置",
+      "expected_paths": [
+        "config/settings.go"
+      ],
+      "expected_symbols": [
+        "Settings",
+        "LowStockLimit"
+      ],
+      "expected_cards": [],
+      "annotation": "LowStockLimit 是 Settings 字段，见 config/settings.go。"
+    },
+    {
+      "id": "m3",
+      "category": "调用关系",
+      "style": "natural",
+      "query": "哪个处理函数调用了 CreateOrder？",
+      "expected_paths": [
+        "handler/order_handler.go"
+      ],
+      "expected_symbols": [
+        "HandleCreateOrder"
+      ],
+      "expected_cards": [],
+      "annotation": "HandleCreateOrder 在 handler/order_handler.go 调用 CreateOrder。"
+    },
+    {
+      "id": "m4",
+      "category": "调用关系",
+      "style": "keyword",
+      "query": "HandleCreateOrder CreateOrder",
+      "expected_paths": [
+        "handler/order_handler.go"
+      ],
+      "expected_symbols": [
+        "HandleCreateOrder"
+      ],
+      "expected_cards": [],
+      "annotation": "HandleCreateOrder 在 handler/order_handler.go 调用 CreateOrder。"
+    },
+    {
+      "id": "m5",
+      "category": "调用链",
+      "style": "natural",
+      "query": "创建订单的完整执行链路是什么？",
+      "expected_paths": [
+        "handler/order_handler.go",
+        "service/order_service.go",
+        "service/stock_service.go"
+      ],
+      "expected_symbols": [
+        "HandleCreateOrder",
+        "CreateOrder",
+        "ReserveStock"
+      ],
+      "expected_cards": [],
+      "annotation": "链路：HandleCreateOrder -> CreateOrder -> ReserveStock，见三个文件。"
+    },
+    {
+      "id": "m6",
+      "category": "调用链",
+      "style": "keyword",
+      "query": "ReserveStock 预占库存",
+      "expected_paths": [
+        "service/stock_service.go"
+      ],
+      "expected_symbols": [
+        "ReserveStock"
+      ],
+      "expected_cards": [],
+      "annotation": "ReserveStock 在 service/stock_service.go 实现库存预占。"
+    },
+    {
+      "id": "m7",
+      "category": "业务规则",
+      "style": "natural",
+      "query": "订单金额如何计算？",
+      "expected_paths": [
+        "service/order_service.go"
+      ],
+      "expected_symbols": [
+        "calculatePrice"
+      ],
+      "expected_cards": [],
+      "annotation": "calculatePrice 在 service/order_service.go 按数量乘单价计算。"
+    },
+    {
+      "id": "m8",
+      "category": "金额计算",
+      "style": "keyword",
+      "query": "calculatePrice 订单总价",
+      "expected_paths": [
+        "service/order_service.go"
+      ],
+      "expected_symbols": [
+        "calculatePrice"
+      ],
+      "expected_cards": [],
+      "annotation": "calculatePrice 在 service/order_service.go 计算订单总价。"
+    },
+    {
+      "id": "m9",
+      "category": "接口路由",
+      "style": "natural",
+      "query": "订单和商品接口路由在哪里注册？",
+      "expected_paths": [
+        "router/routes.go"
+      ],
+      "expected_symbols": [
+        "RegisterRoutes"
+      ],
+      "expected_cards": [],
+      "annotation": "RegisterRoutes 在 router/routes.go 注册路由。"
+    },
+    {
+      "id": "m10",
+      "category": "接口路由",
+      "style": "keyword",
+      "query": "RegisterRoutes 路由",
+      "expected_paths": [
+        "router/routes.go"
+      ],
+      "expected_symbols": [
+        "RegisterRoutes"
+      ],
+      "expected_cards": [],
+      "annotation": "RegisterRoutes 在 router/routes.go 注册路由。"
+    },
+    {
+      "id": "m11",
+      "category": "字段读写",
+      "style": "keyword",
+      "query": "Item Quantity PriceCents",
+      "expected_paths": [
+        "model/item.go"
+      ],
+      "expected_symbols": [
+        "Item",
+        "Quantity",
+        "PriceCents"
+      ],
+      "expected_cards": [],
+      "annotation": "Item 结构体定义 Quantity 与 PriceCents，见 model/item.go。"
+    },
+    {
+      "id": "m12",
+      "category": "历史问题",
+      "style": "natural",
+      "query": "库存预占失败为什么会导致下单终止？",
+      "expected_paths": [
+        "service/order_service.go"
+      ],
+      "expected_symbols": [
+        "CreateOrder",
+        "ReserveStock"
+      ],
+      "expected_cards": [],
+      "annotation": "CreateOrder 在 service/order_service.go 调用 ReserveStock，失败即返回 false。"
+    },
+    {
+      "id": "m13",
+      "category": "知识卡",
+      "style": "keyword",
+      "query": "ReserveStock 预占规则",
+      "expected_paths": [
+        "card/stock-rule.md"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [
+        "card/stock-rule.md"
+      ],
+      "annotation": "知识卡 card/stock-rule.md 记录预占规则，来源 stock_service.go。"
+    },
+    {
+      "id": "m14",
+      "category": "字段读写",
+      "style": "keyword",
+      "query": "SaveItem FindItem 库存记录",
+      "expected_paths": [
+        "repo/item_repo.go"
+      ],
+      "expected_symbols": [
+        "SaveItem",
+        "FindItem"
+      ],
+      "expected_cards": [],
+      "annotation": "SaveItem 与 FindItem 在 repo/item_repo.go 读写库存记录。"
+    },
+    {
+      "id": "m15",
+      "category": "接口路由",
+      "style": "keyword",
+      "query": "HandleGetItem 商品查询",
+      "expected_paths": [
+        "handler/item_handler.go"
+      ],
+      "expected_symbols": [
+        "HandleGetItem"
+      ],
+      "expected_cards": [],
+      "annotation": "HandleGetItem 在 handler/item_handler.go 处理商品查询。"
+    }
+  ],
+  "relations": [
+    {
+      "id": "medium-r1",
+      "from_symbol": "HandleCreateOrder",
+      "to_symbol": "CreateOrder",
+      "type": "calls",
+      "source_path": "handler/order_handler.go",
+      "annotation": "HandleCreateOrder 静态调用 CreateOrder。"
+    },
+    {
+      "id": "medium-r2",
+      "from_symbol": "CreateOrder",
+      "to_symbol": "ReserveStock",
+      "type": "calls",
+      "source_path": "service/order_service.go",
+      "annotation": "CreateOrder 静态调用 ReserveStock。"
+    },
+    {
+      "id": "medium-r3",
+      "from_symbol": "CreateOrder",
+      "to_symbol": "calculatePrice",
+      "type": "calls",
+      "source_path": "service/order_service.go",
+      "annotation": "CreateOrder 静态调用 calculatePrice。"
+    },
+    {
+      "id": "medium-r4",
+      "from_symbol": "HandleGetItem",
+      "to_symbol": "FindItem",
+      "type": "calls",
+      "source_path": "handler/item_handler.go",
+      "annotation": "HandleGetItem 静态调用 FindItem。"
+    }
+  ],
+  "relation_context_queries": [
+    {
+      "id": "medium-ctx-1",
+      "query": "CreateOrder 调用关系",
+      "expect_relation_ids": [
+        "medium-r1",
+        "medium-r2",
+        "medium-r3"
+      ],
+      "annotation": "期望上下文关系段给出 CreateOrder 的相邻调用边；当前因关键词小写化可能为空。"
+    }
+  ]
+}

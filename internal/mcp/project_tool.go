@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/incremental"
+	"repo-wiki/internal/model"
 	"repo-wiki/internal/scanner"
 	"repo-wiki/internal/storage"
 )
@@ -76,16 +77,20 @@ func handleProject(_ context.Context, deps Deps, in projectInput) (*mcp.CallTool
 }
 
 func scanInto(deps Deps, p storage.Project, store *storage.Store) error {
-	sc := scanner.New(scanner.Options{
-		ExtraIgnoreDirs: deps.Config.Scan.ExtraIgnoreDirs,
-		MaxFileBytes:    deps.Config.Scan.MaxFileBytes,
-	})
-	entries, err := sc.Scan(p.RepoRoot)
+	entries, err := scanEntries(deps, p)
 	if err != nil {
 		return err
 	}
 	_, err = incremental.Sync(store, p.RepoRoot, entries)
 	return err
+}
+
+func scanEntries(deps Deps, p storage.Project) ([]model.FileEntry, error) {
+	sc := scanner.New(scanner.Options{
+		ExtraIgnoreDirs: deps.Config.Scan.ExtraIgnoreDirs,
+		MaxFileBytes:    deps.Config.Scan.MaxFileBytes,
+	})
+	return sc.Scan(p.RepoRoot)
 }
 
 func mustJSON(v any) *mcp.CallToolResult {

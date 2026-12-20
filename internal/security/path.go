@@ -81,18 +81,10 @@ func EnsureInside(root, target string) error {
 	}
 }
 
-// IsRepoRoot 校验 dir 是一个 Git 仓库根目录，防止把子目录当项目根。
+// IsRepoRoot 校验 dir 是一个 Git 仓库根目录（含 Worktree），防止把子目录当项目根。
 func IsRepoRoot(dir string) error {
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return err
-	}
-	gitDir := filepath.Join(real, ".git")
-	info, err := os.Stat(gitDir)
-	if err != nil || !info.IsDir() {
-		return fmt.Errorf("不是 Git 仓库根目录: %s", filepath.Base(real))
-	}
-	return nil
+	_, err := InspectRepoRoot(dir)
+	return err
 }
 
 func inside(root, target string) bool {

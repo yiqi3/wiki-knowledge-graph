@@ -1,0 +1,228 @@
+{
+  "project": "large",
+  "source": "repo",
+  "fixture_dir": "",
+  "cards": [
+    {
+      "doc_key": "card/retrieval-known-defects",
+      "path": "card/retrieval-known-defects.md",
+      "kind": "card",
+      "title": "检索已知缺陷卡",
+      "body": "检索已知缺陷：小库 BM25 的 IDF 归零导致精确函数名返回 blocked；单文档库任何查询 blocked；自然语言查询的跨词二元组参与 AND 导致无命中。记录见 docs/verification/quality.md。",
+      "status": "verified",
+      "source_files": [
+        "internal/retrieval/normalize.go",
+        "internal/storage/docs.go"
+      ],
+      "basis": "独立验收 test/acceptance/quality 复现并记录在 docs/verification/quality.md",
+      "module": "retrieval",
+      "symbols": [
+        "NormalizeQuery",
+        "SearchDocs"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "l1",
+      "category": "配置定义",
+      "style": "keyword",
+      "query": "Config DataDir HTTPAddr 配置",
+      "expected_paths": [
+        "internal/config/config.go"
+      ],
+      "expected_symbols": [
+        "Config",
+        "DataDir"
+      ],
+      "expected_cards": [],
+      "annotation": "Config 结构体定义 DataDir、HTTPAddr 等配置字段，见 internal/config/config.go。"
+    },
+    {
+      "id": "l2",
+      "category": "调用关系",
+      "style": "natural",
+      "query": "哪个文件调用 incremental.Sync 同步文件？",
+      "expected_paths": [
+        "internal/mcp/project_tool.go",
+        "internal/cmd/files.go"
+      ],
+      "expected_symbols": [
+        "Sync"
+      ],
+      "expected_cards": [],
+      "annotation": "incremental.Sync 由 internal/mcp/project_tool.go 与 internal/cmd/files.go 调用。"
+    },
+    {
+      "id": "l3",
+      "category": "调用关系",
+      "style": "keyword",
+      "query": "NormalizeQuery",
+      "expected_paths": [
+        "internal/context/engine.go",
+        "internal/context/identify.go"
+      ],
+      "expected_symbols": [
+        "NormalizeQuery"
+      ],
+      "expected_cards": [],
+      "annotation": "NormalizeQuery 在 internal/context/engine.go 与 internal/context/identify.go 调用。"
+    },
+    {
+      "id": "l4",
+      "category": "影响分析",
+      "style": "keyword",
+      "query": "Rank 排序 低分",
+      "expected_paths": [
+        "internal/retrieval/rank.go"
+      ],
+      "expected_symbols": [
+        "Rank",
+        "RankWithWeights"
+      ],
+      "expected_cards": [],
+      "annotation": "Rank 与 RankWithWeights 在 internal/retrieval/rank.go 实现排序与低分过滤。"
+    },
+    {
+      "id": "l5",
+      "category": "业务规则",
+      "style": "keyword",
+      "query": "IsSensitivePath 敏感路径",
+      "expected_paths": [
+        "internal/scanner/rules.go"
+      ],
+      "expected_symbols": [
+        "IsSensitivePath"
+      ],
+      "expected_cards": [],
+      "annotation": "IsSensitivePath 在 internal/scanner/rules.go 判断敏感路径。"
+    },
+    {
+      "id": "l6",
+      "category": "历史问题",
+      "style": "keyword",
+      "query": "调用边 过期",
+      "expected_paths": [
+        "AGENTS.md",
+        "internal/graph/incremental.go",
+        "internal/incremental/sync.go"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [],
+      "annotation": "已知限制：增量图谱不重算未变文件指向被改符号的旧调用边，见 AGENTS.md 与 internal/graph/incremental.go、internal/incremental/sync.go 文件头注释。"
+    },
+    {
+      "id": "l7",
+      "category": "调用链",
+      "style": "keyword",
+      "query": "Build 上下文",
+      "expected_paths": [
+        "internal/mcp/context_tool.go",
+        "internal/context/engine.go"
+      ],
+      "expected_symbols": [
+        "handleContext",
+        "Build"
+      ],
+      "expected_cards": [],
+      "annotation": "handleContext 在 internal/mcp/context_tool.go 调用 ctxeng.Engine.Build（internal/context/engine.go）。"
+    },
+    {
+      "id": "l8",
+      "category": "字段读写",
+      "style": "keyword",
+      "query": "UpsertDocs 全文索引 写入",
+      "expected_paths": [
+        "internal/storage/docs.go"
+      ],
+      "expected_symbols": [
+        "UpsertDocs",
+        "SearchDocs"
+      ],
+      "expected_cards": [],
+      "annotation": "UpsertDocs 与 SearchDocs 在 internal/storage/docs.go 读写 docs 与 docs_fts。"
+    },
+    {
+      "id": "l9",
+      "category": "知识卡",
+      "style": "keyword",
+      "query": "IDF 归零 二元组 AND 缺陷卡",
+      "expected_paths": [
+        "card/retrieval-known-defects.md"
+      ],
+      "expected_symbols": [],
+      "expected_cards": [
+        "card/retrieval-known-defects.md"
+      ],
+      "annotation": "知识卡 card/retrieval-known-defects.md 记录检索已知缺陷，来源 normalize.go 与 docs.go。"
+    },
+    {
+      "id": "l10",
+      "category": "配置定义",
+      "style": "natural",
+      "query": "HTTP 端口和认证令牌在哪里配置？",
+      "expected_paths": [
+        "internal/config/config.go"
+      ],
+      "expected_symbols": [
+        "Config",
+        "HTTPAddr",
+        "AuthToken"
+      ],
+      "expected_cards": [],
+      "annotation": "Config 定义 HTTPAddr 与 AuthToken，见 internal/config/config.go。"
+    }
+  ],
+  "relations": [
+    {
+      "id": "large-r1",
+      "from_symbol": "handleContext",
+      "to_symbol": "New",
+      "type": "calls",
+      "source_path": "internal/mcp/context_tool.go",
+      "annotation": "handleContext 调用 ctxeng.New 创建上下文引擎（同包不同名，callee 为 New）。"
+    },
+    {
+      "id": "large-r2",
+      "from_symbol": "Sync",
+      "to_symbol": "UpsertDocs",
+      "type": "calls",
+      "source_path": "internal/incremental/sync.go",
+      "annotation": "incremental.Sync 调用 store.UpsertDocs 写入文档。"
+    },
+    {
+      "id": "large-r3",
+      "from_symbol": "Build",
+      "to_symbol": "NormalizeQuery",
+      "type": "calls",
+      "source_path": "internal/context/engine.go",
+      "annotation": "Build 调用 retrieval.NormalizeQuery 生成查询词元。"
+    },
+    {
+      "id": "large-r4",
+      "from_symbol": "Build",
+      "to_symbol": "Rank",
+      "type": "calls",
+      "source_path": "internal/context/engine.go",
+      "annotation": "Build 调用 retrieval.Rank 对候选排序。"
+    },
+    {
+      "id": "large-r5",
+      "from_symbol": "MarkPossiblyStale",
+      "to_symbol": "AppendLog",
+      "type": "calls",
+      "source_path": "internal/lifecycle/status.go",
+      "annotation": "MarkPossiblyStale 调用 store.AppendLog 记录状态流转日志。"
+    }
+  ],
+  "relation_context_queries": [
+    {
+      "id": "large-ctx-1",
+      "query": "NormalizeQuery 调用关系",
+      "expect_relation_ids": [
+        "large-r3"
+      ],
+      "annotation": "期望上下文关系段给出 Build -> NormalizeQuery；当前因关键词小写化匹配失败。"
+    }
+  ]
+}
