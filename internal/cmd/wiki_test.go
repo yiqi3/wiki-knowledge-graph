@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"repo-wiki/internal/wikiexport"
 )
@@ -31,7 +32,7 @@ func TestDraftFallback(t *testing.T) {
 	defer srv.Close()
 	pairs := [][2]string{{"Caller", "Callee"}}
 	data, _ := json.Marshal(pairs)
-	got, ok := chat(context.Background(), srv.Client(), srv.URL, []string{"one", "two"}, data, pairPrompt, nil)
+	got, ok := (&dispatcher{timeout: time.Second}).chat(context.Background(), srv.Client(), srv.URL, []string{"one", "two"}, data, pairPrompt, nil)
 	if !ok || got != "E1 调用" || n != 2 {
 		t.Fatal(got, n)
 	}
@@ -41,7 +42,7 @@ func TestDraftFallback(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, ok := chat(ctx, srv.Client(), srv.URL, []string{"one"}, data, pairPrompt, nil); ok || n != 2 {
+	if _, ok := (&dispatcher{timeout: time.Second}).chat(ctx, srv.Client(), srv.URL, []string{"one"}, data, pairPrompt, nil); ok || n != 2 {
 		t.Fatal("取消后仍调度")
 	}
 }
@@ -67,7 +68,7 @@ func TestBookRejectsInventedReferencesBeforeFallback(t *testing.T) {
 		fmt.Fprintf(w, `{"choices":[{"message":{"content":"%s 入口"}}]}`, ref)
 	}))
 	defer srv.Close()
-	got, ok := chat(context.Background(), srv.Client(), srv.URL, []string{"first", "backup"}, data, bookPrompt, p.Valid)
+	got, ok := (&dispatcher{timeout: time.Second}).chat(context.Background(), srv.Client(), srv.URL, []string{"first", "backup"}, data, bookPrompt, p.Valid)
 	if !ok || got != "S1 入口" {
 		t.Fatal(got)
 	}
