@@ -17,6 +17,7 @@ type callRef struct {
 }
 
 type fileAnalysis struct {
+	scope    BuildScope
 	path     string
 	language string
 	nodes    []model.GraphNode

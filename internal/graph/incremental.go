@@ -79,6 +79,10 @@ func updateGraph(store *storage.Store, repoRoot, module string, changed []model.
 	if err := store.UpsertGraphNodes(newNodes); err != nil {
 		return err
 	}
+	newEdges, err = applyBuildScopes(store, analyses, existing, newNodes, newEdges)
+	if err != nil {
+		return err
+	}
 	if err := saveCalls(store, analyses); err != nil {
 		return err
 	}

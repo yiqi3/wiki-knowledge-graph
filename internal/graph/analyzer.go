@@ -18,6 +18,7 @@ import (
 	tree_sitter_typescript "github.com/tree-sitter/tree-sitter-typescript/bindings/go"
 
 	"repo-wiki/internal/model"
+	"repo-wiki/internal/storage"
 )
 
 // Analyzer 复用每种语法的 Tree-sitter 解析器；Close 后不可再用。
@@ -58,6 +59,9 @@ func (a *Analyzer) AnalyzeFile(path string, source []byte, language string) ([]m
 	edges := append([]model.GraphEdge{}, fa.edges...)
 	index := indexSymbols(fa.nodes)
 	edges = append(edges, resolveCalls(fa.calls, fa.language, fa.path, index[fa.language])...)
+	if fa.language == "go" {
+		edges = filterBuildCalls(edges, fa.nodes, map[string]storage.GraphBuild{fa.path: {Condition: fa.scope.Condition, Ignored: fa.scope.Ignored}})
+	}
 	return fa.nodes, edges, nil
 }
 
@@ -92,7 +96,11 @@ func (a *Analyzer) analyze(path string, source []byte, language string) (*fileAn
 		Language: lang, StartLine: 1, EndLine: lineCount(source),
 	})
 	ex.walk(root)
-	return &fileAnalysis{path: clean, language: lang, nodes: ex.nodes, edges: ex.edges, calls: ex.calls}, nil
+	result := &fileAnalysis{path: clean, language: lang, nodes: ex.nodes, edges: ex.edges, calls: ex.calls}
+	if lang == "go" {
+		result.scope = GoScope(clean, source)
+	}
+	return result, nil
 }
 
 func (a *Analyzer) parse(grammar string, source []byte) (*sitter.Tree, error) {
