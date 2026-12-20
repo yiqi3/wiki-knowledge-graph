@@ -41,6 +41,10 @@ func (e *extractor) walk(n *sitter.Node) {
 	if n == nil {
 		return
 	}
+	// 匿名函数没有独立符号。将函数体里的调用归给创建者会虚构同步路径。
+	if e.language == "go" && n.Kind() == "func_literal" {
+		return
+	}
 	pushed := false
 	if name := e.definedName(n); name != "" {
 		start, end := nodeLines(n)

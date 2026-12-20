@@ -2,9 +2,47 @@ package wikiexport
 
 import (
 	"fmt"
+	"go/ast"
 	"runtime"
 	"strings"
 )
+
+// 顶层架构只画普通调用。闭包、defer、go 和同一行的歧义调用不应写成同步执行。
+func (m *unit) directProduction() []call {
+	var out []call
+	files := map[string]*flowFile{}
+	for _, f := range m.Files {
+		files[f.Path] = f.flow
+	}
+	for _, e := range m.productionCalls() {
+		if f := files[e.From.Path]; f == nil || f.synchronous(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func (f *flowFile) synchronous(e call) bool {
+	site := f.site(&e)
+	if site == nil {
+		return false
+	}
+	fn := f.decls[flowKey{e.From.StartLine, e.From.Name}]
+	ok := true
+	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		if n == nil || n.Pos() > site.Pos() || n.End() < site.End() {
+			return false
+		}
+		switch v := n.(type) {
+		case *ast.DeferStmt:
+			ok = v.Call != site
+		case *ast.GoStmt:
+			ok = v.Call != site
+		}
+		return n != site
+	})
+	return ok
+}
 
 // 多平台节点仍供检索，当前构建的架构图和汇总只选两端均属于生产代码的边。
 func (m *unit) productionCalls() []call {

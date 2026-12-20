@@ -22,6 +22,7 @@ import (
 )
 
 type source struct {
+	facts  []allocationFact
 	resets []int
 	model.FileEntry
 	Build   graph.BuildScope
@@ -132,6 +133,9 @@ func snapshot(s *storage.Store, root string, files []model.FileEntry, writing bo
 	if err = c.link(a); err != nil {
 		return nil, err
 	}
+	if writing {
+		c.traceAllocations(a)
+	}
 	return c, nil
 }
 
@@ -201,6 +205,9 @@ func (c *catalog) link(audit *goAudit) error {
 			return errors.New("图谱边缺少有效来源")
 		}
 		if e.RelType == graph.RelCalls && !audit.permits(e, b) {
+			continue
+		}
+		if f := byFile[a.Path].flow; e.RelType == graph.RelCalls && f != nil && f.site(&call{a, b, e.StartLine}) == nil {
 			continue
 		}
 		e.ID = int64(len(edges) + 1)

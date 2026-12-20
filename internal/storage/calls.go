@@ -90,8 +90,8 @@ func upgradeCallTargets(tx *sql.Tx) error {
 
 // 模块路径变更会改变导入归属，即使源文件哈希不变也必须重建相应边。
 func (s *Store) UpdateGraphModule(module string) (bool, error) {
-	// 首次同步旧图谱时补存文件构建约束，清除历史不兼容调用边。
-	module = "go-visibility-v3:" + module
+	// 旧图可能将闭包的调用归给创建者，首次同步时重建这些边。
+	module = "go-visibility-v4:" + module
 	n, err := countAffected(s.db.Exec("UPDATE graph_module SET name=? WHERE id=1 AND name<>?", module, module))
 	return n > 0, err
 }

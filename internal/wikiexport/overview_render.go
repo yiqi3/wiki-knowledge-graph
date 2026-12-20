@@ -136,7 +136,7 @@ func (c *catalog) architecture() string {
 	}
 	seen := map[[2]int]bool{}
 	var examples []call
-	for _, e := range c.Whole.productionCalls() {
+	for _, e := range c.Whole.directProduction() {
 		a, bID := ids[path.Dir(e.From.Path)], ids[path.Dir(e.To.Path)]
 		pair := [2]int{a, bID}
 		if a == 0 || bID == 0 || a == bID || seen[pair] {

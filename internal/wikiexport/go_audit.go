@@ -16,6 +16,7 @@ import (
 
 // 仅解析快照内的本地包，不执行构建脚本，也不加载本机或网络上的依赖。
 type goAudit struct {
+	variable    map[*ast.CallExpr]bool
 	appendSites map[string][]int
 	alternates  []*ast.File
 	fs          *token.FileSet
@@ -57,6 +58,7 @@ func (a *goAudit) add(name string, data []byte) *ast.File {
 }
 
 func (a *goAudit) check() {
+	a.variable = map[*ast.CallExpr]bool{}
 	for _, pkg := range slices.Sorted(maps.Keys(a.files)) {
 		_, _ = a.Import(pkg)
 	}
@@ -73,7 +75,7 @@ func (a *goAudit) Import(pkg string) (*types.Package, error) {
 		return nil, errors.New("依赖缺失或循环导入")
 	}
 	a.checked[pkg] = nil
-	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}}
 	cfg := types.Config{Importer: a, Error: func(error) {}}
 	// 包内测试可见生产声明，反向不可见。附加的生产语法树只提供类型信息，不重复记录其调用。
 	input := files
@@ -91,6 +93,9 @@ func (a *goAudit) Import(pkg string) (*types.Package, error) {
 			if resetsSlice(c, info) {
 				pos := a.fs.PositionFor(c.Pos(), false)
 				a.appendSites[pos.Filename] = append(a.appendSites[pos.Filename], pos.Line)
+			}
+			if a.variable != nil && dynamicMake(c, info) {
+				a.variable[c] = true
 			}
 			fn, ok := info.Uses[callIdent(c.Fun)].(*types.Func)
 			if !ok || !fn.Pos().IsValid() {

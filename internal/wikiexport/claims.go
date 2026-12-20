@@ -40,7 +40,7 @@ func (p Prompt) ambiguousMethod(s articleSection) bool {
 func (p Prompt) flagged(doc *article) string {
 	var ids []string
 	for i, s := range doc.Sections {
-		if (i == 5 && p.mixedCosts(s)) || p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
+		if (i == 5 && (p.mixedCosts(s) || p.foreignCost(s))) || p.fixedClaim(s) || p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
 			ids = append(ids, strconv.Itoa(i+1))
 			continue
 		}

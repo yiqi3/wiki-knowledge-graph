@@ -19,7 +19,7 @@ type correction struct {
 // 已逐节通过的稿件若新增单节风险，只对外提供该节及其引用，完整原稿留在本地校验。
 func (p Prompt) ReviewInput() Prompt {
 	if p.Focus < 1 || p.Focus > 7 {
-		return p
+		return p.reviewCosts()
 	}
 	doc := p.parseArticle(string(p.Candidate))
 	if doc == nil {

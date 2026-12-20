@@ -59,7 +59,7 @@ func (m *unit) sourcePairs() [][2]string {
 
 // 只把有完整签名的导出包级函数作为上手入口，方法需要额外的接收者构造证据。
 func signature(s snippet) string {
-	if s.Test {
+	if s.Test || internalPath(s.file) {
 		return ""
 	}
 	head, _, ok := strings.Cut(s.Code, "{")
@@ -92,6 +92,12 @@ func (m *unit) brief(limit int) snippet {
 		primary = m.excerpts[doc.Sections[0].Refs[0]-1]
 	}
 	s := snippet{Package: primary.Package, Test: primary.Test, Condition: primary.Condition, file: primary.file, line: primary.line, module: m}
+	for _, ex := range m.excerpts {
+		if ex.Effect != "" {
+			s.Effect = ex.Effect
+			break
+		}
+	}
 	for _, ex := range m.excerpts {
 		if entry := signature(ex); entry != "" {
 			s.Entry = entry
@@ -152,7 +158,7 @@ func (c *catalog) summarize(drafts map[string]Draft) *overviewPlan {
 			}
 		}
 	}
-	o.crossCalls(c.Whole.productionCalls(), owners)
+	o.crossCalls(c.Whole.directProduction(), owners)
 	return o
 }
 
