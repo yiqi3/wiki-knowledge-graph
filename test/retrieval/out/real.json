@@ -29,12 +29,12 @@
       "test_files": 68
     },
     {
-      "file_documents": 190,
+      "file_documents": 191,
       "project": "wiki",
       "module": "repo-wiki",
-      "source_sha256": "5bebb176c41dea20130f3e9309abbed049defe13486ce4299b7ca512d946f8ca",
-      "files_indexed": 190,
-      "test_files": 66
+      "source_sha256": "321d43350dca2c750958e91a610a7c121e9072cd1a887bc5b022980adc181544",
+      "files_indexed": 191,
+      "test_files": 67
     }
   ],
   "aggregate": {
