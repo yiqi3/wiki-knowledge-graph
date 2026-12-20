@@ -29,6 +29,7 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 	}
 	defer reg.Close()
 	defer store.Close()
+	store = store.WithContext(ctx)
 	if in.Action == "write" {
 		taskCtx, done, err := deps.start(ctx, p.ProjectID, "memory")
 		if err != nil {

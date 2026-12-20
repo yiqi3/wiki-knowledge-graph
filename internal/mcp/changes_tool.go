@@ -24,9 +24,9 @@ func handleChanges(ctx context.Context, deps Deps, in changesInput) (*mcp.CallTo
 		return errResult("未知 action: " + in.Action), nil, nil
 	}
 	if strings.TrimSpace(in.Base) != "" || strings.TrimSpace(in.Target) != "" {
-		changes, err = gitdiff.Since(p.RepoRoot, in.Base, in.Target)
+		changes, err = gitdiff.SinceContext(ctx, p.RepoRoot, in.Base, in.Target)
 	} else {
-		changes, err = gitdiff.WorkingChanges(p.RepoRoot)
+		changes, err = gitdiff.WorkingChangesContext(ctx, p.RepoRoot)
 	}
 	if err != nil {
 		return errResult(err.Error()), nil, nil

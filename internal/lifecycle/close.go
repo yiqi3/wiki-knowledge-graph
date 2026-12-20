@@ -2,6 +2,7 @@
 package lifecycle
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 
@@ -22,7 +23,7 @@ func CloseSession(store *storage.Store, repoRoot string, in CloseInput) (CloseOu
 		Changes: []model.Change{}, AffectedDocs: []CloseSuggestion{},
 		StaleMarked: []string{}, SuggestedActions: []string{}, Gaps: []string{},
 	}
-	changes, err := resolveChanges(repoRoot, in)
+	changes, err := resolveChanges(store.Context(), repoRoot, in)
 	if err != nil {
 		return out, err
 	}
@@ -48,7 +49,7 @@ func CloseSession(store *storage.Store, repoRoot string, in CloseInput) (CloseOu
 	return out, nil
 }
 
-func resolveChanges(repoRoot string, in CloseInput) ([]model.Change, error) {
+func resolveChanges(ctx context.Context, repoRoot string, in CloseInput) ([]model.Change, error) {
 	if len(in.ChangedFiles) > 0 {
 		changes := make([]model.Change, 0, len(in.ChangedFiles))
 		for _, p := range in.ChangedFiles {
@@ -62,7 +63,7 @@ func resolveChanges(repoRoot string, in CloseInput) ([]model.Change, error) {
 	if strings.TrimSpace(repoRoot) == "" {
 		return nil, errors.New("缺少仓库根目录，无法获取 Git 差异")
 	}
-	changes, err := gitdiff.WorkingChanges(repoRoot)
+	changes, err := gitdiff.WorkingChangesContext(ctx, repoRoot)
 	if err != nil {
 		return nil, err
 	}

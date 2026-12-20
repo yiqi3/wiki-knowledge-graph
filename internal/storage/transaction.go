@@ -9,6 +9,9 @@ import (
 func (s *Store) WithContext(ctx context.Context) *Store {
 	view := *s
 	view.ctx = ctx
+	if view.pool != nil {
+		view.db = boundDB{ctx, view.pool}
+	}
 	return &view
 }
 
@@ -51,4 +54,20 @@ func (s *Store) write(fn func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// 短生命周期的查询视图复用原连接池，把等待连接和 SQL 执行都绑定到请求时限。
+type boundDB struct {
+	ctx  context.Context
+	pool *sql.DB
+}
+
+func (b boundDB) Exec(query string, args ...any) (sql.Result, error) {
+	return b.pool.ExecContext(b.ctx, query, args...)
+}
+func (b boundDB) Query(query string, args ...any) (*sql.Rows, error) {
+	return b.pool.QueryContext(b.ctx, query, args...)
+}
+func (b boundDB) QueryRow(query string, args ...any) *sql.Row {
+	return b.pool.QueryRowContext(b.ctx, query, args...)
 }

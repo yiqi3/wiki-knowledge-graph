@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"repo-wiki/internal/mcp"
 )
@@ -42,7 +43,7 @@ func runServe(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	if strings.TrimSpace(deep) == "" {
 		return errors.New("监听地址不能为空")
 	}
-	srv := &http.Server{Addr: deep, Handler: handler}
+	srv := &http.Server{Addr: deep, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 	ln, err := net.Listen("tcp", deep)
 	if err != nil {
 		return fmt.Errorf("监听失败: %w", err)

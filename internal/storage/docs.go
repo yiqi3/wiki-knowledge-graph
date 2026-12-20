@@ -62,7 +62,7 @@ func (s *Store) SearchDocs(tokens []string, limit int) ([]model.DocHit, error) {
 	if err != nil || s.shared == nil {
 		return hits, err
 	}
-	view := *s.shared
+	view := *s.Shared()
 	view.filter = s.filter
 	knowledge, err := view.searchDocs(tokens, limit, true)
 	return append(hits, knowledge...), err

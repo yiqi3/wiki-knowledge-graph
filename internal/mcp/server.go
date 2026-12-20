@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
+	"os"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -13,6 +15,7 @@ import (
 
 // Deps 是服务运行所需的配置；HTTPMode 为 true 时禁止客户端指定服务器文件系统路径。
 type Deps struct {
+	logger     *slog.Logger
 	cache      *contextCache
 	tasks      *scheduler
 	Config     config.Config
@@ -23,6 +26,15 @@ type Deps struct {
 // NewServer 注册 9 个公开工具、Resources 与 Prompts。
 func NewServer(deps Deps) (*mcp.Server, error) {
 	s := mcp.NewServer(&mcp.Implementation{Name: "repo-wiki", Version: "2.0.0"}, nil)
+	if deps.logger == nil {
+		var level slog.Level
+		if deps.Config.LogLevel != "" {
+			if err := level.UnmarshalText([]byte(deps.Config.LogLevel)); err != nil {
+				return nil, fmt.Errorf("日志级别无效")
+			}
+		}
+		deps.logger = slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+	}
 	deps.cache = &contextCache{}
 	deps.tasks = newScheduler(deps.Config.MaxConcurrency)
 	registerTools(s, deps)

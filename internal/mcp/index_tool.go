@@ -13,6 +13,7 @@ func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolRe
 	}
 	defer reg.Close()
 	defer store.Close()
+	store = store.WithContext(ctx)
 	if in.Action != "status" {
 		var done func()
 		ctx, done, err = deps.start(ctx, p.ProjectID, "scanning")

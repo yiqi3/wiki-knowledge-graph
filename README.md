@@ -78,6 +78,8 @@ icacls.exe config.yaml /inheritance:r /grant:r "${account}:(F)"
 
 同一 MCP 服务内，同项目的索引、维护和写入串行执行。不同项目共享 `max_concurrency` 个执行名额（默认 4）。`kb_index` 的 `status` 返回 `task.phase` 与 `task.waiting`。索引支持客户端取消，排队和执行共用 `task_timeout_seconds`（默认 300 秒），取消时索引事务回滚。独立进程间的写入仍由 SQLite 协调。
 
+9 个 MCP 工具共用请求时限，排队、Git 子进程、索引和绑定请求的数据库操作会响应取消。文件系统调用等仍需等待底层返回。服务向标准错误输出 JSON 日志，包含追踪号、工具名、传输方式、有效的项目与工作区标识、耗时和结果。日志不记录参数正文、路径、令牌或异常详情。可将 `log_level` 设为 `debug`、`info`（默认）、`warn` 或 `error`。
+
 ## Git 工作区
 
 对每个 Git Worktree 分别执行本地 `init -repo` 或 STDIO 的 `kb_project.init`，保存返回的 `project_id` 和 `workspace_id`。主工作区的两个标识相同。关联工作区共享卡片、页面和项目记忆，使用独立的 SQLite 文件保存源码、全文索引和图谱。工作区移除后会拒绝用旧标识访问。

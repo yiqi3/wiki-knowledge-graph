@@ -8,7 +8,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/incremental"
-
 	"repo-wiki/internal/scanner"
 	"repo-wiki/internal/storage"
 )
@@ -53,6 +52,7 @@ func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallTo
 		}
 		defer reg2.Close()
 		defer store.Close()
+		store = store.WithContext(ctx)
 		var stats scanner.Stats
 		if in.Action == "scan" {
 			ctx, done, err := deps.start(ctx, p.ProjectID, "scanning")

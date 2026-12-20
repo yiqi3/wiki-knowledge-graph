@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -91,6 +92,11 @@ func Load(path string) (Config, error) {
 
 // Validate 校验关键参数范围，避免 0 值导致静默兜底。
 func (c Config) Validate() error {
+	switch strings.ToLower(c.LogLevel) {
+	case "", "debug", "info", "warn", "error":
+	default:
+		return errors.New("log_level 必须为 debug、info、warn 或 error")
+	}
 	if c.DataDir == "" {
 		return errors.New("data_dir 不能为空")
 	}

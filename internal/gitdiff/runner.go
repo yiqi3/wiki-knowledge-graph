@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // ensureRepoRoot 校验 repoRoot 正是 Git 仓库根；只接受根目录，输出路径才相对仓库根。
@@ -56,7 +57,13 @@ func runGit(dir string, args ...string) ([]byte, error) {
 	return runGitContext(context.Background(), dir, args...)
 }
 func runGitContext(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
+		defer cancel()
+	}
 	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = dir
 	// 从 Git 钩子或 IDE 启动服务时，不能沿用父进程指定的工作树和暂存区。
 	for _, entry := range os.Environ() {
@@ -72,6 +79,9 @@ func runGitContext(ctx context.Context, dir string, args ...string) ([]byte, err
 	cmd.Stdout = &stdout
 	cmd.Stderr = io.Discard
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, ErrGitUnavailable
 		}

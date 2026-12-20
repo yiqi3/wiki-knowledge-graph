@@ -2,6 +2,7 @@
 package gitdiff
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
@@ -33,11 +34,15 @@ var headHashPattern = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 // WorkingChanges 返回未提交改动，覆盖已暂存、未暂存与未跟踪文件。
 // 同一路径同时有暂存和未暂存改动时返回多条，由 Staged 区分；重命名带 OldPath。
 func WorkingChanges(repoRoot string) ([]model.Change, error) {
-	root, err := ensureRepoRoot(repoRoot)
+	return WorkingChangesContext(context.Background(), repoRoot)
+}
+
+func WorkingChangesContext(ctx context.Context, repoRoot string) ([]model.Change, error) {
+	root, err := ensureRootContext(ctx, repoRoot)
 	if err != nil {
 		return nil, err
 	}
-	out, err := runGit(root, "status", "--porcelain=v1", "-z", "--find-renames", "--untracked-files=all")
+	out, err := runGitContext(ctx, root, "status", "--porcelain=v1", "-z", "--find-renames", "--untracked-files=all")
 	if err != nil {
 		return nil, fmt.Errorf("读取工作区改动失败: %w", err)
 	}
@@ -51,6 +56,10 @@ func WorkingChanges(repoRoot string) ([]model.Change, error) {
 
 // Since 返回 base 与 target 两个提交之间的差异；base、target 为空或格式非法时报错。
 func Since(repoRoot, base, target string) ([]model.Change, error) {
+	return SinceContext(context.Background(), repoRoot, base, target)
+}
+
+func SinceContext(ctx context.Context, repoRoot, base, target string) ([]model.Change, error) {
 	if strings.TrimSpace(base) == "" {
 		return nil, ErrEmptyBase
 	}
@@ -63,11 +72,11 @@ func Since(repoRoot, base, target string) ([]model.Change, error) {
 	if err := checkRevision(target); err != nil {
 		return nil, err
 	}
-	root, err := ensureRepoRoot(repoRoot)
+	root, err := ensureRootContext(ctx, repoRoot)
 	if err != nil {
 		return nil, err
 	}
-	out, err := runGit(root, "diff", "--name-status", "-z", "--find-renames", "--no-ext-diff", base, target, "--")
+	out, err := runGitContext(ctx, root, "diff", "--name-status", "-z", "--find-renames", "--no-ext-diff", base, target, "--")
 	if err != nil {
 		return nil, fmt.Errorf("读取提交间差异失败: %w", err)
 	}

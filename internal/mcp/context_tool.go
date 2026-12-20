@@ -20,6 +20,7 @@ func handleContext(ctx context.Context, deps Deps, in contextInput) (*mcp.CallTo
 	}
 	defer reg.Close()
 	defer store.Close()
+	store = store.WithContext(ctx)
 	if ctx.Err() != nil {
 		return errResult("查询已取消"), nil, nil
 	}

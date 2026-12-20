@@ -14,13 +14,14 @@ import (
 	"repo-wiki/internal/model"
 )
 
-func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
+func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
 	_, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}
 	defer reg.Close()
 	defer store.Close()
+	store = store.WithContext(ctx)
 	switch in.Action {
 	case "neighbors", "nodes", "chain":
 		if in.Node == "" {
@@ -52,6 +53,7 @@ func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mc
 	}
 	defer reg.Close()
 	defer store.Close()
+	store = store.WithContext(ctx)
 	if in.Action != "cleanup" && in.Action != "consistency" && in.Action != "versions" && in.Action != "conflicts" {
 		taskCtx, done, err := deps.start(ctx, p.ProjectID, "maintenance")
 		if err != nil {

@@ -143,7 +143,7 @@ func TestRenameMatchesOldSourceWithoutMutatingPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	runGit(t, repo, "mv", "a.go", "b.go")
-	changes, err := resolveChanges(repo, CloseInput{})
+	changes, err := resolveChanges(s.Context(), repo, CloseInput{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"time"
 )
 
 type scheduler struct {
@@ -50,20 +49,15 @@ func (s *scheduler) phase(id, phase string) {
 }
 
 func (d Deps) start(ctx context.Context, id, phase string) (context.Context, func(), error) {
-	seconds := d.Config.TaskTimeoutSeconds
-	if seconds <= 0 {
-		seconds = 300
-	}
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(seconds)*time.Second)
+	// 统一使用工具入口的截止时间，重复启动同一时限的定时器会使超时归因不稳定。
 	if d.tasks == nil {
-		return ctx, cancel, nil
+		return ctx, func() {}, nil
 	}
 	release, err := d.tasks.acquire(ctx, id, phase)
 	if err != nil {
-		cancel()
 		return ctx, nil, errors.New("任务已取消或等待超时")
 	}
-	return ctx, func() { defer cancel(); release() }, nil
+	return ctx, release, nil
 }
 
 // 先排项目队列再占用全局名额，避免同项目的等待者挤占其他项目的执行机会。
