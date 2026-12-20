@@ -7,12 +7,12 @@
 | 检查 | Windows amd64 | Alpine Linux amd64 |
 |---|---|---|
 | 构建与静态检查 | 本机 Go、Zig、CGO 构建和 go vet | Windows 上交叉构建静态 ELF 并执行 Linux 目标 go vet |
-| 运行测试 | go test -count=1 ./...，18 个测试包 | 离线 QEMU，内核 6.12.115，Git 2.49.1，在对应包目录运行 18 个测试二进制 |
+| 运行测试 | go test -count=1 ./...，20 个测试包 | 离线 QEMU，内核 6.12.115，Git 2.49.1，在对应包目录运行 20 个测试二进制 |
 | STDIO | 独立 JSON-RPC 客户端执行工具发现、项目扫描、检索、写入、会话结束与过期复查 | 真实进程初始化与工具发现 |
 | HTTP | 两个 Go SDK 会话，经临时回环端口并发写入同一项目 | 相同的 HTTP 测试，另测启动脚本和无凭据拒绝 |
 | 文件权限 | 配置所有者与 DACL 测试 | 0644 拒绝，0600 可启动和扫描 |
 
-Linux 使用 Zig 目标 `x86_64-linux-musl`，链接参数为 `-linkmode external -extldflags -static`。测试与主程序均在来宾系统实际执行。未覆盖原生 Linux 编译器、其他发行版或 ARM。Windows 本机的 Zig 工具链无法正常启动竞态检测。Linux 竞态检测另用 `x86_64-linux-gnu.2.31` 编译带 `-race` 的测试二进制，来宾加载 glibc 和 libgcc 运行时，按包运行。所有 18 个包通过。正式 Linux 可执行文件仍是静态链接版本。
+Linux 使用 Zig 目标 `x86_64-linux-musl`，链接参数为 `-linkmode external -extldflags -static`。测试与主程序均在来宾系统实际执行。未覆盖原生 Linux 编译器、其他发行版或 ARM。Windows 采用下文测试专用的链接设置通过竞态检测。Linux 竞态检测另用 `x86_64-linux-gnu.2.31` 编译带 `-race` 的测试二进制，来宾加载 glibc 和 libgcc 运行时，按包运行。本轮结果见下文。正式 Linux 可执行文件仍是静态链接版本。
 
 ## 逐项证据与边界
 
@@ -46,3 +46,27 @@ go test -count=1 -run 'TestWorktree|TestContextCache|TestGuard|TestBrokenProject
 ```
 
 本次仅本地提交，未触发远端 CI。本机缺少仓库指定的 Linux 提交检查脚本，另行执行了差异检查和 Go 文件有效行数检查。
+
+## 本轮复测设置
+
+在独立 PowerShell 进程使用离线 Go 与 Zig 环境后，Windows 竞态测试专用设置如下。正式构建不使用这些参数。
+
+```powershell
+$env:CGO_LDFLAGS='D:/wiki/.tmp-linux/synch.lib'
+$env:LINK='/DYNAMICBASE:NO /HIGHENTROPYVA:NO'
+$env:_LINK_=$env:LINK
+$env:GORACE='atexit_sleep_ms=0'
+go test -race -count=1 -ldflags='-s -w' -p 5 ./...
+```
+
+Windows 普通与竞态各 20 包通过，Linux QEMU 普通 20 包通过。Linux 评测镜像还需包含 go.sum 锁定的 github.com/segmentio/encoding v0.5.4 模块压缩包。模型调度使用 httptest 的 TLS 服务模拟失败和备用模型成功，不代表真实服务互操作已通过。
+
+本轮 real、holdout、encoding 与 Windows 报告逐字节一致（比较前去除检出时的 CR）。首轮打包曾混入旧版 real 报告，文件数 187 与实际 190 不符。使用同一版 Windows 报告重新打包后通过。原 35 题报告含时间戳，未进行跨系统逐字节比较。
+
+隔离副本上的 wiki CLI 验证了 Sync → syncEntries → applyFilesAndDocs → UpsertDocs 和 MarkPossiblyStale → markStale → AppendLog。深度 1 和 4 分别重复输出，两次内容相同。Sync 深度 4 返回 116 条边，按上限省略 Mermaid，仍列出全部调用证据。
+
+Linux 竞态全量首轮 19/20 包通过。internal/storage 中 TestConcurrentFirstOpen 的 8 个请求里 7 个因 SQLITE_BUSY 失败，未见 Go 数据竞争报告。e462207 将进程内同路径的初始化按序执行，保留跨进程版本复核和有限忙等待。原并发测试及新队列测试均在 Linux 竞态环境连续通过 5 次，整个 internal/storage 包也已复测通过。该处理只协调同一进程中的同一路径，不保证不同别名或不同进程间无锁争用。
+
+开库修复后双平台普通和竞态各 20/20 包通过，两个目标的 go vet 均通过。Linux 来宾的 TestMixedIncrementalParity 曾触发 900 秒测试超时。全量重跑使用每包 3600 秒上限，保留全部 84 个源码与测试文件及混入的说明、三轮增量和对照重建，单项耗时 949.36 秒。未报告 Go 数据竞争。该时间包含 QEMU 模拟和竞态插桩，不能用来估算生产检索延迟。
+
+正式二进制使用普通构建设置。本轮 Windows SHA-256 为 `E864783F479711DEB68D3E0F6D51F4CF1D93193C2E1C8D9C0406FDB11F616F96`，Linux 为 `F7302928DCA138FFB31CA3CB737E10CF9ED1D590B9957890E3ECAC17FAB0AA74`。构建时工作区包含尚未提交的修改，后续按提交重编译时 VCS 元数据可能不同。
