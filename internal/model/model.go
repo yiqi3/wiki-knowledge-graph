@@ -179,6 +179,7 @@ type GraphNode struct {
 
 // GraphEdge 是一条带证据来源与置信状态的关系。
 type GraphEdge struct {
+	CallMode     string `json:"call_mode,omitempty"`
 	ID           int64  `json:"id"`
 	Src          string `json:"src"`
 	Dst          string `json:"dst"`

@@ -57,9 +57,9 @@ func (s *Store) UpsertGraphEdges(edges []model.GraphEdge) error {
 			if exists > 0 {
 				continue
 			}
-			if _, err := tx.Exec(`INSERT INTO graph_edges(src, dst, rel_type, source_path, start_line, end_line, evidence_type, confidence, created_at)
-			VALUES(?,?,?,?,?,?,?,?,?)`, e.Src, e.Dst, e.RelType, e.SourcePath, e.StartLine, e.EndLine,
-				e.EvidenceType, e.Confidence, time.Now().UTC().Format(time.RFC3339)); err != nil {
+			if _, err := tx.Exec(`INSERT INTO graph_edges(src, dst, rel_type, source_path, start_line, end_line, evidence_type, confidence, created_at,call_mode)
+			VALUES(?,?,?,?,?,?,?,?,?,?)`, e.Src, e.Dst, e.RelType, e.SourcePath, e.StartLine, e.EndLine,
+				e.EvidenceType, e.Confidence, time.Now().UTC().Format(time.RFC3339), e.CallMode); err != nil {
 				return err
 			}
 		}
@@ -100,7 +100,7 @@ func (s *Store) ListGraphNodes() ([]model.GraphNode, error) {
 
 // ListGraphEdges 返回全部图谱边。
 func (s *Store) ListGraphEdges() ([]model.GraphEdge, error) {
-	rows, err := s.db.Query(`SELECT id, src, dst, rel_type, source_path, start_line, end_line, evidence_type, confidence, created_at FROM graph_edges ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, src, dst, rel_type, source_path, start_line, end_line, evidence_type, confidence, created_at,call_mode FROM graph_edges ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (s *Store) ListGraphEdges() ([]model.GraphEdge, error) {
 	out := make([]model.GraphEdge, 0)
 	for rows.Next() {
 		var e model.GraphEdge
-		if err := rows.Scan(&e.ID, &e.Src, &e.Dst, &e.RelType, &e.SourcePath, &e.StartLine, &e.EndLine, &e.EvidenceType, &e.Confidence, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Src, &e.Dst, &e.RelType, &e.SourcePath, &e.StartLine, &e.EndLine, &e.EvidenceType, &e.Confidence, &e.CreatedAt, &e.CallMode); err != nil {
 			return nil, err
 		}
 		out = append(out, e)

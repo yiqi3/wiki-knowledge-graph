@@ -9,6 +9,7 @@ import (
 )
 
 type callRef struct {
+	mode      string
 	targetDir string
 	callerID  string
 	callee    string
@@ -41,10 +42,6 @@ func (e *extractor) walk(n *sitter.Node) {
 	if n == nil {
 		return
 	}
-	// 匿名函数没有独立符号。将函数体里的调用归给创建者会虚构同步路径。
-	if e.language == "go" && n.Kind() == "func_literal" {
-		return
-	}
 	pushed := false
 	if name := e.definedName(n); name != "" {
 		start, end := nodeLines(n)
@@ -65,7 +62,7 @@ func (e *extractor) walk(n *sitter.Node) {
 			start, end := nodeLines(n)
 			target := e.importTarget(n)
 			if target != externalPackage {
-				e.calls = append(e.calls, callRef{callerID: e.stack[len(e.stack)-1], callee: callee, line: start, endLine: end, targetDir: target})
+				e.calls = append(e.calls, callRef{callerID: e.stack[len(e.stack)-1], callee: callee, line: start, endLine: end, targetDir: target, mode: e.callMode(n)})
 			}
 		}
 	}

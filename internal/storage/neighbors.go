@@ -106,7 +106,7 @@ func (s *Store) layerEdges(ids []string, mode string) ([]model.GraphEdge, error)
 	}
 	data, _ := json.Marshal(ids)
 	rows, err := s.db.Query(`WITH layer AS (SELECT value FROM json_each(?))
-        SELECT e.id,e.src,e.dst,e.rel_type,e.source_path,e.start_line,e.end_line,e.evidence_type,e.confidence,e.created_at
+        SELECT e.id,e.src,e.dst,e.rel_type,e.source_path,e.start_line,e.end_line,e.evidence_type,e.confidence,e.created_at,e.call_mode
         FROM graph_edges e JOIN graph_nodes a ON a.id=e.src JOIN graph_nodes b ON b.id=e.dst
         WHERE `+where, string(data))
 	if err != nil {
@@ -116,7 +116,7 @@ func (s *Store) layerEdges(ids []string, mode string) ([]model.GraphEdge, error)
 	var out []model.GraphEdge
 	for rows.Next() {
 		var e model.GraphEdge
-		if err := rows.Scan(&e.ID, &e.Src, &e.Dst, &e.RelType, &e.SourcePath, &e.StartLine, &e.EndLine, &e.EvidenceType, &e.Confidence, &e.CreatedAt); err != nil {
+		if err := rows.Scan(&e.ID, &e.Src, &e.Dst, &e.RelType, &e.SourcePath, &e.StartLine, &e.EndLine, &e.EvidenceType, &e.Confidence, &e.CreatedAt, &e.CallMode); err != nil {
 			return nil, err
 		}
 		out = append(out, e)

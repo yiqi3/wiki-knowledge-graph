@@ -71,15 +71,24 @@ func writeWiki(ctx context.Context, g storage.CallGraph, mode string, ai bool, o
 	if len(g.Edges) == 0 {
 		b.WriteString("\n没有可确认的静态调用。\n")
 	}
+	labels := map[string]string{"closure": "闭包内", "go": "异步", "defer": "延迟"}
 	var pairs [][2]string
 	for i, e := range g.Edges {
-		fmt.Fprintf(&b, "\n- E%d · N%d → N%d · %s:%d\n", i+1, ids[e.Src], ids[e.Dst], literal(e.SourcePath), e.StartLine)
-		pairs = append(pairs, [2]string{names[e.Src], names[e.Dst]})
+		tag := ""
+		if label := labels[e.CallMode]; label != "" {
+			tag = "（" + label + "）"
+		}
+		fmt.Fprintf(&b, "\n- E%d · N%d%s → N%d · %s:%d\n", i+1, ids[e.Src], tag, ids[e.Dst], literal(e.SourcePath), e.StartLine)
+		pairs = append(pairs, [2]string{names[e.Src] + tag, names[e.Dst]})
 	}
 	if len(pairs) > 0 && len(pairs) <= 60 {
 		b.WriteString("\n~~~mermaid\nflowchart LR\n")
 		for _, e := range g.Edges {
-			fmt.Fprintf(&b, "N%d --> N%d\n", ids[e.Src], ids[e.Dst])
+			arrow := "-->"
+			if label := labels[e.CallMode]; label != "" {
+				arrow += "|" + label + "|"
+			}
+			fmt.Fprintf(&b, "N%d %s N%d\n", ids[e.Src], arrow, ids[e.Dst])
 		}
 		b.WriteString("~~~\n")
 	}

@@ -48,7 +48,7 @@ func resolveCalls(calls []callRef, language, path string, symbols map[string][]m
 			seen[key] = true
 			edges = append(edges, model.GraphEdge{
 				Src: c.callerID, Dst: dst.ID, RelType: RelCalls, SourcePath: path,
-				StartLine: c.line, EndLine: c.endLine,
+				StartLine: c.line, EndLine: c.endLine, CallMode: c.mode,
 				EvidenceType: EvidenceStaticAnalysis, Confidence: ConfidenceStatic,
 			})
 		}

@@ -4,6 +4,7 @@ import "database/sql"
 
 // 调用点依附调用方，目标移动或暂时不存在时仍可在下一次同步中重新匹配。
 type CallSite struct {
+	Mode                                      string
 	Caller, Callee, Language, Path, TargetDir string
 	Line, EndLine                             int
 }
@@ -31,14 +32,14 @@ func (s *Store) SaveCallSites(calls []CallSite) error {
 		return nil
 	}
 	return s.write(func(tx *sql.Tx) error {
-		stmt, err := tx.Prepare(`INSERT INTO graph_calls(caller,callee,start_line,end_line,target_dir)
-   VALUES(?,?,?,?,?) ON CONFLICT(caller,callee,start_line,target_dir) DO NOTHING`)
+		stmt, err := tx.Prepare(`INSERT INTO graph_calls(caller,callee,start_line,end_line,target_dir,call_mode)
+   VALUES(?,?,?,?,?,?) ON CONFLICT(caller,callee,start_line,target_dir) DO NOTHING`)
 		if err != nil {
 			return err
 		}
 		defer stmt.Close()
 		for _, c := range calls {
-			if _, err := stmt.Exec(c.Caller, c.Callee, c.Line, c.EndLine, c.TargetDir); err != nil {
+			if _, err := stmt.Exec(c.Caller, c.Callee, c.Line, c.EndLine, c.TargetDir, c.Mode); err != nil {
 				return err
 			}
 		}
@@ -48,7 +49,7 @@ func (s *Store) SaveCallSites(calls []CallSite) error {
 
 // 只查本轮重新出现的符号名，避免重新解析未改动的调用方。
 func (s *Store) CallSitesFor(name, language string) ([]CallSite, error) {
-	rows, err := s.db.Query(`SELECT c.caller,n.path,c.start_line,c.end_line,c.target_dir
+	rows, err := s.db.Query(`SELECT c.caller,n.path,c.start_line,c.end_line,c.target_dir,c.call_mode
  FROM graph_calls c JOIN graph_nodes n ON n.id=c.caller
  WHERE c.callee=? AND n.language=? ORDER BY c.caller,c.start_line`, name, language)
 	if err != nil {
@@ -58,7 +59,7 @@ func (s *Store) CallSitesFor(name, language string) ([]CallSite, error) {
 	var out []CallSite
 	for rows.Next() {
 		c := CallSite{Callee: name, Language: language}
-		if err := rows.Scan(&c.Caller, &c.Path, &c.Line, &c.EndLine, &c.TargetDir); err != nil {
+		if err := rows.Scan(&c.Caller, &c.Path, &c.Line, &c.EndLine, &c.TargetDir, &c.Mode); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -90,8 +91,8 @@ func upgradeCallTargets(tx *sql.Tx) error {
 
 // 模块路径变更会改变导入归属，即使源文件哈希不变也必须重建相应边。
 func (s *Store) UpdateGraphModule(module string) (bool, error) {
-	// 旧图可能将闭包的调用归给创建者，首次同步时重建这些边。
-	module = "go-visibility-v4:" + module
+	// 旧图缺少闭包、异步和延迟调用标记，首次同步重建这些边。
+	module = "go-visibility-v5:" + module
 	n, err := countAffected(s.db.Exec("UPDATE graph_module SET name=? WHERE id=1 AND name<>?", module, module))
 	return n > 0, err
 }
