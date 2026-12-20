@@ -13,6 +13,7 @@
 | [AUDIT-LEGACY.md](AUDIT-LEGACY.md) | 旧版知识资产审计：四仓库资产清单、`.bak` 判定、记忆文件 XML 污染 | 2026-12-01 | **历史留档**（迁移方案已实现为脚本） | 看 `scripts/migrate-wiki-assets.mjs`；交付记录在 `archive/2026-12-01-DELIVERY-6.2-MIGRATION.md` |
 | [AUDIT-RETRIEVAL.md](AUDIT-RETRIEVAL.md) | 检索专项审计：证明「不是向量检索」、召回率 46.2%、15 条缺陷 | 2026-12-01 | **部分过期**：缺陷多数已修，核心结论「零处调用 `.embed()`、语义不参与打分」**已被取代** | 看 `lib/vector-semantic.mjs`、`embedding.js`、`lib/vector-bm25.mjs` |
 | [P1-DESIGN.md](P1-DESIGN.md) | 三级上下文供给架构设计书：`kb_prepare` 的六阶段、去重、预算、gap | 2026-12-01 | **仍有效**（已落地并在用）；但阶段清单缺全量注入与漂移检测，L4「无语义」的表述只对 L3/L4 成立 | 看 `lib/prepare/index.mjs`（编排）与 `lib/prepare/*.mjs` |
+| [architecture/REPO-WIKI-2.0.md](architecture/REPO-WIKI-2.0.md) | Repo Wiki 2.0 最终架构设计与实施规范：Go 重写、四层检索、任务上下文引擎、多仓库隔离、知识生命周期、迁移方案与验收标准 | 2026-12-20 | **待实施**（目标设计，尚未落地） | 本文；落地进度看代码与提交记录 |
 
 ## 二、`archive/` 里的过程留档（历史记录，不需要更新）
 
