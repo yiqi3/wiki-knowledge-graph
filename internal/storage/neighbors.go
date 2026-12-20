@@ -61,7 +61,10 @@ func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []mod
 	}
 	sort.Slice(edges, func(i, j int) bool { return edges[i].ID < edges[j].ID })
 	nodes, err := s.nodesByID(ids)
-	return nodes, edges, err
+	if err != nil || s.filter == nil {
+		return nodes, edges, err
+	}
+	return s.filterGraph(nodes, edges)
 }
 
 func (s *Store) layerEdges(ids []string) ([]model.GraphEdge, error) {
@@ -101,4 +104,21 @@ func (s *Store) nodesByID(ids []string) ([]model.GraphNode, error) {
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) filterGraph(nodes []model.GraphNode, edges []model.GraphEdge) ([]model.GraphNode, []model.GraphEdge, error) {
+	seen := map[string]bool{}
+	ns, es := nodes[:0], edges[:0]
+	for _, n := range nodes {
+		if s.inScope(n.Path) {
+			ns = append(ns, n)
+			seen[n.ID] = true
+		}
+	}
+	for _, e := range edges {
+		if seen[e.Src] && seen[e.Dst] && s.inScope(e.SourcePath) {
+			es = append(es, e)
+		}
+	}
+	return ns, es, nil
 }

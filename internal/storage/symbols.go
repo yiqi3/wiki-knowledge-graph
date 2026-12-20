@@ -18,9 +18,10 @@ func (s *Store) SearchSymbol(name string, callers bool, limit int) ([]model.DocH
 		from = `SELECT e.source_path AS path,e.start_line FROM graph_nodes n JOIN graph_edges e ON n.id=e.dst
    WHERE n.kind='symbol' AND n.name=? AND e.rel_type='calls' AND e.evidence_type='static_analysis'`
 	}
+	filter, args := s.scopeSQL([]any{name})
 	rows, err := s.db.Query(`SELECT d.key,d.kind,d.path,d.title,d.body,m.line FROM docs d JOIN
  (SELECT path,min(start_line) AS line FROM (`+from+`) GROUP BY path) m ON d.key='file:'||m.path
- WHERE d.kind='file' ORDER BY d.path LIMIT ?`, name, limit)
+ WHERE d.kind='file'`+filter+` ORDER BY d.path LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -39,12 +40,13 @@ func (s *Store) CalleeFiles(paths []string, limit int) ([]model.DocHit, error) {
 		args = append(args, p)
 	}
 	marks := strings.Repeat("?,", len(paths)-1) + "?"
+	filter, args := s.scopeSQL(args)
 	rows, err := s.db.Query(`SELECT d.key,d.kind,d.path,d.title,d.body,min(n.start_line)
  FROM graph_edges e JOIN graph_nodes n ON n.id=e.dst
  JOIN docs d ON d.key='file:'||n.path
  WHERE e.source_path IN (`+marks+`) AND e.rel_type='calls' AND e.evidence_type='static_analysis'
  AND n.path<>e.source_path AND d.kind='file'
- GROUP BY d.key ORDER BY count(*) DESC,d.path LIMIT ?`, append(args, limit)...)
+ `+filter+` GROUP BY d.key ORDER BY count(*) DESC,d.path LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +83,13 @@ func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
 	if err != nil || !ok || meta.Status != model.StatusVerified {
 		return nil, err
 	}
-	data, _ := json.Marshal(meta.SourceFiles)
+	var allowed []string
+	for _, p := range meta.SourceFiles {
+		if s.inScope(p) {
+			allowed = append(allowed, p)
+		}
+	}
+	data, _ := json.Marshal(allowed)
 	rows, err := s.db.Query(`WITH sources AS (SELECT value FROM json_each(?))
         SELECT d.key,d.kind,d.path,d.title,d.body,min(e.start_line)
         FROM graph_edges e JOIN graph_nodes n ON n.id=e.dst

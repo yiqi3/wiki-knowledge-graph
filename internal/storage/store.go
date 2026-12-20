@@ -17,6 +17,7 @@ const schemaVersion = 7
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
+	filter    *scopeFilter
 	shared    *Store
 	ctx       context.Context
 	pool      *sql.DB

@@ -9,6 +9,7 @@ import (
 func (s *Store) RelatedHistory(keys, paths []string, limit int) ([]model.DocMeta, error) {
 	a, _ := json.Marshal(keys)
 	b, _ := json.Marshal(paths)
+	filter, args := s.scopeSQL([]any{string(a), string(b), model.StatusDeprecated})
 	rows, err := s.Shared().db.Query(`WITH direct AS (SELECT value FROM json_each(?)),
         paths AS (SELECT value FROM json_each(?))
         SELECT m.key,m.version,m.status,d.title,coalesce(nullif(m.summary,''),d.body),m.basis,m.source_files
@@ -18,8 +19,8 @@ func (s *Store) RelatedHistory(keys, paths []string, limit int) ([]model.DocMeta
         AND (d.kind='memory' OR d.title LIKE '%决策%' OR d.title LIKE '%踩坑%' OR d.title LIKE '%复盘%'
           OR d.title LIKE '%教训%' OR d.title LIKE '%经验%' OR d.title LIKE '%ADR%' OR d.title LIKE '%decision%'
           OR m.summary LIKE '%决策%' OR m.summary LIKE '%踩坑%' OR d.body LIKE '%决策%' OR d.body LIKE '%踩坑%')
-        ORDER BY (m.key IN direct) DESC,(m.status=?) DESC,m.updated_at DESC,m.key LIMIT ?`,
-		string(a), string(b), model.StatusDeprecated, model.StatusVerified, limit)
+        `+filter+` ORDER BY (m.key IN direct) DESC,(m.status=?) DESC,m.updated_at DESC,m.key LIMIT ?`,
+		append(args, model.StatusVerified, limit)...)
 	if err != nil {
 		return nil, err
 	}

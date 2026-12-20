@@ -8,6 +8,7 @@ import (
 
 	"repo-wiki/internal/model"
 	"repo-wiki/internal/retrieval"
+	"repo-wiki/internal/storage"
 )
 
 // Engine 是任务上下文引擎。
@@ -52,6 +53,17 @@ func (emptyStore) GetFile(string) (model.FileEntry, bool, error) {
 func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 	if strings.TrimSpace(req.Query) == "" {
 		return Response{}, errors.New("query 不能为空")
+	}
+	if raw := strings.TrimSpace(req.Scope); raw != "" {
+		s, ok := e.store.(*storage.Store)
+		if !ok {
+			return Response{}, storage.ErrScope
+		}
+		view, err := s.ForScope(raw)
+		if err != nil {
+			return Response{}, err
+		}
+		e = &Engine{store: view, opts: e.opts}
 	}
 	taskType, source := identifyTask(req.Query, req.TaskType)
 	maxItems := req.MaxItems

@@ -62,7 +62,9 @@ func (s *Store) SearchDocs(tokens []string, limit int) ([]model.DocHit, error) {
 	if err != nil || s.shared == nil {
 		return hits, err
 	}
-	knowledge, err := s.shared.searchDocs(tokens, limit, true)
+	view := *s.shared
+	view.filter = s.filter
+	knowledge, err := view.searchDocs(tokens, limit, true)
 	return append(hits, knowledge...), err
 }
 
@@ -79,12 +81,13 @@ func (s *Store) searchDocs(tokens []string, limit int, knowledgeOnly bool) ([]mo
 		parts = append(parts, `"`+t+`"`)
 	}
 	query := strings.Join(parts, " AND ")
+	filter, args := s.scopeSQL([]any{query, model.StatusDeprecated, knowledgeOnly})
 	rows, err := s.db.Query(`SELECT d.key, d.kind, d.path, d.title,
 		snippet(docs_fts, 1, '', '', '…', 16) AS snippet,
 		-bm25(docs_fts, 5.0, 1.0, 2.0, 0.0) AS score,COALESCE(m.status,'')
 		FROM docs_fts JOIN docs d ON d.key = docs_fts.key
 		LEFT JOIN doc_meta m ON m.key=d.key
-        WHERE docs_fts MATCH ? AND COALESCE(m.status,'')<>? AND (?=0 OR d.kind IN ('card','page','memory')) ORDER BY score DESC, d.path ASC,d.key LIMIT ?`, query, model.StatusDeprecated, knowledgeOnly, limit)
+        WHERE docs_fts MATCH ? AND COALESCE(m.status,'')<>? AND (?=0 OR d.kind IN ('card','page','memory'))`+filter+` ORDER BY score DESC, d.path ASC,d.key LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil, fmt.Errorf("全文检索失败: %w", err)
 	}
