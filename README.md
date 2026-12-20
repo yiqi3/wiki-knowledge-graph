@@ -11,11 +11,13 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 ./bin/repo-wiki init -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki scan -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki index -repo /path/to/repo -config config.yaml
+./bin/repo-wiki migrate -project <project_id> -source /path/to/legacy-repo -config config.yaml
 ./bin/repo-wiki check -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki serve -addr 127.0.0.1:21873 -config config.yaml
 ```
 
 `serve` 默认以 STDIO 模式工作（供 IDE/本地客户端）；带 `-addr` 时启用 Streamable HTTP，必须配置 `auth_token`，未配置时拒绝启动。
+`index` 与 `scan` 走增量同步：未变化文件不重读、不重建文档、不重解析图谱；`migrate` 把旧版 `wiki/` 知识库（卡片、页面、记忆、模块索引）导入当前项目，可重复执行。
 `run.sh` 是宝塔面板启动入口，端口由命令行参数传入，默认 `0.0.0.0:21873`（不占用旧版 9112）。
 
 ## 配置
@@ -37,7 +39,9 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 | `internal/retrieval` | 中文规范化、排序、过滤、置信度 |
 | `internal/context` | 任务上下文组织、预算与关系段 |
 | `internal/graph` | 知识图谱静态分析（Tree-sitter 抽取、证据与置信状态） |
-| `internal/lifecycle` | 知识生命周期（证据写入、冲突保留、状态流转、任务结束维护） |
+| `internal/lifecycle` | 知识生命周期（证据写入、冲突保留、状态流转、任务结束维护、版本回滚） |
+| `internal/incremental` | 增量同步：按文件哈希只处理变化文件 |
+| `internal/migrate` | 旧知识库迁移：卡片、页面、记忆与模块索引 |
 | `internal/mcp` | MCP 工具（9 个，含任务结束维护）、Resources、Prompts |
 
 ## 测试
