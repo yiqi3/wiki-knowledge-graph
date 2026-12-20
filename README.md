@@ -90,7 +90,11 @@ CLI 扫描及检查用 `-repo` 指向具体工作区。MCP 的 `kb_project` 扫�
 
 ## 客户端工作流程
 
-[Repo Wiki Skill](skills/repo-wiki/SKILL.md) 可以单独复制到兼容客户端的技能目录，需要先连接本服务。支持开始任务、分析问题和结束任务三个流程。没有自动安装到用户环境。
+### 配套 Skill
+
+将 [skills/repo-wiki](skills/repo-wiki/) 整个目录复制到客户端技能目录，保留 `SKILL.md`、`agents/` 和 `references/`。Codex 用户可放在 `$CODEX_HOME/skills/repo-wiki/`，未设置时放在 `~/.codex/skills/repo-wiki/`。仓库不会自动安装技能或修改客户端配置。
+
+先连接 [Repo Wiki MCP](skills/repo-wiki/references/mcp.md)，再用 `$repo-wiki 查找当前项目的入口，给出调用点和证据缺口`。执行整库导出需要本机 CLI。可用 `$repo-wiki 只预览当前仓库的 Wiki 分组，不写文件，不调用模型`。详见[生成、交叉复核与验收](skills/repo-wiki/references/export.md)。
 
 `kb_changes` 的 `impact` 只读预览按文档路径和 `source_files` 匹配，返回 `affected` 和未覆盖的 `gaps`。传入 `base`、`target` 可比较两个提交。工作区改名会检查新旧路径。使用 `kb_session_close` 后，命中来源的知识会标记为可能过期。显式指定 `changed_files` 时请同时传入改名前的路径。
 

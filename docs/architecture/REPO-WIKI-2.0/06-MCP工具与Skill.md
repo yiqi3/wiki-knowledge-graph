@@ -169,7 +169,7 @@ Prompts：
 
 ## 9.2 第二层：Skill
 
-独立客户端工作流程见 [skills/repo-wiki/SKILL.md](../../../skills/repo-wiki/SKILL.md)。该文件只依赖已连接的 Repo Wiki MCP 服务。
+独立客户端工作流程见 [skills/repo-wiki/SKILL.md](../../../skills/repo-wiki/SKILL.md)。查询与维护依赖已连接的 Repo Wiki MCP 服务。[整库生成与核验](../../../skills/repo-wiki/references/export.md) 另需本地 CLI。安装时保留整个技能目录。
 
 Skill 负责告诉 AI：
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Repo Wiki"
+  short_description: "通过 MCP 定位代码与调用证据，生成整库 Wiki 并核对知识卡片"
+  default_prompt: "使用 $repo-wiki 查询当前项目的入口和关键调用链，列出文件、行号与待核实的结论。"
