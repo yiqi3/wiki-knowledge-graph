@@ -31,7 +31,7 @@ func goImports(f *ast.File) []string {
 func (m *unit) stack() string {
 	refs := map[string]string{}
 	for _, f := range m.Files {
-		if m.article != nil && f.Test && m.hasProduction() {
+		if m.article != nil && !f.production() && m.hasProduction() {
 			continue
 		}
 		for _, imp := range f.Imports {
@@ -110,10 +110,11 @@ func (m *unit) page(draft string) string {
 	for i, k := range parts {
 		fmt.Fprintf(&b, "%d. [%s](#%s)\n", i+1, k, k)
 	}
+	used := map[string]bool{}
 	section := func(i int, body string) {
 		refs := m.sectionRefs(body)
 		if m.article != nil {
-			refs = m.references(i)
+			refs = m.pageReferences(i, used)
 			title := ""
 			if m.ID == "project" {
 				title = []string{"", "功能列表", "模块关系", "快速上手", "技术栈与依赖", "", ""}[i]
@@ -121,7 +122,9 @@ func (m *unit) page(draft string) string {
 					title = "### " + title + "\n\n"
 				}
 			}
-			body = title + m.article.Sections[i].Text + "\n\n" + body
+			body = title + m.article.Sections[i].Text + "\n\n**章节来源** " + refs + "\n\n" + body
+			fmt.Fprintf(&b, "\n## %s\n\n%s\n", parts[i], strings.TrimSpace(body))
+			return
 		}
 		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n**章节来源** %s\n", parts[i], body, refs)
 	}
@@ -136,7 +139,7 @@ func (m *unit) page(draft string) string {
 	} else {
 		section(2, m.diagram())
 	}
-	section(3, m.boundary()+"\n\n"+evidence(m.sample(12))+m.branches()+m.draftSection(draft))
+	section(3, m.boundary()+"\n\n"+m.quickStart()+"\n\n"+m.flowAnalysis()+"\n"+evidence(m.sample(12))+m.branches()+m.draftSection(draft))
 	incoming := ""
 	if m.ID != "project" {
 		incoming = "\n### 来自其他分组的调用\n\n" + strings.ReplaceAll(evidence(m.Incoming[:min(len(m.Incoming), 6)]), "- E", "- I")
@@ -152,6 +155,9 @@ var cardKinds = []string{"概述", "架构设计", "技术栈", "编码规范"}
 func (m *unit) card(title, kind, body string) string {
 	if m.article != nil {
 		body = m.cardBody(kind) + body
+	}
+	if kind == "overview" && len(m.Files) < 3 {
+		body += "\n" + m.quickStart()
 	}
 	fm, _ := yaml.Marshal(map[string]any{"name": m.Title + " · " + title, "kind": kind, "status": model.StatusPending, "basis": "工作区文件摘要与静态分析", "source_files": m.cardSources(kind), "module": m.ID})
 	return "---\n" + string(fm) + "---\n\n## " + literal(m.Title) + " · " + title + "\n\n" + m.stats() + "\n\n" + body + "\n\n**章节来源** " + m.sectionRefs(body) + "\n\n[本节为通用指导/总结性内容] 引用对应本次扫描的工作区。修改、移动或删除来源后，应重新核对定义位置和依赖方向，结合测试确认实际行为，再决定是否采纳为已验证知识。\n"

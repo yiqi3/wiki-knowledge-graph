@@ -50,7 +50,7 @@ func balance(units []*unit) {
 
 func (m *unit) hasProduction() bool {
 	for _, f := range m.Files {
-		if !f.Test {
+		if f.production() {
 			return true
 		}
 	}
@@ -62,16 +62,16 @@ func (m *unit) authored(section func(int, string)) {
 		section(0, "本页由模型汇总模块分析，内容待验证。"+m.stats())
 		section(1, m.directory)
 		section(2, m.architecture)
-		section(3, m.entries())
+		section(3, m.quickStart()+"\n"+m.flowAnalysis())
 		section(4, m.importEvidence())
-		section(5, "[本节为通用指导/总结性内容] 仅依据静态实现，未测量耗时和内存。")
-		section(6, "")
+		section(5, m.costEvidence())
+		section(6, "[本节为通用指导/总结性内容]")
 		return
 	}
 	section(0, "本文由模型依据函数片段编写，内容待验证。"+m.stats())
 	var files []*source
 	for _, f := range m.Files {
-		if !f.Test {
+		if f.production() {
 			files = append(files, f)
 		}
 	}
@@ -80,10 +80,10 @@ func (m *unit) authored(section func(int, string)) {
 	}
 	section(1, m.directory+fileTable(files))
 	section(2, m.diagram())
-	section(3, m.branches()+"\n"+evidence(m.sample(5)))
+	section(3, m.quickStart()+"\n"+m.flowAnalysis()+"\n"+m.branches())
 	section(4, m.boundary()+"\n\n"+m.stack())
-	section(5, "[本节为通用指导/总结性内容] 性能讨论依据静态实现，未测量耗时和内存。")
-	section(6, "")
+	section(5, m.costEvidence())
+	section(6, "[本节为通用指导/总结性内容]")
 }
 
 func (m *unit) cardBody(kind string) string {
@@ -93,23 +93,10 @@ func (m *unit) cardBody(kind string) string {
 	case "architecture":
 		return m.prose(2) + m.prose(1)
 	case "tech_stack":
-		return m.prose(4) + m.prose(5)
+		return m.prose(4) + m.prose(5) + m.costEvidence() + "\n\n"
 	default:
 		return m.prose(6)
 	}
-}
-func (m *unit) entries() string {
-	var b strings.Builder
-	seen := map[int]bool{}
-	for _, id := range m.article.Sections[3].Refs {
-		s := m.excerpts[id-1]
-		if seen[id] || s.Entry == "" {
-			continue
-		}
-		seen[id] = true
-		b.WriteString("- " + literal(s.Package) + " · " + literal(s.Entry) + " · " + link(s.file, s.line) + "\n")
-	}
-	return b.String()
 }
 
 // 摘要不携带导入路径。另列工作区中带域名的直接导入，不据此推断版本或运行时加载。
@@ -117,7 +104,7 @@ func (m *unit) importEvidence() string {
 	var b strings.Builder
 	seen := map[string]bool{}
 	for _, f := range m.Files {
-		if f.Test {
+		if !f.production() {
 			continue
 		}
 		for _, imp := range f.Imports {
@@ -138,5 +125,5 @@ func (m *unit) importEvidence() string {
 	if b.Len() == 0 {
 		return ""
 	}
-	return "### 本地导入证据\n\n上文模型只收到模块摘要和选定调用。下列带域名的直接导入来自本地非测试路径，排除已识别的当前模块，最多列出十二项。是否参与构建还取决于构建条件。\n\n" + b.String()
+	return "### 本地导入证据\n\n上文模型只收到模块摘要和选定调用。下列带域名的直接导入来自本地当前生产路径，排除已识别的当前模块，最多列出十二项。是否参与构建还取决于构建条件。\n\n" + b.String()
 }

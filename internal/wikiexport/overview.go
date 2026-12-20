@@ -76,7 +76,7 @@ func (m *unit) brief(limit int) snippet {
 	if doc != nil {
 		primary = m.excerpts[doc.Sections[0].Refs[0]-1]
 	}
-	s := snippet{Package: primary.Package, Test: primary.Test, file: primary.file, line: primary.line, module: m}
+	s := snippet{Package: primary.Package, Test: primary.Test, Condition: primary.Condition, file: primary.file, line: primary.line, module: m}
 	for _, ex := range m.excerpts {
 		if entry := signature(ex); entry != "" {
 			s.Entry = entry
@@ -131,11 +131,13 @@ func (c *catalog) summarize(drafts map[string]Draft) *overviewPlan {
 			left -= len(data) + 1
 			o.modules = append(o.modules, s)
 			for _, f := range m.Files {
-				owners[f.Path] = s.ID
+				if f.production() {
+					owners[f.Path] = s.ID
+				}
 			}
 		}
 	}
-	o.crossCalls(c.Whole.Calls, owners)
+	o.crossCalls(c.Whole.productionCalls(), owners)
 	return o
 }
 

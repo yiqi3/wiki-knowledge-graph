@@ -12,17 +12,18 @@ import (
 
 // 文件位置仅用于本地回填，远端只接收编号与抽取的函数片段。
 type snippet struct {
-	ID      int    `json:"id"`
-	Code    string `json:"code,omitempty"`
-	Tail    string `json:"tail,omitempty"`
-	Package string `json:"package,omitempty"`
-	Summary string `json:"summary,omitempty"`
-	Entry   string `json:"entry,omitempty"`
-	module  *unit
-	Test    bool `json:"test,omitempty"`
-	Partial bool `json:"partial,omitempty"`
-	file    string
-	line    int
+	ID        int    `json:"id"`
+	Code      string `json:"code,omitempty"`
+	Tail      string `json:"tail,omitempty"`
+	Package   string `json:"package,omitempty"`
+	Condition string `json:"condition,omitempty"`
+	Summary   string `json:"summary,omitempty"`
+	Entry     string `json:"entry,omitempty"`
+	module    *unit
+	Test      bool `json:"test,omitempty"`
+	Partial   bool `json:"partial,omitempty"`
+	file      string
+	line      int
 }
 
 type candidate struct {
@@ -97,19 +98,18 @@ func (a *goAudit) prepare(c *catalog) {
 	for _, s := range c.Whole.Files {
 		files[s.Path] = s
 	}
+	for _, f := range a.alternates {
+		if s := files[a.fs.PositionFor(f.Pos(), false).Filename]; s != nil {
+			s.prepareSnippets(a.fs, f)
+		}
+	}
 	for _, pkg := range a.files {
 		for _, f := range pkg {
 			s := files[a.fs.PositionFor(f.Pos(), false).Filename]
 			if s == nil {
 				continue
 			}
-			for _, v := range candidates(f) {
-				ex := extractSnippet(a.fs, v.fn, s.Test)
-				ex.Package = f.Name.Name
-				if ex.Code != "" {
-					s.samples = append(s.samples, ex)
-				}
-			}
+			s.prepareSnippets(a.fs, f)
 		}
 	}
 }
@@ -120,7 +120,7 @@ func (m *unit) samples() []snippet {
 	for _, test := range []bool{false, true} {
 		for index := 0; index < 6; index++ {
 			for _, s := range m.Files {
-				if s.Test != test || len(s.samples) <= index {
+				if s.production() == test || len(s.samples) <= index {
 					continue
 				}
 				ex := s.samples[index]

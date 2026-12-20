@@ -16,11 +16,13 @@ import (
 
 // 仅解析快照内的本地包，不执行构建脚本，也不加载本机或网络上的依赖。
 type goAudit struct {
-	fs      *token.FileSet
-	module  string
-	files   map[string][]*ast.File
-	checked map[string]*types.Package
-	calls   map[goSite]bool
+	appendSites map[string][]int
+	alternates  []*ast.File
+	fs          *token.FileSet
+	module      string
+	files       map[string][]*ast.File
+	checked     map[string]*types.Package
+	calls       map[goSite]bool
 }
 type goSite struct {
 	file       string
@@ -31,7 +33,7 @@ type goSite struct {
 }
 
 func newAudit(module string) *goAudit {
-	return &goAudit{token.NewFileSet(), module, map[string][]*ast.File{}, map[string]*types.Package{}, map[goSite]bool{}}
+	return &goAudit{appendSites: map[string][]int{}, fs: token.NewFileSet(), module: module, files: map[string][]*ast.File{}, checked: map[string]*types.Package{}, calls: map[goSite]bool{}}
 }
 
 func (a *goAudit) add(name string, data []byte) *ast.File {
@@ -43,8 +45,12 @@ func (a *goAudit) add(name string, data []byte) *ast.File {
 		return nil
 	}
 	pkg := path.Join(a.module, path.Dir(name))
-	if strings.HasSuffix(f.Name.Name, "_test") && strings.HasSuffix(name, "_test.go") {
-		pkg += ":test"
+	if strings.HasSuffix(name, "_test.go") {
+		if strings.HasSuffix(f.Name.Name, "_test") {
+			pkg += ":external-test"
+		} else {
+			pkg += ":internal-test"
+		}
 	}
 	a.files[pkg] = append(a.files[pkg], f)
 	return f
@@ -69,13 +75,22 @@ func (a *goAudit) Import(pkg string) (*types.Package, error) {
 	a.checked[pkg] = nil
 	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
 	cfg := types.Config{Importer: a, Error: func(error) {}}
-	p, _ = cfg.Check(pkg, a.fs, files, info)
+	// 包内测试可见生产声明，反向不可见。附加的生产语法树只提供类型信息，不重复记录其调用。
+	input := files
+	if base, ok := strings.CutSuffix(pkg, ":internal-test"); ok {
+		input = slices.Concat(a.files[base], files)
+	}
+	p, _ = cfg.Check(pkg, a.fs, input, info)
 	a.checked[pkg] = p
 	for _, f := range files {
 		ast.Inspect(f, func(n ast.Node) bool {
 			c, ok := n.(*ast.CallExpr)
 			if !ok {
 				return true
+			}
+			if resetsSlice(c, info) {
+				pos := a.fs.PositionFor(c.Pos(), false)
+				a.appendSites[pos.Filename] = append(a.appendSites[pos.Filename], pos.Line)
 			}
 			fn, ok := info.Uses[callIdent(c.Fun)].(*types.Func)
 			if !ok || !fn.Pos().IsValid() {

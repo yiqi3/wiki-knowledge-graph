@@ -17,13 +17,16 @@ import (
 
 	"repo-wiki/internal/graph"
 	"repo-wiki/internal/model"
-	"repo-wiki/internal/retrieval"
 	"repo-wiki/internal/security"
 	"repo-wiki/internal/storage"
 )
 
 type source struct {
+	resets []int
 	model.FileEntry
+	Build   graph.BuildScope
+	flow    *flowFile
+	quick   quickFile
 	Lines   int
 	Test    bool
 	Symbols []model.GraphNode
@@ -78,8 +81,10 @@ func readSources(a *goAudit, root string, files []model.FileEntry) ([]*source, e
 		if len(data) > 0 && data[len(data)-1] != '\n' {
 			lines++
 		}
-		parsed := a.add(f.Path, data)
-		out = append(out, &source{FileEntry: f, Guards: guards(a.fs, parsed), Imports: goImports(parsed), Summary: fileSummary(data), Lines: lines, Test: retrieval.IsTestPath(f.Path)})
+		s := &source{FileEntry: f, Lines: lines, Build: graph.GoScope(f.Path, data)}
+		s.Test = s.Build.Test
+		s.prepareSource(a, data)
+		out = append(out, s)
 	}
 	if len(out) == 0 {
 		return nil, errors.New("当前工作区没有可导出的文件")
@@ -120,6 +125,10 @@ func snapshot(s *storage.Store, root string, files []model.FileEntry, writing bo
 		c.Inputs[f.Path] = f.Hash
 	}
 	a.check()
+	for _, f := range sources {
+		f.resets = a.appendSites[f.Path]
+	}
+	a.prepareQuick(c)
 	if err = c.link(a); err != nil {
 		return nil, err
 	}

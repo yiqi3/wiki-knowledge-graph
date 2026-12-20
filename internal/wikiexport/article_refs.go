@@ -1,15 +1,37 @@
 package wikiexport
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
+
+var declarationName = regexp.MustCompile(`^func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)`)
 
 // 总览的分组编号通过原模块的局部编号映射到源码。快速上手优先展示实际入口。
 func (m *unit) references(i int) string {
-	var refs []string
+	return m.pageReferences(i, nil)
+}
+
+// 每段先选文中明确提及的函数，再选尚未引用的来源，保持章节来源紧邻对应正文。
+func (m *unit) pageReferences(i int, used map[string]bool) string {
+	var ranks [3][]string
+	words := map[string]bool{}
+	for _, w := range identifier.FindAllString(m.article.Sections[i].Text, -1) {
+		words[w] = true
+	}
 	seen := map[string]bool{}
 	add := func(s snippet) {
 		l := link(s.file, s.line)
 		if !seen[l] {
-			refs = append(refs, l)
+			rank := 1
+			if used[l] {
+				rank = 2
+			}
+			name := declarationName.FindStringSubmatch(s.Code + s.Entry)
+			if len(name) > 1 && words[name[1]] {
+				rank = 0
+			}
+			ranks[rank] = append(ranks[rank], l)
 			seen[l] = true
 		}
 	}
@@ -28,24 +50,34 @@ func (m *unit) references(i int) string {
 		}
 		sub := ex.module
 		ids := sub.article.Sections[section].Refs
-		for _, n := range ids[:min(len(ids), 2)] {
+		for _, n := range ids {
 			add(sub.excerpts[n-1])
 		}
 	}
 	if i == 2 || i == 4 {
-		names := map[string]bool{}
+
 		groups := map[int]bool{}
 		for _, id := range m.article.Sections[i].Refs {
 			groups[id] = true
 		}
-		for _, word := range identifier.FindAllString(m.article.Sections[i].Text, -1) {
-			names[word] = true
-		}
+
 		for _, b := range m.bridges {
-			if (groups[b.From] || groups[b.To]) && (names[b.Caller] || names[b.Callee]) {
+			if (groups[b.From] || groups[b.To]) && (words[b.Caller] || words[b.Callee]) {
 				add(snippet{file: b.site.From.Path, line: b.site.Line})
 				add(snippet{file: b.site.To.Path, line: b.site.To.StartLine})
 			}
+		}
+	}
+	var refs []string
+	for _, group := range ranks {
+		for _, l := range group {
+			if len(refs) >= 3 {
+				break
+			}
+			if used != nil {
+				used[l] = true
+			}
+			refs = append(refs, l)
 		}
 	}
 	return strings.Join(refs, "、")

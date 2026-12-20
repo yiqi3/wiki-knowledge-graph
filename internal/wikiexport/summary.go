@@ -73,7 +73,7 @@ func (c *catalog) importCard() string {
 	imports := map[string]map[string]string{}
 	for _, m := range c.Units {
 		for _, f := range m.Files {
-			if f.Test {
+			if !f.production() {
 				continue
 			}
 			for _, imp := range f.Imports {
@@ -99,7 +99,7 @@ func (c *catalog) importCard() string {
 	slices.SortStableFunc(keys, func(a, b string) int { return len(imports[b]) - len(imports[a]) })
 	sources := map[string]bool{}
 	var b strings.Builder
-	fmt.Fprintf(&b, "## 共享依赖\n\n本次在非测试 Go 文件中找到 %d 个跨分组使用的导入路径。以下按涉及的分组数量排序，最多列出十二项，每项展示两个分组各一处直接证据。分组来自目录和文件清单，不能由此推断它们属于不同的可部署服务。\n\n", len(keys))
+	fmt.Fprintf(&b, "## 共享依赖\n\n本次在当前生产 Go 文件中找到 %d 个跨分组使用的导入路径。以下按涉及的分组数量排序，最多列出十二项，每项展示两个分组各一处直接证据。分组来自目录和文件清单，不能由此推断它们属于不同的可部署服务。\n\n", len(keys))
 	for _, key := range keys[:min(len(keys), 12)] {
 		refs := imports[key]
 		ids := slices.Sorted(maps.Keys(refs))
