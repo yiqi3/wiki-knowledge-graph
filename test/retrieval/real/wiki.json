@@ -22,7 +22,7 @@
       "kind": "impact",
       "query": "哪些非测试源码定义或使用 ListProjects 来列出或解析项目？",
       "ref": "ListProjects",
-      "evidence": ["internal/cmd/project.go#ListProjects", "internal/mcp/helpers.go#ListProjects", "internal/mcp/project_tool.go#ListProjects", "internal/mcp/resources.go#ListProjects", "internal/storage/registry.go#ListProjects"],
+      "evidence": ["internal/cmd/project.go#ListProjects", "internal/mcp/helpers.go#ListProjects", "internal/mcp/project_tool.go#ListProjects", "internal/mcp/resources.go#ListProjects", "internal/storage/registry.go#ListProjects", "internal/web/api.go#ListProjects"],
       "basis": "CLI、MCP 工具及资源共用注册表。"
     },
     {
@@ -38,7 +38,7 @@
       "kind": "impact",
       "query": "OpenRegistry 的实现与所有引用分布在哪些地方？",
       "ref": "OpenRegistry",
-      "evidence": ["internal/cmd/project.go#OpenRegistry", "internal/mcp/helpers.go#OpenRegistry", "internal/storage/registry.go#OpenRegistry", "internal/storage/store.go#OpenRegistry", "internal/storage/workspace.go#OpenRegistry"],
+      "evidence": ["internal/cmd/project.go#OpenRegistry", "internal/mcp/helpers.go#OpenRegistry", "internal/storage/registry.go#OpenRegistry", "internal/storage/store.go#OpenRegistry", "internal/storage/workspace.go#OpenRegistry", "internal/web/api.go#OpenRegistry"],
       "basis": "两个入口、注册表和项目库、工作区打开过程。"
     },
     {
@@ -46,7 +46,7 @@
       "kind": "impact",
       "query": "如果改动 SearchDocs 的接口签名，哪些文件声明或使用这个名字？",
       "ref": "SearchDocs",
-      "evidence": ["internal/context/candidates.go#SearchDocs", "internal/context/engine.go#SearchDocs", "internal/context/terms.go#SearchDocs", "internal/context/types.go#SearchDocs", "internal/storage/docs.go#SearchDocs"],
+      "evidence": ["internal/context/candidates.go#SearchDocs", "internal/context/engine.go#SearchDocs", "internal/context/terms.go#SearchDocs", "internal/context/types.go#SearchDocs", "internal/storage/docs.go#SearchDocs", "internal/web/knowledge.go#SearchDocs"],
       "basis": "含接口与空存储实现、候选召回、别名查询及底层全文检索。"
     },
     {

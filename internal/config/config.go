@@ -19,6 +19,7 @@ type Config struct {
 	DataDir            string       `yaml:"data_dir"`
 	HTTPAddr           string       `yaml:"http_addr"`
 	AuthToken          string       `yaml:"auth_token"`
+	AdminToken         string       `yaml:"admin_token"`
 	LogLevel           string       `yaml:"log_level"`
 	TaskTimeoutSeconds int          `yaml:"task_timeout_seconds"`
 	MaxConcurrency     int          `yaml:"max_concurrency"`

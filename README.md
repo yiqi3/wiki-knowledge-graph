@@ -44,11 +44,20 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 项目库 v10 将全文和图谱的单文件上限统一为 2 MiB。升级后第一次同步补建超过 512 KiB 且不超过 2 MiB 的文件，不需要手动清库。扫描可通过 `scan.max_file_bytes` 限制为更小的值。
 
 `migrate` 将旧版 `wiki/` 知识库中的卡片、页面、记忆和模块索引导入当前项目，可重复执行。
-`run.sh`（Linux，宝塔面板入口）与 `run.bat`（Windows，可双击）是统一启动入口：都固定监听 `127.0.0.1:21873`，只接受本机回环访问，不接受端口参数，会先检查对应平台的二进制（`bin/repo-wiki` 或 `bin/repo-wiki.exe`）是否存在，再切到应用目录启动；启动前须在 `config.yaml` 配置 `auth_token`。
+## 三文件分发与网页管理
+
+最终交付只需三个文件：`repo-wiki.bundle`（一个单文件包，内含 Linux 与 Windows 两个平台的程序）、`run.sh`（Linux）和 `run.bat`（Windows）。把三个文件放在同一目录即可分发：
+
+- Linux/macOS 执行 `./run.sh`（宝塔入口同样调用它）；Windows 双击 `run.bat`。两个脚本都固定只监听 `127.0.0.1:21873`，只接受本机回环访问，不接受端口参数，并会从单文件包中取出当前平台的程序到 `.repo-wiki-runtime/<系统>-<架构>/`（校验一致时复用），再从应用目录启动。
+- 首次启动时若目录下没有 `config.yaml`，程序会自动生成一份权限仅当前账号可读写、带两个随机令牌的配置。终端只在这次启动打印访问地址和令牌；请保存好 `config.yaml` 或记录令牌，不要把令牌发给别人。
+- 浏览器打开 `http://127.0.0.1:21873/admin`，用 `admin_token` 登录后可以：查看项目列表与索引文件/文档数量、新增项目（填服务器上的 Git 仓库根路径）、对项目执行增量扫描或重建索引、按关键字筛选和搜索知识文档。
+- 同一端口的 `/mcp` 仍是对外 MCP 接口，需在请求头带 `Authorization: Bearer <auth_token>` 或 `X-API-Token: <auth_token>`（`config.yaml` 中的 `auth_token`）。
+- 单文件包当前只包含 `linux-amd64` 与 `windows-amd64` 两个平台；其他系统或架构会收到明确的中文提示并退出。macOS 暂不支持。
+- 重新打包：安装 Zig 后执行 `scripts/build-bundle.sh`，会重新交叉编译并生成 `repo-wiki.bundle`，脚本说明见 `scripts/README.md`。
 
 ## 配置
 
-默认值见 `internal/config/config.go`。配置文件为 YAML，未知字段会被拒绝。Linux 使用 `chmod 600 config.yaml`。Windows 检查文件所有者与 DACL，只允许当前账号、SYSTEM 和本机 Administrators。创建新配置时先限制访问再填入令牌，例如在 PowerShell 中执行以下命令。
+默认值见 `internal/config/config.go`。配置文件为 YAML，未知字段会被拒绝。HTTP 模式首次启动时会自动生成 `config.yaml`（含 `auth_token` 与 `admin_token`），权限仅当前账号可读写；已有配置缺令牌时会自动补写缺失项。Linux 也可手动 `chmod 600 config.yaml`。Windows 检查文件所有者与 DACL，只允许当前账号、SYSTEM 和本机 Administrators。手动创建新配置时先限制访问再填入令牌，例如在 PowerShell 中执行以下命令。
 
 ```powershell
 New-Item -ItemType File -Path config.yaml -ErrorAction Stop
