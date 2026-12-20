@@ -8,10 +8,10 @@ import (
 )
 
 var combinedIntent = regexp.MustCompile(`(?:声明|定义|实现).{0,5}(?:调用|使用|引用)|(?:调用|使用|引用).{0,5}(?:声明|定义|实现)`)
-var changesAcrossFiles = regexp.MustCompile(`影响|涉及|核对|复查|检查|引用|使用|分布|传递|调用位置|哪些.{0,10}(?:文件|代码)|(?i:\b(?:usages?|references?|impact)\b)`)
-var locateName = regexp.MustCompile(`(?:定义|声明|实现|入口|各自|分别|找出|在哪|哪里|(?i:\b(?:defined|declared|implemented|definition)\b))`)
+var changesAcrossFiles = regexp.MustCompile(`影响|涉及|核对|复查|检查|引用|使用|分布|传递|调用位置|哪些.{0,10}(?:文件|代码)|(?i:\b(?:usages?|references?|referenced|uses?|used|impact)\b)`)
+var locateName = regexp.MustCompile(`(?:定义|声明|实现|入口|各自|分别|找出|在哪|哪里|(?i:\b(?:defines?|declares?|implements?|defined|declared|implemented|definitions?)\b))`)
 var testIntent = regexp.MustCompile(`测试|(?i:\btests?\b|_test\.go)`)
-var excludesTests = regexp.MustCompile(`非测试|(?:不含|排除|忽略|不要|不包括)测试`)
+var excludesTests = regexp.MustCompile(`非测试|(?:不含|排除|忽略|不要|不包括|除了?)测试|(?i:\b(?:outside|exclud(?:e|ing)|except|without|non)[ -](?:the )?tests?\b)`)
 
 func wantsTests(query string) bool {
 	return testIntent.MatchString(query) && !excludesTests.MatchString(query)
@@ -43,7 +43,7 @@ func (e *Engine) namedSources(query string, ids []string) ([]model.DocHit, error
 	for _, name := range names {
 		matches := preferProduction(groups[name], query)
 		if !uses {
-			matches = declarations(matches)
+			matches = preferPlatform(query, declarations(matches))
 			if len(names) > 1 {
 				prioritizeDistinct(matches)
 			}
@@ -64,14 +64,20 @@ func queryNames(query string, ids []string) []string {
 	var names []string
 	seen := map[string]bool{}
 	for i, name := range ids {
-		if seen[name] || strings.ToUpper(name) == name || len(name) < 2 {
+		if seen[name] || len(name) < 2 {
 			continue
 		}
 		if i+1 < len(ids) && strings.Contains(query, name+"."+ids[i+1]) {
 			continue
 		}
 		switch strings.ToLower(name) {
-		case "windows", "linux", "macos", "golang", "go", "where", "is", "are", "the", "and", "in", "of", "which", "files", "find", "for", "implemented", "defined", "declared", "definition", "reference", "references", "usages", "impact", "test", "tests":
+		case "windows", "linux", "macos", "golang", "go", "where", "is", "are", "the", "and", "or", "in", "of", "which", "files", "file", "find", "for",
+			"implements", "implement", "implemented", "defines", "define", "defined", "declares", "declare", "declared", "definition", "definitions",
+			"reference", "references", "referenced", "usage", "usages", "used", "uses", "use", "impact", "test", "tests", "outside", "excluding", "except", "without", "non", "different", "builds":
+			continue
+		}
+		// 技术缩写常用来描述一组概念。带下划线的常量或单独点名的缩写仍按大小写查找。
+		if strings.ToUpper(name) == name && !strings.Contains(name, "_") && (orderedTopics.MatchString(query) || qualifiesLongName(name, ids, query)) {
 			continue
 		}
 		seen[name] = true
@@ -92,3 +98,18 @@ func prioritizeDistinct(hits []model.DocHit) {
 		}
 	}
 }
+
+// 问句中缩写既可能是术语，也可能是并列的类型名。后者需要保留两个声明。
+func qualifiesLongName(acronym string, ids []string, query string) bool {
+	if explicitList.MatchString(query) {
+		return false
+	}
+	for _, id := range ids {
+		if id != acronym && strings.Contains(id, acronym) {
+			return true
+		}
+	}
+	return false
+}
+
+var explicitList = regexp.MustCompile(`和|与|及|、|,|，|(?i:\band\b)`)

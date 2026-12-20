@@ -28,8 +28,8 @@
     {
       "project": "wiki",
       "module": "repo-wiki",
-      "source_sha256": "7bea4eac8c991495f33fba22b979a0abbe8e3d37cee22667065dd64f654018aa",
-      "files_indexed": 171,
+      "source_sha256": "3c1ae4bd399853623a3953e018a9551b56d703276e23afda173ae2adb93370a8",
+      "files_indexed": 172,
       "test_files": 58
     }
   ],

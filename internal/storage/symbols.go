@@ -119,19 +119,25 @@ func (s *Store) EvidenceCalls(key string, limit int) ([]model.DocHit, error) {
 
 // 多标识符按并集召回，声明和引用分别保留证据行。单个请求限制解析文件数和总字节。
 func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error) {
-	var terms []string
+	var terms, exact []string
 	for _, name := range names {
 		if len(name) > 128 || !token.IsIdentifier(name) || strings.Trim(name, "_") == "" {
 			return nil, nil
 		}
 		terms = append(terms, `"`+name+`"`)
+		exact = append(exact, "instr(d.body,?)>0")
 	}
 	if len(terms) == 0 || len(terms) > 12 {
 		return nil, nil
 	}
-	filter, args := s.scopeSQL([]any{"body : (" + strings.Join(terms, " OR ") + ")"})
+	// FTS 忽略大小写，必须在截断前排除仅大小写相异的文件，语法解析再剔除注释与字符串。
+	params := []any{"body : (" + strings.Join(terms, " OR ") + ")"}
+	for _, name := range names {
+		params = append(params, name)
+	}
+	filter, args := s.scopeSQL(params)
 	rows, err := s.db.Query(`SELECT d.key,d.kind,d.path,d.title,d.body FROM docs_fts JOIN docs d ON d.key=docs_fts.key
-        WHERE docs_fts MATCH ? AND d.kind='file' AND d.path GLOB '*.go'`+filter+
+        WHERE docs_fts MATCH ? AND d.kind='file' AND d.path GLOB '*.go' AND (`+strings.Join(exact, ` OR `)+`)`+filter+
 		` ORDER BY d.path GLOB '*_test.go',bm25(docs_fts),d.path LIMIT 96`, args...)
 	if err != nil {
 		return nil, err
