@@ -16,7 +16,7 @@ func Handle(){_ = lib.LoadRecord()}
 `
 	names := []string{"Text", "Size", "Reader", "ReadRecord", "Fetch", "max_size", "Handle", "LoadRecord", "Phantom", "loadRecord", "Load"}
 	got := GoNames(body, names)
-	want := []GoMatch{{"", "Text", 3, true}, {"", "Size", 4, true}, {"", "Reader", 5, true}, {"", "ReadRecord", 5, true}, {"", "Fetch", 6, true}, {"", "max_size", 4, true}, {"", "Handle", 7, true}, {"", "LoadRecord", 7, false}}
+	want := []GoMatch{{"", "Text", 3, true, false}, {"", "Size", 4, true, false}, {"", "Reader", 5, true, false}, {"", "ReadRecord", 5, true, false}, {"", "Fetch", 6, true, false}, {"", "max_size", 4, true, false}, {"", "Handle", 7, true, true}, {"", "LoadRecord", 7, false, false}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("实际提取 %+v", got)
 	}

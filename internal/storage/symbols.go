@@ -129,6 +129,7 @@ func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error)
 			if m.Import != "" && len(matches) > 1 {
 				imports[m.Name] = append(imports[m.Name], m.Import)
 			}
+			h.PackageFunc = m.PackageFunc
 			h.ExactSymbol = m.Declaration
 			h.IdentifierUse = !m.Declaration
 			h.Snippet = strings.Join(lines[max(0, m.Line-2):min(len(lines), m.Line+1)], "\n")

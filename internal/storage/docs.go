@@ -80,7 +80,10 @@ func (s *Store) searchDocs(tokens []string, limit int, knowledgeOnly bool) ([]mo
 	for _, t := range cleaned {
 		parts = append(parts, `"`+t+`"`)
 	}
-	query := strings.Join(parts, " AND ")
+	return s.matchDocs(strings.Join(parts, " AND "), limit, knowledgeOnly)
+}
+
+func (s *Store) matchDocs(query string, limit int, knowledgeOnly bool) ([]model.DocHit, error) {
 	filter, args := s.scopeSQL([]any{query, model.StatusDeprecated, knowledgeOnly})
 	rows, err := s.db.Query(`SELECT d.key, d.kind, d.path, d.title,
 		snippet(docs_fts, 1, '', '', '…', 16) AS snippet,

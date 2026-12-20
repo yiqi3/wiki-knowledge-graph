@@ -85,6 +85,11 @@ func (e *Engine) textCandidates(ctx context.Context, query string, ids, tokens [
 			}
 		}
 	}
+	if len(hits) == 0 {
+		if more, err := e.conditionHits(query, ids, limit); err != nil || len(more) > 0 {
+			return more, err
+		}
+	}
 	if len(hits) == 0 && canTranslate(query, ids) {
 		if translated, err := e.topicHits(ctx, query, ids, limit); err != nil || len(translated) > 0 {
 			return translated, err

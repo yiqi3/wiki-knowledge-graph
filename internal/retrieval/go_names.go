@@ -17,6 +17,7 @@ type GoMatch struct {
 	Name        string
 	Line        int
 	Declaration bool
+	PackageFunc bool
 }
 
 func GoNames(body string, names []string) []GoMatch {
@@ -39,6 +40,11 @@ func GoNames(body string, names []string) []GoMatch {
 		switch node := d.(type) {
 		case *ast.FuncDecl:
 			add(node.Name.Name, node.Name.Pos(), true)
+			if m, ok := found[node.Name.Name]; ok && node.Recv == nil {
+				m.PackageFunc = true
+				m.Line = fs.PositionFor(node.Name.Pos(), false).Line
+				found[node.Name.Name] = m
+			}
 		case *ast.GenDecl:
 			for _, spec := range node.Specs {
 				declaredNames(spec, add)

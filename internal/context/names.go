@@ -2,11 +2,13 @@ package context
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"repo-wiki/internal/model"
 )
 
+var packageEntry = regexp.MustCompile(`包级函数|包.{0,16}入口|(?i:package[- ]level function)`)
 var combinedIntent = regexp.MustCompile(`(?:声明|定义|实现).{0,5}(?:调用|使用|引用)|(?:调用|使用|引用).{0,5}(?:声明|定义|实现)`)
 var changesAcrossFiles = regexp.MustCompile(`影响|涉及|核对|复查|检查|引用|使用|分布|传递|调用位置|哪些.{0,10}(?:文件|代码)|(?i:\b(?:usages?|references?|referenced|uses?|used|impact)\b)`)
 var locateName = regexp.MustCompile(`(?:定义|声明|实现|入口|各自|分别|找出|在哪|哪里|(?i:\b(?:defines?|declares?|implements?|defined|declared|implemented|definitions?)\b))`)
@@ -45,6 +47,9 @@ func (e *Engine) namedSources(query string, ids []string, resp *Response) ([]mod
 		matches := preferProduction(groups[name], query)
 		if !uses {
 			matches = preferPlatform(query, declarations(matches))
+			if packageEntry.MatchString(query) && slices.ContainsFunc(matches, func(h model.DocHit) bool { return h.PackageFunc }) {
+				matches = slices.DeleteFunc(matches, func(h model.DocHit) bool { return !h.PackageFunc })
+			}
 			if len(names) > 1 {
 				prioritizeDistinct(matches)
 			}

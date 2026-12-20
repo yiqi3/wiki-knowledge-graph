@@ -82,6 +82,7 @@ type Doc struct {
 
 // DocHit 是全文检索的一条命中，分数由存储层按字段权重算出。
 type DocHit struct {
+	PackageFunc   bool    `json:"-"`
 	SourceHint    string  `json:"-"`
 	IdentifierUse bool    `json:"-"`
 	Status        string  `json:"-"`
