@@ -144,10 +144,28 @@ func TestGraphStoreNodesEdgesAndNeighbors(t *testing.T) {
 }
 
 func TestStoreMigratesFromVersion1(t *testing.T) {
-	// 旧库 user_version=1 没有新表；打开时应按新版本自动迁移
+	// 真实模拟 v1 旧库：只保留 v1 的表，删除 v2/v3 新增的表与列，再验证升级保留旧数据。
 	s := newProjectStore(t)
-	if _, err := s.db.Exec(`PRAGMA user_version = 1`); err != nil {
+	if err := s.UpsertDocs([]model.Doc{{Key: "old", Kind: "card", Path: "old.md", Title: "旧", Body: "旧内容", Tokens: []string{"旧"}}}); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.UpsertDocMeta(model.DocMeta{Key: "old", Status: model.StatusPending}); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`DROP TABLE IF EXISTS doc_versions`,
+		`DROP TABLE IF EXISTS module_meta`,
+		`ALTER TABLE doc_meta DROP COLUMN name`,
+		`ALTER TABLE doc_meta DROP COLUMN kind`,
+		`ALTER TABLE doc_meta DROP COLUMN symbols`,
+		`ALTER TABLE doc_meta DROP COLUMN summary`,
+		`ALTER TABLE doc_meta DROP COLUMN source_version`,
+		`ALTER TABLE doc_meta DROP COLUMN last_verified_at`,
+		`PRAGMA user_version = 1`,
+	} {
+		if _, err := s.db.Exec(stmt); err != nil {
+			t.Fatalf("准备旧库失败 %s: %v", stmt, err)
+		}
 	}
 	if err := s.migrate(); err != nil {
 		t.Fatalf("v1 旧库迁移失败: %v", err)
@@ -158,5 +176,9 @@ func TestStoreMigratesFromVersion1(t *testing.T) {
 	}
 	if err := s.UpsertDocMeta(model.DocMeta{Key: "k", Status: model.StatusPending}); err != nil {
 		t.Fatalf("迁移后新表应可用: %v", err)
+	}
+	hits, err := s.SearchDocs([]string{"旧"}, 5)
+	if err != nil || len(hits) != 1 {
+		t.Fatalf("迁移不得丢旧文档: %v %+v", err, hits)
 	}
 }

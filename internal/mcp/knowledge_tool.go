@@ -45,7 +45,7 @@ func handleKnowledgeWrite(_ context.Context, deps Deps, in knowledgeWriteInput) 
 	}
 	out, err := lifecycle.WriteKnowledge(store, lifecycle.WriteInput{
 		DocKey: in.Kind + ":" + rel, Path: rel, Kind: in.Kind, Title: in.Title, Body: in.Content,
-		Status: status, Basis: in.Basis, SourceFiles: in.SourceFiles, Actor: "ai",
+		Status: status, Basis: in.Basis, SourceFiles: in.SourceFiles, Module: in.Module, Symbols: in.Symbols, Summary: in.Summary, Actor: "ai",
 	}, "")
 	if err != nil {
 		return errResult(err.Error()), nil, nil

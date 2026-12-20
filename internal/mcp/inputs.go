@@ -36,6 +36,9 @@ type knowledgeWriteInput struct {
 	SourceFiles []string `json:"source_files,omitempty"`
 	Basis       string   `json:"basis,omitempty"`
 	Status      string   `json:"status,omitempty"`
+	Module      string   `json:"module,omitempty"`
+	Symbols     []string `json:"symbols,omitempty"`
+	Summary     string   `json:"summary,omitempty"`
 }
 
 type memoryInput struct {
@@ -76,4 +79,5 @@ type maintenanceInput struct {
 	Reason     string `json:"reason,omitempty"`
 	ConflictID int64  `json:"conflict_id,omitempty"`
 	Resolution string `json:"resolution,omitempty"`
+	Version    int    `json:"version,omitempty"`
 }

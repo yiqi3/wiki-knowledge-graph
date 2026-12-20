@@ -89,14 +89,48 @@ type DocHit struct {
 
 // DocMeta 是知识文档的生命周期元数据：状态、证据、版本与时间。
 type DocMeta struct {
-	Key         string   `json:"key"`
-	Status      string   `json:"status"`
-	SourceFiles []string `json:"source_files"`
-	Basis       string   `json:"basis"`
-	Module      string   `json:"module,omitempty"`
-	Version     int      `json:"version"`
-	CreatedAt   string   `json:"created_at"`
-	UpdatedAt   string   `json:"updated_at"`
+	Key            string   `json:"key"`
+	Name           string   `json:"name,omitempty"`
+	Kind           string   `json:"kind,omitempty"`
+	Status         string   `json:"status"`
+	SourceFiles    []string `json:"source_files"`
+	Symbols        []string `json:"symbols,omitempty"`
+	Summary        string   `json:"summary,omitempty"`
+	SourceVersion  string   `json:"source_version,omitempty"`
+	Basis          string   `json:"basis"`
+	Module         string   `json:"module,omitempty"`
+	Version        int      `json:"version"`
+	CreatedAt      string   `json:"created_at"`
+	UpdatedAt      string   `json:"updated_at"`
+	LastVerifiedAt string   `json:"last_verified_at,omitempty"`
+}
+
+// DocVersion 是知识文档的一个历史版本，供回滚与追溯。
+type DocVersion struct {
+	Key       string `json:"key"`
+	Version   int    `json:"version"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	Path      string `json:"path"`
+	Kind      string `json:"kind"`
+	Status    string `json:"status"`
+	CreatedAt string `json:"created_at"`
+}
+
+// ModuleMeta 是模块索引元数据：职责、目录、关键文件、符号、依赖与关联知识。
+type ModuleMeta struct {
+	ModuleID   string   `json:"module_id"`
+	Title      string   `json:"title"`
+	Scope      []string `json:"scope"`
+	DirName    string   `json:"dir_name,omitempty"`
+	KeyFiles   []string `json:"key_files"`
+	Symbols    []string `json:"symbols"`
+	DependsOn  []string `json:"depends_on"`
+	DependedBy []string `json:"depended_by"`
+	Cards      []string `json:"cards"`
+	Pages      []string `json:"pages"`
+	LastChange string   `json:"last_change,omitempty"`
+	UpdatedAt  string   `json:"updated_at"`
 }
 
 // 知识状态的四种取值。

@@ -105,7 +105,23 @@ func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.
 	case "cleanup":
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "candidates": []any{}, "dry_run": true, "note": "清理仅返回清单，不删除任何内容"}), nil, nil
 	case "rollback":
-		return errResult("版本回滚尚未启用"), nil, nil
+		if in.DocKey == "" || in.Version <= 0 {
+			return errResult("回滚需要 doc_key 与正数 version"), nil, nil
+		}
+		out, err := lifecycle.Rollback(store, in.DocKey, in.Version)
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "rolled_back": true, "doc_key": in.DocKey, "version": out.Version, "status": out.Status, "note": out.Note}), nil, nil
+	case "versions":
+		if in.DocKey == "" {
+			return errResult("缺少 doc_key"), nil, nil
+		}
+		versions, err := store.ListDocVersions(in.DocKey)
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "doc_key": in.DocKey, "versions": versions}), nil, nil
 	default:
 		return errResult("未知 action: " + in.Action), nil, nil
 	}

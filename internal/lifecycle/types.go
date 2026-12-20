@@ -16,6 +16,8 @@ type WriteInput struct {
 	Status      string   `json:"status"`
 	Basis       string   `json:"basis,omitempty"`
 	Module      string   `json:"module,omitempty"`
+	Symbols     []string `json:"symbols,omitempty"`
+	Summary     string   `json:"summary,omitempty"`
 	SourceFiles []string `json:"source_files,omitempty"`
 	Actor       string   `json:"actor,omitempty"`
 }

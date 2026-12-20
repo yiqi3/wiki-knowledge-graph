@@ -34,24 +34,35 @@ func (s *Store) UpsertDocMeta(meta model.DocMeta) error {
 		meta.CreatedAt = createdAt
 	}
 	meta.UpdatedAt = now
+	if meta.Status == model.StatusVerified && meta.LastVerifiedAt == "" {
+		meta.LastVerifiedAt = now
+	}
 	sources, err := json.Marshal(nonNilStrings(meta.SourceFiles))
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(`INSERT INTO doc_meta(key, status, source_files, basis, module, version, created_at, updated_at)
-		VALUES(?,?,?,?,?,?,?,?)
+	symbols, err := json.Marshal(nonNilStrings(meta.Symbols))
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`INSERT INTO doc_meta(key, status, source_files, basis, module, version, created_at, updated_at, name, kind, symbols, summary, source_version, last_verified_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(key) DO UPDATE SET status=excluded.status, source_files=excluded.source_files,
-		basis=excluded.basis, module=excluded.module, version=excluded.version, updated_at=excluded.updated_at`,
-		meta.Key, meta.Status, string(sources), meta.Basis, meta.Module, meta.Version, meta.CreatedAt, meta.UpdatedAt)
+		basis=excluded.basis, module=excluded.module, version=excluded.version, updated_at=excluded.updated_at,
+		name=excluded.name, kind=excluded.kind, symbols=excluded.symbols, summary=excluded.summary,
+		source_version=excluded.source_version, last_verified_at=excluded.last_verified_at`,
+		meta.Key, meta.Status, string(sources), meta.Basis, meta.Module, meta.Version, meta.CreatedAt, meta.UpdatedAt,
+		meta.Name, meta.Kind, string(symbols), meta.Summary, meta.SourceVersion, meta.LastVerifiedAt)
 	return err
 }
 
 // GetDocMeta 读取一条知识元数据。
 func (s *Store) GetDocMeta(key string) (model.DocMeta, bool, error) {
 	var m model.DocMeta
-	var sources string
-	err := s.db.QueryRow(`SELECT key, status, source_files, basis, module, version, created_at, updated_at FROM doc_meta WHERE key = ?`, key).
-		Scan(&m.Key, &m.Status, &sources, &m.Basis, &m.Module, &m.Version, &m.CreatedAt, &m.UpdatedAt)
+	var sources, symbols string
+	err := s.db.QueryRow(`SELECT key, status, source_files, basis, module, version, created_at, updated_at, name, kind, symbols, summary, source_version, last_verified_at FROM doc_meta WHERE key = ?`, key).
+		Scan(&m.Key, &m.Status, &sources, &m.Basis, &m.Module, &m.Version, &m.CreatedAt, &m.UpdatedAt,
+			&m.Name, &m.Kind, &symbols, &m.Summary, &m.SourceVersion, &m.LastVerifiedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.DocMeta{}, false, nil
 	}
@@ -59,8 +70,12 @@ func (s *Store) GetDocMeta(key string) (model.DocMeta, bool, error) {
 		return model.DocMeta{}, false, err
 	}
 	_ = json.Unmarshal([]byte(sources), &m.SourceFiles)
+	_ = json.Unmarshal([]byte(symbols), &m.Symbols)
 	if m.SourceFiles == nil {
 		m.SourceFiles = []string{}
+	}
+	if m.Symbols == nil {
+		m.Symbols = []string{}
 	}
 	return m, true, nil
 }

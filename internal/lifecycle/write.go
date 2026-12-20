@@ -28,6 +28,12 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 	if err != nil {
 		return WriteOutcome{}, err
 	}
+	if hasOld {
+		before, ok, err := store.GetDocMeta(in.DocKey)
+		if err == nil && ok {
+			_ = store.SaveDocVersion(model.DocVersion{Key: in.DocKey, Version: before.Version, Title: oldDoc.Title, Body: oldDoc.Body, Path: oldDoc.Path, Kind: oldDoc.Kind, Status: before.Status, CreatedAt: before.UpdatedAt})
+		}
+	}
 	oldMeta, hasMeta, err := store.GetDocMeta(in.DocKey)
 	if err != nil {
 		return WriteOutcome{}, err
@@ -63,8 +69,8 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 		return WriteOutcome{}, err
 	}
 	if err := store.UpsertDocMeta(model.DocMeta{
-		Key: in.DocKey, Status: in.Status, SourceFiles: in.SourceFiles,
-		Basis: in.Basis, Module: in.Module,
+		Key: in.DocKey, Name: in.Title, Kind: in.Kind, Status: in.Status, SourceFiles: in.SourceFiles,
+		Basis: in.Basis, Module: in.Module, Symbols: in.Symbols, Summary: in.Summary,
 	}); err != nil {
 		return WriteOutcome{}, err
 	}
@@ -73,6 +79,7 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 		return WriteOutcome{}, err
 	}
 	nextVersion := newMeta.Version
+	_ = store.SaveDocVersion(model.DocVersion{Key: in.DocKey, Version: nextVersion, Title: in.Title, Body: in.Body, Path: path, Kind: in.Kind, Status: in.Status})
 	if err := store.AppendLog(model.KnowledgeLog{
 		DocKey: in.DocKey, Action: action, OldVersion: oldVersion, NewVersion: nextVersion,
 		Source: actor, CommitHash: commitHash, Reason: in.Basis, Status: in.Status, Actor: actor,

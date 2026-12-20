@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
@@ -63,45 +63,80 @@ func (s *Store) migrate() error {
 		return err
 	}
 	defer tx.Rollback()
-	stmts := []string{
-		`CREATE TABLE IF NOT EXISTS files(
-			path TEXT PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL,
-			mod_time INTEGER NOT NULL, language TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS workspaces(
-			workspace_id TEXT PRIMARY KEY, path TEXT NOT NULL, created_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS sessions(
-			session_id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, created_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS docs(
-			key TEXT PRIMARY KEY, kind TEXT NOT NULL, path TEXT NOT NULL,
-			title TEXT NOT NULL, body TEXT NOT NULL, tokens TEXT NOT NULL)`,
-		`CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
-			title, body, tokens, key UNINDEXED, tokenize='unicode61')`,
-		`CREATE TABLE IF NOT EXISTS doc_meta(
-			key TEXT PRIMARY KEY, status TEXT NOT NULL, source_files TEXT NOT NULL,
-			basis TEXT NOT NULL, module TEXT NOT NULL, version INTEGER NOT NULL,
-			created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS knowledge_log(
-			id INTEGER PRIMARY KEY AUTOINCREMENT, doc_key TEXT NOT NULL, action TEXT NOT NULL,
-			old_version INTEGER NOT NULL, new_version INTEGER NOT NULL, source TEXT NOT NULL,
-			commit_hash TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT '',
-			created_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS graph_nodes(
-			id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL,
-			language TEXT NOT NULL DEFAULT '', start_line INTEGER NOT NULL, end_line INTEGER NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS graph_edges(
-			id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT NOT NULL, dst TEXT NOT NULL,
-			rel_type TEXT NOT NULL, source_path TEXT NOT NULL, start_line INTEGER NOT NULL,
-			end_line INTEGER NOT NULL, evidence_type TEXT NOT NULL, confidence TEXT NOT NULL,
-			created_at TEXT NOT NULL)`,
-		`CREATE TABLE IF NOT EXISTS knowledge_conflicts(
-			id INTEGER PRIMARY KEY AUTOINCREMENT, doc_key TEXT NOT NULL, kind TEXT NOT NULL,
-			reason TEXT NOT NULL, old_evidence TEXT NOT NULL, new_evidence TEXT NOT NULL,
-			status TEXT NOT NULL, created_at TEXT NOT NULL)`,
+	if ver < 1 {
+		for _, stmt := range []string{
+			`CREATE TABLE IF NOT EXISTS files(
+				path TEXT PRIMARY KEY, hash TEXT NOT NULL, size INTEGER NOT NULL,
+				mod_time INTEGER NOT NULL, language TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS workspaces(
+				workspace_id TEXT PRIMARY KEY, path TEXT NOT NULL, created_at TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS sessions(
+				session_id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, created_at TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS docs(
+				key TEXT PRIMARY KEY, kind TEXT NOT NULL, path TEXT NOT NULL,
+				title TEXT NOT NULL, body TEXT NOT NULL, tokens TEXT NOT NULL)`,
+			`CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
+				title, body, tokens, key UNINDEXED, tokenize='unicode61')`,
+		} {
+			if _, err := tx.Exec(stmt); err != nil {
+				return fmt.Errorf("初始化项目库失败: %w", err)
+			}
+		}
 	}
-	for _, stmt := range stmts {
-		if _, err := tx.Exec(stmt); err != nil {
-			return fmt.Errorf("初始化项目库失败: %w", err)
+	if ver < 2 {
+		for _, stmt := range []string{
+			`CREATE TABLE IF NOT EXISTS doc_meta(
+				key TEXT PRIMARY KEY, status TEXT NOT NULL, source_files TEXT NOT NULL,
+				basis TEXT NOT NULL, module TEXT NOT NULL, version INTEGER NOT NULL,
+				created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS knowledge_log(
+				id INTEGER PRIMARY KEY AUTOINCREMENT, doc_key TEXT NOT NULL, action TEXT NOT NULL,
+				old_version INTEGER NOT NULL, new_version INTEGER NOT NULL, source TEXT NOT NULL,
+				commit_hash TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+				status TEXT NOT NULL DEFAULT '', actor TEXT NOT NULL DEFAULT '',
+				created_at TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS graph_nodes(
+				id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL,
+				language TEXT NOT NULL DEFAULT '', start_line INTEGER NOT NULL, end_line INTEGER NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS graph_edges(
+				id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT NOT NULL, dst TEXT NOT NULL,
+				rel_type TEXT NOT NULL, source_path TEXT NOT NULL, start_line INTEGER NOT NULL,
+				end_line INTEGER NOT NULL, evidence_type TEXT NOT NULL, confidence TEXT NOT NULL,
+				created_at TEXT NOT NULL)`,
+			`CREATE TABLE IF NOT EXISTS knowledge_conflicts(
+				id INTEGER PRIMARY KEY AUTOINCREMENT, doc_key TEXT NOT NULL, kind TEXT NOT NULL,
+				reason TEXT NOT NULL, old_evidence TEXT NOT NULL, new_evidence TEXT NOT NULL,
+				status TEXT NOT NULL, created_at TEXT NOT NULL)`,
+		} {
+			if _, err := tx.Exec(stmt); err != nil {
+				return fmt.Errorf("初始化项目库失败: %w", err)
+			}
+		}
+	}
+	if ver < 3 {
+		for _, stmt := range []string{
+			`ALTER TABLE doc_meta ADD COLUMN name TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE doc_meta ADD COLUMN kind TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE doc_meta ADD COLUMN symbols TEXT NOT NULL DEFAULT '[]'`,
+			`ALTER TABLE doc_meta ADD COLUMN summary TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE doc_meta ADD COLUMN source_version TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE doc_meta ADD COLUMN last_verified_at TEXT NOT NULL DEFAULT ''`,
+			`CREATE TABLE IF NOT EXISTS doc_versions(
+				key TEXT NOT NULL, version INTEGER NOT NULL, title TEXT NOT NULL,
+				body TEXT NOT NULL, path TEXT NOT NULL, kind TEXT NOT NULL,
+				status TEXT NOT NULL, created_at TEXT NOT NULL,
+				PRIMARY KEY (key, version))`,
+			`CREATE TABLE IF NOT EXISTS module_meta(
+				module_id TEXT PRIMARY KEY, title TEXT NOT NULL, scope TEXT NOT NULL,
+				dir_name TEXT NOT NULL DEFAULT '', key_files TEXT NOT NULL DEFAULT '[]',
+				symbols TEXT NOT NULL DEFAULT '[]', depends_on TEXT NOT NULL DEFAULT '[]',
+				depended_by TEXT NOT NULL DEFAULT '[]', cards TEXT NOT NULL DEFAULT '[]',
+				pages TEXT NOT NULL DEFAULT '[]', last_change TEXT NOT NULL DEFAULT '',
+				updated_at TEXT NOT NULL)`,
+		} {
+			if _, err := tx.Exec(stmt); err != nil {
+				return fmt.Errorf("升级项目库到 v3 失败: %w", err)
+			}
 		}
 	}
 	if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, schemaVersion)); err != nil {
