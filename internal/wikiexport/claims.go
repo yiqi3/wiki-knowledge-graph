@@ -20,7 +20,11 @@ func (p Prompt) ambiguousMethod(s articleSection) bool {
 		if ref < 1 || ref > len(p.Excerpts) {
 			continue
 		}
-		m := methodDecl.FindStringSubmatch(p.Excerpts[ref-1].Code)
+		ex := p.Excerpts[ref-1]
+		if strings.Contains(s.Text, "返回空切片") && (strings.Contains(ex.Code, "return nil,") || strings.Contains(ex.Tail, "return nil,")) {
+			return true
+		}
+		m := methodDecl.FindStringSubmatch(ex.Code)
 		if m == nil {
 			continue
 		}
@@ -36,7 +40,7 @@ func (p Prompt) ambiguousMethod(s articleSection) bool {
 func (p Prompt) flagged(doc *article) string {
 	var ids []string
 	for i, s := range doc.Sections {
-		if p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
+		if (i == 5 && p.mixedCosts(s)) || p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
 			ids = append(ids, strconv.Itoa(i+1))
 			continue
 		}
@@ -48,4 +52,26 @@ func (p Prompt) flagged(doc *article) string {
 		}
 	}
 	return strings.Join(ids, ",")
+}
+
+// 同名包的多份截断摘要容易被拼接成一条虚构的执行路径。每个包只选一个分组说明成本。
+func (p Prompt) mixedCosts(s articleSection) bool {
+	if !p.Overview {
+		return false
+	}
+	seen := map[string]int{}
+	for _, id := range s.Refs {
+		if id < 1 || id > len(p.Excerpts) {
+			continue
+		}
+		ex := p.Excerpts[id-1]
+		if ex.Package == "" || !strings.Contains(ex.Summary, "…") {
+			continue
+		}
+		if prev := seen[ex.Package]; prev != 0 && prev != id {
+			return true
+		}
+		seen[ex.Package] = id
+	}
+	return false
 }

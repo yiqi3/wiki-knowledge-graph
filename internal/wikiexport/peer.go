@@ -27,9 +27,12 @@ func (p Prompt) ReviewInput() Prompt {
 	}
 	section := doc.Sections[p.Focus-1]
 	selected, _ := json.Marshal(correction{p.Focus, section.Text, section.Refs})
-	out := Prompt{Focus: p.Focus, Candidate: selected}
+	out := Prompt{Focus: p.Focus, Candidate: selected, Overview: p.Overview}
 	for _, ex := range p.Excerpts {
 		if slices.Contains(section.Refs, ex.ID) {
+			if p.Overview && ex.module != nil && ex.module.article != nil {
+				ex.Summary = ex.module.article.Sections[p.Focus-1].Text
+			}
 			out.Excerpts = append(out.Excerpts, ex)
 		}
 	}
@@ -153,7 +156,7 @@ func reviewStage(ctx context.Context, units []*unit, next *manifest, o Options, 
 			r.ReusedChecks++
 			continue
 		}
-		if !p.Overview && issues != "" && d.Audit == stamp(d, o.PeerID) {
+		if (!p.Overview || issues == "6") && issues != "" && d.Audit == stamp(d, o.PeerID) {
 			p.Focus, _ = strconv.Atoi(issues[:1])
 		} else if issues != "" {
 			p.Format = "须修订的节号为 " + issues + "。删除无测量依据的性能定性、主次排序和栈堆放置断言，改写为可见操作和分支条件。"

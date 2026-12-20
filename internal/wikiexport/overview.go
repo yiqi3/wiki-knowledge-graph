@@ -2,6 +2,7 @@ package wikiexport
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -27,6 +28,20 @@ type overviewPlan struct {
 
 func (o *overviewPlan) prompt() Prompt {
 	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links, Format: "七项，每项字数约120，每项只选最直接的1至6个整数编号。第四项只使用引用组的 package 和 entry 给出的公开函数，写成包名.函数名，禁止额外写包名.类型名，参数用中文解释，不复述类型签名。类型写字节切片，不出现半角方括号、反引号、尖括号。各组摘要可能截断，不能将省略内容视为事实。成本仅列举有完整依据的具体函数和分支，保留数值类型、条件与范围，不把单个入口推广到整包，不推断主要瓶颈。"}
+}
+
+// 续跑时给出与校验器相同的入口及编号，避免同包的多个分组互相借用引用。
+func (p Prompt) guidedStart() Prompt {
+	for _, s := range p.Excerpts {
+		if s.Test || s.Package == "" || s.Entry == "" {
+			continue
+		}
+		name, _, _ := strings.Cut(strings.TrimPrefix(s.Entry, "func "), "(")
+		name, _, _ = strings.Cut(name, "[")
+		p.Format += fmt.Sprintf(" 第四项只写 %s.%s 这一项的具体用法，第四项 refs 只填 [%d]。其余项覆盖不同的生产组，避免编写任何类型签名。", s.Package, name, s.ID)
+		break
+	}
+	return p
 }
 
 func (m *unit) sourcePairs() [][2]string {

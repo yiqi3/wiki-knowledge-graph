@@ -153,7 +153,10 @@ func (c *catalog) drafts(ctx context.Context, old manifest, next *manifest, o Op
 func dispatchTasks(ctx context.Context, tasks []task, next *manifest, o Options, r *Result) error {
 	return parallelJobs(ctx, tasks, o.Workers, func(job task) (string, bool) {
 		// 续跑只补缺稿，优先用短输入保留编号和入口，复核仍使用原始片段。
-		if len(o.pending) > 0 && o.Peer != nil && !job.input.Overview && len(job.input.Excerpts) > 0 {
+		if len(o.pending) > 0 && o.Peer != nil && len(job.input.Excerpts) > 0 {
+			if job.input.Overview {
+				return o.Author(ctx, job.input.guidedStart())
+			}
 			return o.Author(ctx, job.input.Compact())
 		}
 		return o.Author(ctx, job.input)

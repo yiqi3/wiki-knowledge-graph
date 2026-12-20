@@ -11,6 +11,23 @@ import (
 
 const allChecked = `{"checked":[1,2,3,4,5,6,7],"changes":[]}`
 
+func TestPeerDisambiguatesCosts(t *testing.T) {
+	p := Prompt{Overview: true, Excerpts: []snippet{{ID: 1, Package: "a", Summary: "前半…"}, {ID: 2, Package: "a", Summary: "另一半…"}, {ID: 3, Package: "b", Summary: "第三组…"}}}
+	if !p.mixedCosts(articleSection{Refs: []int{1, 2}}) || p.mixedCosts(articleSection{Refs: []int{1, 3}}) {
+		t.Fatal("同名包的截断片段应分开")
+	}
+}
+
+func TestGuidedStartAndNilEvidence(t *testing.T) {
+	p := Prompt{Excerpts: []snippet{{ID: 1, Test: true, Package: "sample", Entry: "func Test()"}, {ID: 2, Package: "reader", Entry: "func Load[T any]() T", Code: "func Load(){return nil, err}"}}}
+	if got := p.guidedStart().Format; !strings.Contains(got, "reader.Load") || !strings.Contains(got, "[2]") || strings.Contains(got, "sample") || p.Format != "" {
+		t.Fatal(got)
+	}
+	if !p.ambiguousMethod(articleSection{Text: "失败时返回空切片", Refs: []int{2}}) {
+		t.Fatal("应区分 nil 与空切片")
+	}
+}
+
 func TestPeerGoUnitsAndMethod(t *testing.T) {
 	p := Prompt{Excerpts: []snippet{{ID: 1, Code: "func (s *Stream) Read() int {"}}}
 	d := &article{Sections: []articleSection{
