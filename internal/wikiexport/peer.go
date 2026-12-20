@@ -83,10 +83,43 @@ func (p Prompt) Revise(raw string) (string, bool) {
 
 func (p Prompt) approved(doc *article) (string, bool) {
 	data, err := json.Marshal(doc)
-	if err != nil || doc.flagged() != "" || !p.Valid(string(data)) {
+	check := doc
+	if p.Focus > 0 {
+		check = &article{Sections: doc.Sections[p.Focus-1 : p.Focus]}
+	}
+	if err != nil || p.flagged(check) != "" || !p.Valid(string(data)) {
 		return "", false
 	}
 	return string(data), true
+}
+
+// 同篇稿件的局部补审串行合并，每节至多发起一个任务。所有命中项消除后才能更新复核记录。
+func (p Prompt) repairAudited(ctx context.Context, peer Author) (string, bool) {
+	doc := p.parseArticle(string(p.Candidate))
+	if doc == nil {
+		return "", false
+	}
+	for _, n := range strings.Split(p.flagged(doc), ",") {
+		p.Focus, _ = strconv.Atoi(n)
+		if p.Focus < 1 || ctx.Err() != nil {
+			return "", false
+		}
+		reply, ok := peer(ctx, p)
+		if !ok {
+			return "", false
+		}
+		updated, ok := p.Revise(reply)
+		if !ok {
+			return "", false
+		}
+		p.Candidate = json.RawMessage(updated)
+	}
+	p.Focus = 0
+	doc = p.parseArticle(string(p.Candidate))
+	if doc == nil {
+		return "", false
+	}
+	return p.approved(doc)
 }
 
 func stamp(d Draft, peer string) string {
@@ -115,13 +148,13 @@ func reviewStage(ctx context.Context, units []*unit, next *manifest, o Options, 
 		if doc == nil {
 			return errors.New("复核缺少有效的原稿引用")
 		}
-		issues := doc.flagged()
+		issues := p.flagged(doc)
 		if issues == "" && d.Audit == stamp(d, o.PeerID) {
 			r.ReusedChecks++
 			continue
 		}
-		if !p.Overview && len(issues) == 1 && d.Audit == stamp(d, o.PeerID) {
-			p.Focus, _ = strconv.Atoi(issues)
+		if !p.Overview && issues != "" && d.Audit == stamp(d, o.PeerID) {
+			p.Focus, _ = strconv.Atoi(issues[:1])
 		} else if issues != "" {
 			p.Format = "须修订的节号为 " + issues + "。删除无测量依据的性能定性、主次排序和栈堆放置断言，改写为可见操作和分支条件。"
 		}
@@ -130,6 +163,9 @@ func reviewStage(ctx context.Context, units []*unit, next *manifest, o Options, 
 	}
 	err := parallelJobs(ctx, jobs, o.Workers, func(job task) (string, bool) {
 		evidence := job.input
+		if evidence.Focus != 0 {
+			return evidence.repairAudited(ctx, o.Peer)
+		}
 		// 已有首稿只缺复核时保留全部编号和尾部，避免再次提交相同的长请求。
 		if prior, ok := o.pending[job.id]; ok && !evidence.Overview && prior.Source == job.key && prior.Provider == o.Provider {
 			evidence = evidence.Compact()

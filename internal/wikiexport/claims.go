@@ -2,6 +2,7 @@ package wikiexport
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -10,9 +11,35 @@ import (
 var unfoundedCost = regexp.MustCompile(`高性能|低依赖|零分配|零开销|在栈上|用栈上|栈上分配|分配在堆上|只分配|仅分配|(?:性能|耗时|开销|成本)(?:瓶颈|主要来自|主要在)|必然复用|不会扩容`)
 var uncertainCost = regexp.MustCompile(`无法|未能|不能|不足以|不保证|待验证|未证明|不代表|是否|不确定|不能据此|有待|需验证`)
 
-func (doc *article) flagged() string {
+var methodDecl = regexp.MustCompile(`^func\s*\([^)]+\)\s*([A-Z][A-Za-z_0-9]*)\s*\(`)
+var ambiguousMeasure = regexp.MustCompile(`字符长度|(?:做|执行|产生|发生|进行)(?:一次|两次|[0-9]+次)[^，。；]{0,6}分配`)
+
+// 接口和实现方法常只差 r 或 er。不能把某个实现的具体操作写成接口的统一行为。
+func (p Prompt) ambiguousMethod(s articleSection) bool {
+	for _, ref := range s.Refs {
+		if ref < 1 || ref > len(p.Excerpts) {
+			continue
+		}
+		m := methodDecl.FindStringSubmatch(p.Excerpts[ref-1].Code)
+		if m == nil {
+			continue
+		}
+		role := strings.TrimSuffix(m[1], "e") + "er"
+		words := identifier.FindAllString(s.Text, -1)
+		if slices.Contains(words, role) && !slices.Contains(words, m[1]) {
+			return true
+		}
+	}
+	return false
+}
+
+func (p Prompt) flagged(doc *article) string {
 	var ids []string
 	for i, s := range doc.Sections {
+		if p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
+			ids = append(ids, strconv.Itoa(i+1))
+			continue
+		}
 		for _, part := range strings.FieldsFunc(s.Text, func(r rune) bool { return strings.ContainsRune("。；，！？", r) }) {
 			if unfoundedCost.MatchString(part) && !uncertainCost.MatchString(part) {
 				ids = append(ids, strconv.Itoa(i+1))

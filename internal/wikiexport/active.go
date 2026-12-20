@@ -45,5 +45,6 @@ func (m *unit) buildNotes() string {
 	if tests+excluded+conditional == 0 {
 		return ""
 	}
-	return fmt.Sprintf("### 构建范围\n\n按 %s/%s 与 %s 默认条件分析。测试文件 %d 个，另排除 %d 个文件，满足条件的生产文件 %d 个。索引保留其他构建的源码。\n\n%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version(), tests, excluded, conditional, strings.Join(lines, "\n"))
+	active := len(m.Files) - tests - excluded
+	return fmt.Sprintf("### 构建范围\n\n按 %s/%s 与 %s 默认条件分析。生产文件 %d 个，其中 %d 个带生效的构建条件。测试文件 %d 个，另排除 %d 个文件。索引保留其他构建的源码。\n\n%s\n", runtime.GOOS, runtime.GOARCH, runtime.Version(), active, conditional, tests, excluded, strings.Join(lines, "\n"))
 }

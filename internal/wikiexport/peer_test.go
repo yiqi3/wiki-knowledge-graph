@@ -2,6 +2,7 @@ package wikiexport
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -9,6 +10,30 @@ import (
 )
 
 const allChecked = `{"checked":[1,2,3,4,5,6,7],"changes":[]}`
+
+func TestPeerGoUnitsAndMethod(t *testing.T) {
+	p := Prompt{Excerpts: []snippet{{ID: 1, Code: "func (s *Stream) Read() int {"}}}
+	d := &article{Sections: []articleSection{
+		{Text: "Reader 先检查指针。", Refs: []int{1}},
+		{Text: "Reader 的具体实现 Stream.Read 先检查指针。", Refs: []int{1}},
+		{Text: "按字符长度处理。"},
+		{Text: "每次调用做一次内存分配。"},
+		{Text: "按字节长度检查。"},
+	}}
+	if got := p.flagged(d); got != "1,3,4" {
+		t.Fatal(got)
+	}
+}
+
+func TestBuildNotesCountsAllActiveFiles(t *testing.T) {
+	m := unit{Files: []*source{{}, {}, {Test: true}, {}, {}}}
+	m.Files[3].Build.Condition = "go1.20"
+	m.Files[3].Build.Active = true
+	m.Files[4].Build.Ignored = true
+	if !strings.Contains(m.buildNotes(), "生产文件 3 个，其中 1 个带生效的构建条件。测试文件 1 个，另排除 1 个文件") {
+		t.Fatal(m.buildNotes())
+	}
+}
 
 func TestPeerRejectsBrokenPatches(t *testing.T) {
 	p := Prompt{Excerpts: []snippet{{ID: 1}}, Candidate: []byte(report("演示模块", 1))}
@@ -154,5 +179,18 @@ func TestPeerFocusLocksOtherSections(t *testing.T) {
 	}
 	if _, ok := p.Revise(`{"section":1,"text":"声明局部数组。","refs":[1]}`); !ok {
 		t.Fatal("正确的局部修正被拒绝")
+	}
+}
+
+func TestPeerMultipleCorrections(t *testing.T) {
+	p := Prompt{Excerpts: []snippet{{ID: 1}}, Candidate: []byte(strings.Replace(report("模块", 1), "调用 Run 读取输入并检查返回错误。", "在栈上分配。", 2))}
+	calls := 0
+	peer := func(_ context.Context, input Prompt) (string, bool) {
+		calls++
+		return fmt.Sprintf(`{"section":%d,"text":"声明局部变量。","refs":[1]}`, input.Focus), true
+	}
+	got, ok := p.repairAudited(t.Context(), peer)
+	if !ok || calls != 2 || strings.Count(got, "声明局部变量。") != 2 {
+		t.Fatal(ok, calls)
 	}
 }
