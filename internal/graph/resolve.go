@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"go/token"
 	pathpkg "path"
 	"strconv"
 
@@ -28,8 +29,16 @@ func resolveCalls(calls []callRef, language, path string, symbols map[string][]m
 		if c.targetDir == "" && len(local) > 0 {
 			candidates = local
 		}
+		// 未导出的 Go 名称只在所属包可见。未知接收者也不能跨目录绑定私有同名符号。
+		target := c.targetDir
+		if language == "go" && !token.IsExported(c.callee) {
+			if target != "" && target != pathpkg.Dir(path) {
+				continue
+			}
+			target = pathpkg.Dir(path)
+		}
 		for _, dst := range candidates {
-			if dst.Language != language || c.targetDir != "" && pathpkg.Dir(dst.Path) != c.targetDir {
+			if dst.Language != language || target != "" && pathpkg.Dir(dst.Path) != target {
 				continue
 			}
 			key := c.callerID + "|" + dst.ID + "|" + RelCalls + "|" + path + "|" + strconv.Itoa(c.line)
