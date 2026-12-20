@@ -14,15 +14,16 @@ type changeSet struct {
 	added     []model.FileEntry
 	modified  []model.FileEntry
 	removed   []string
+	refreshed []model.FileEntry
 	unchanged int
 }
 
 // classify 按路径与哈希比对；哈希相同视为未变，不读文件也不重解析图谱。
 func classify(stored, entries []model.FileEntry) changeSet {
-	known := make(map[string]string, len(stored))
+	known := make(map[string]model.FileEntry, len(stored))
 	for _, f := range stored {
 		if p := normalizePath(f.Path); p != "" {
-			known[p] = f.Hash
+			known[p] = f
 		}
 	}
 	set := changeSet{entries: make([]model.FileEntry, 0, len(entries))}
@@ -36,12 +37,15 @@ func classify(stored, entries []model.FileEntry) changeSet {
 		f := raw
 		f.Path = path
 		set.entries = append(set.entries, f)
-		oldHash, ok := known[path]
+		old, ok := known[path]
 		if !ok {
 			set.added = append(set.added, f)
 			continue
 		}
-		if oldHash == f.Hash && f.Hash != "" {
+		if old.Hash == f.Hash && f.Hash != "" {
+			if old != f {
+				set.refreshed = append(set.refreshed, f)
+			}
 			set.unchanged++
 			continue
 		}
@@ -58,8 +62,7 @@ func classify(stored, entries []model.FileEntry) changeSet {
 
 // normalizePath 统一为正斜杠相对路径；越界或非相对路径返回空串，避免入库。
 func normalizePath(p string) string {
-	p = strings.TrimSpace(p)
-	if p == "" {
+	if !filepath.IsLocal(p) {
 		return ""
 	}
 	p = filepath.ToSlash(filepath.Clean(filepath.FromSlash(p)))

@@ -11,7 +11,7 @@ import (
 
 // ListFiles 返回全部已索引文件。
 func (s *Store) ListFiles() ([]model.FileEntry, error) {
-	rows, err := s.db.Query(`SELECT path, hash, size, mod_time, language FROM files ORDER BY path`)
+	rows, err := s.db.Query(`SELECT path, hash, size, mod_time, git_oid, language FROM files ORDER BY path`)
 	if err != nil {
 		return nil, err
 	}
@@ -19,7 +19,7 @@ func (s *Store) ListFiles() ([]model.FileEntry, error) {
 	list := make([]model.FileEntry, 0)
 	for rows.Next() {
 		var f model.FileEntry
-		if err := rows.Scan(&f.Path, &f.Hash, &f.Size, &f.ModTime, &f.Language); err != nil {
+		if err := rows.Scan(&f.Path, &f.Hash, &f.Size, &f.ModTime, &f.GitOID, &f.Language); err != nil {
 			return nil, err
 		}
 		list = append(list, f)
@@ -30,8 +30,8 @@ func (s *Store) ListFiles() ([]model.FileEntry, error) {
 // GetFile 按相对路径读取一条文件记录。
 func (s *Store) GetFile(path string) (model.FileEntry, bool, error) {
 	var f model.FileEntry
-	err := s.db.QueryRow(`SELECT path, hash, size, mod_time, language FROM files WHERE path = ?`, path).
-		Scan(&f.Path, &f.Hash, &f.Size, &f.ModTime, &f.Language)
+	err := s.db.QueryRow(`SELECT path, hash, size, mod_time, git_oid, language FROM files WHERE path = ?`, path).
+		Scan(&f.Path, &f.Hash, &f.Size, &f.ModTime, &f.GitOID, &f.Language)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.FileEntry{}, false, nil
 	}
@@ -47,9 +47,9 @@ func (s *Store) UpsertFiles(files []model.FileEntry) error {
 		return nil
 	}
 	return s.write(func(tx *sql.Tx) error {
-		stmt, err := tx.Prepare(`INSERT INTO files(path, hash, size, mod_time, language) VALUES(?,?,?,?,?)
+		stmt, err := tx.Prepare(`INSERT INTO files(path, hash, size, mod_time, git_oid, language) VALUES(?,?,?,?,?,?)
 		ON CONFLICT(path) DO UPDATE SET hash=excluded.hash, size=excluded.size,
-		mod_time=excluded.mod_time, language=excluded.language`)
+		mod_time=excluded.mod_time, git_oid=excluded.git_oid, language=excluded.language`)
 		if err != nil {
 			return err
 		}
@@ -58,7 +58,7 @@ func (s *Store) UpsertFiles(files []model.FileEntry) error {
 			if f.Path == "" {
 				return errors.New("文件路径不能为空")
 			}
-			if _, err := stmt.Exec(f.Path, f.Hash, f.Size, f.ModTime, f.Language); err != nil {
+			if _, err := stmt.Exec(f.Path, f.Hash, f.Size, f.ModTime, f.GitOID, f.Language); err != nil {
 				return fmt.Errorf("写入文件记录失败: %w", err)
 			}
 		}

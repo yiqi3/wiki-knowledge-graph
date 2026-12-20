@@ -45,7 +45,7 @@ func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResu
 	}
 }
 
-func handleIndex(_ context.Context, deps Deps, in indexInput) (*mcp.CallToolResult, any, error) {
+func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolResult, any, error) {
 	p, store, reg, err := openProject(deps.Config, in.ProjectID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
@@ -59,15 +59,16 @@ func handleIndex(_ context.Context, deps Deps, in indexInput) (*mcp.CallToolResu
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs)}), nil, nil
 	case "incremental":
 		before, _ := store.ListFiles()
-		if err := scanInto(deps, p, store); err != nil {
+		stats, err := scanInto(ctx, deps, p, store)
+		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
 		after, _ := store.ListFiles()
 		docs, _ := store.ListDocs()
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental"}), nil, nil
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental", "scan": stats}), nil, nil
 	case "full", "rebuild":
 		before, _ := store.ListFiles()
-		entries, err := scanEntries(deps, p)
+		entries, err := newScanner(deps).ScanContext(ctx, p.RepoRoot)
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}

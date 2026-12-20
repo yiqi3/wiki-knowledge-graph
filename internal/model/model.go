@@ -36,6 +36,7 @@ const (
 
 // FileEntry 是扫描结果的一条源码文件记录。
 type FileEntry struct {
+	GitOID   string `json:"-"`
 	Path     string `json:"path"`
 	Hash     string `json:"hash"`
 	Size     int64  `json:"size"`

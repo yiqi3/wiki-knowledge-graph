@@ -17,15 +17,15 @@ func Run(ctx context.Context, name string, args []string, stdout, stderr io.Writ
 	case "init":
 		return runInit(args, stdout, stderr)
 	case "scan":
-		return runScan(args, stdout, stderr)
+		return runScan(ctx, args, stdout, stderr)
 	case "index":
-		return runIndex(args, stdout, stderr)
+		return runIndex(ctx, args, stdout, stderr)
 	case "migrate":
 		return runMigrate(args, stdout, stderr)
 	case "check":
 		return runCheck(args, stdout, stderr)
 	case "sync":
-		return runSync(args, stdout, stderr)
+		return runSync(ctx, args, stdout, stderr)
 	case "serve":
 		return runServe(ctx, args, stdout, stderr)
 	case "web":

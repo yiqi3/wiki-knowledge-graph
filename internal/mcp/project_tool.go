@@ -8,12 +8,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/incremental"
-	"repo-wiki/internal/model"
+
 	"repo-wiki/internal/scanner"
 	"repo-wiki/internal/storage"
 )
 
-func handleProject(_ context.Context, deps Deps, in projectInput) (*mcp.CallToolResult, any, error) {
+func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallToolResult, any, error) {
 	reg, err := openRegistry(deps.Config)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
@@ -53,8 +53,10 @@ func handleProject(_ context.Context, deps Deps, in projectInput) (*mcp.CallTool
 		}
 		defer reg2.Close()
 		defer store.Close()
+		var stats scanner.Stats
 		if in.Action == "scan" {
-			if err := scanInto(deps, p, store); err != nil {
+			stats, err = scanInto(ctx, deps, p, store)
+			if err != nil {
 				return errResult(err.Error()), nil, nil
 			}
 		}
@@ -67,6 +69,9 @@ func handleProject(_ context.Context, deps Deps, in projectInput) (*mcp.CallTool
 			return errResult(err.Error()), nil, nil
 		}
 		out := map[string]any{"project_id": p.ProjectID, "name": p.Name, "files": len(files), "docs": len(docs)}
+		if in.Action == "scan" {
+			out["scan"] = stats
+		}
 		if !deps.HTTPMode {
 			out["repo_root"] = p.RepoRoot
 		}
@@ -76,21 +81,21 @@ func handleProject(_ context.Context, deps Deps, in projectInput) (*mcp.CallTool
 	}
 }
 
-func scanInto(deps Deps, p storage.Project, store *storage.Store) error {
-	entries, err := scanEntries(deps, p)
+func scanInto(ctx context.Context, deps Deps, p storage.Project, store *storage.Store) (scanner.Stats, error) {
+	previous, err := store.ListFiles()
 	if err != nil {
-		return err
+		return scanner.Stats{}, err
+	}
+	entries, stats, err := newScanner(deps).ScanIncremental(ctx, p.RepoRoot, previous)
+	if err != nil {
+		return stats, err
 	}
 	_, err = incremental.Sync(store, p.RepoRoot, entries)
-	return err
+	return stats, err
 }
 
-func scanEntries(deps Deps, p storage.Project) ([]model.FileEntry, error) {
-	sc := scanner.New(scanner.Options{
-		ExtraIgnoreDirs: deps.Config.Scan.ExtraIgnoreDirs,
-		MaxFileBytes:    deps.Config.Scan.MaxFileBytes,
-	})
-	return sc.Scan(p.RepoRoot)
+func newScanner(deps Deps) *scanner.Scanner {
+	return scanner.New(scanner.Options{ExtraIgnoreDirs: deps.Config.Scan.ExtraIgnoreDirs, MaxFileBytes: deps.Config.Scan.MaxFileBytes})
 }
 
 func mustJSON(v any) *mcp.CallToolResult {

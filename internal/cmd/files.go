@@ -2,6 +2,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"io"
 	"path/filepath"
@@ -39,7 +40,7 @@ func runInit(args []string, stdout, stderr io.Writer) error {
 }
 
 // scanAndStore 扫描项目并增量同步：未变文件不重读、不重建文档、不重解析图谱。
-func scanAndStore(cfgPath, projectID, repo string, stdout, stderr io.Writer) error {
+func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, stderr io.Writer) error {
 	c := commonFlags{configPath: cfgPath, project: projectID, repo: repo}
 	cfg, err := c.load()
 	if err != nil {
@@ -62,42 +63,46 @@ func scanAndStore(cfgPath, projectID, repo string, stdout, stderr io.Writer) err
 		ExtraIgnoreDirs: cfg.Scan.ExtraIgnoreDirs,
 		MaxFileBytes:    cfg.Scan.MaxFileBytes,
 	})
-	entries, err := sc.Scan(p.RepoRoot)
-	if err != nil {
-		return err
-	}
 	store, err := storage.OpenProjectStore(dataDir, p.ProjectID)
 	if err != nil {
 		return err
 	}
 	defer store.Close()
+	previous, err := store.ListFiles()
+	if err != nil {
+		return err
+	}
+	entries, stats, err := sc.ScanIncremental(ctx, p.RepoRoot, previous)
+	if err != nil {
+		return err
+	}
 	result, err := incremental.Sync(store, p.RepoRoot, entries)
 	if err != nil {
 		return err
 	}
 	return printJSON(stdout, map[string]any{
-		"project_id": p.ProjectID, "sync": result,
+		"project_id": p.ProjectID, "sync": result, "scan": stats,
 	})
 }
 
-func runScan(args []string, stdout, stderr io.Writer) error {
+func runScan(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := newFlagSet("scan", stderr)
 	var c commonFlags
 	addCommonFlags(fs, &c)
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	return scanAndStore(c.configPath, c.project, c.repo, stdout, stderr)
+	return scanAndStore(ctx, c.configPath, c.project, c.repo, stdout, stderr)
 }
 
-func runIndex(args []string, stdout, stderr io.Writer) error {
+func runIndex(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	fs := newFlagSet("index", stderr)
 	var c commonFlags
 	addCommonFlags(fs, &c)
 	if err := parseFlags(fs, args); err != nil {
 		return err
 	}
-	return scanAndStore(c.configPath, c.project, c.repo, stdout, stderr)
+	return scanAndStore(ctx, c.configPath, c.project, c.repo, stdout, stderr)
 }
 
 func runMigrate(args []string, stdout, stderr io.Writer) error {

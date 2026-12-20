@@ -2,6 +2,7 @@
 package scanner
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -37,6 +38,9 @@ func New(opts Options) *Scanner {
 // Scan 返回 root 下命中的源码文件，按相对路径升序排列。
 // root 不存在、无法解析或不是目录时返回错误；遍历中子条目级的权限/读取错误跳过该条目。
 func (s *Scanner) Scan(root string) ([]model.FileEntry, error) {
+	return s.ScanContext(context.Background(), root)
+}
+func (s *Scanner) ScanContext(ctx context.Context, root string) ([]model.FileEntry, error) {
 	realRoot, err := resolveRoot(root)
 	if err != nil {
 		return nil, err
@@ -54,6 +58,9 @@ func (s *Scanner) Scan(root string) ([]model.FileEntry, error) {
 				return fs.SkipDir
 			}
 			return nil
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 		if path == realRoot {
 			return nil
@@ -86,6 +93,9 @@ func (s *Scanner) Scan(root string) ([]model.FileEntry, error) {
 		}
 		return nil
 	})
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 	if walkErr != nil {
 		return nil, errors.New("遍历扫描根失败")
 	}

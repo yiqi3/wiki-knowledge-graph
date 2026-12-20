@@ -59,6 +59,9 @@ func syncEntries(store *storage.Store, repoRoot string, entries []model.FileEntr
 		FilesAdded:     len(set.added),
 		FilesDeleted:   len(set.removed),
 	}
+	if err := store.UpsertFiles(set.refreshed); err != nil {
+		return Result{}, err
+	}
 	changed := make([]model.FileEntry, 0, len(set.modified)+len(set.added))
 	changed = append(changed, set.modified...)
 	changed = append(changed, set.added...)

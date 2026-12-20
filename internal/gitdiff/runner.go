@@ -2,6 +2,7 @@ package gitdiff
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -47,7 +48,10 @@ func ensureRepoRoot(repoRoot string) (string, error) {
 
 // runGit 只接受参数数组，不经过 shell；stderr 不进入错误信息，避免泄露绝对路径。
 func runGit(dir string, args ...string) ([]byte, error) {
-	cmd := exec.Command("git", args...)
+	return runGitContext(context.Background(), dir, args...)
+}
+func runGitContext(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0")
 	var stdout bytes.Buffer
