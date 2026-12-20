@@ -85,7 +85,11 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 		if strings.TrimSpace(model) == "" {
 			continue
 		}
-		payload, _ := json.Marshal(map[string]any{"model": strings.TrimSpace(model), "max_tokens": 500, "messages": []map[string]string{
+		budget := 500
+		if system == articlePrompt {
+			budget = 2400
+		}
+		payload, _ := json.Marshal(map[string]any{"model": strings.TrimSpace(model), "max_tokens": budget, "messages": []map[string]string{
 			{"role": "system", "content": system}, {"role": "user", "content": string(data)},
 		}})
 		part, cancel := context.WithTimeout(ctx, d.timeout)
