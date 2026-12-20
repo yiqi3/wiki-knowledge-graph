@@ -95,15 +95,17 @@ type rankedItem struct {
 }
 
 type hitSignals struct {
-	raw   float64
-	body  float64
-	exact float64
-	title float64
-	auth  float64
-	kind  string
-	kindF float64
-	pathF float64
-	score float64
+	coverage   float64
+	staticCall bool
+	raw        float64
+	body       float64
+	exact      float64
+	title      float64
+	auth       float64
+	kind       string
+	kindF      float64
+	pathF      float64
+	score      float64
 }
 
 // scoreHit 计算单条命中的相关度：基础分是可用维度信号的加权平均，再按任务与路径因子做
@@ -115,7 +117,7 @@ func scoreHit(hit model.DocHit, task model.TaskType, weights Weights) (hitSignal
 	}
 	kind := canonicalKind(hit.Kind)
 	sig := hitSignals{raw: raw, kind: kind, body: raw / (raw + scoreK)}
-	if isExactKind(kind) {
+	if isExactKind(kind) || hit.ExactSymbol {
 		sig.exact = 1
 	}
 	if strings.TrimSpace(hit.Title) != "" {
@@ -124,6 +126,18 @@ func scoreHit(hit model.DocHit, task model.TaskType, weights Weights) (hitSignal
 	sig.auth = kindAuthority[kind]
 	denom := weights.Exact + weights.Title + weights.Body + weights.Authority
 	base := (weights.Exact*sig.exact + weights.Title*sig.title + weights.Body*sig.body + weights.Authority*sig.auth) / denom
+	// 小语料中高频词的 BM25 接近零，独立的结构证据仍然有效。
+	if hit.ExactSymbol {
+		base = max(base, 0.72)
+	}
+	if hit.StaticCall {
+		sig.staticCall = true
+		base = max(base, 0.42)
+	}
+	if hit.Coverage > 0 {
+		sig.coverage = hit.Coverage
+		base = max(base, 0.25+0.35*clamp01(hit.Coverage))
+	}
 	base = clamp01(base)
 	sig.kindF = kindFactor(task, kind)
 	sig.pathF = pathFactor(task, hit.Path)
@@ -177,6 +191,12 @@ func buildWhy(sig hitSignals, task model.TaskType) string {
 	}
 	if sig.pathF != 1 {
 		fmt.Fprintf(&b, "；路径加权 ×%.2f", sig.pathF)
+	}
+	if sig.staticCall {
+		b.WriteString("；静态调用关联")
+	}
+	if sig.coverage > 0 {
+		fmt.Fprintf(&b, "；词组覆盖率 %.0f%%", 100*sig.coverage)
 	}
 	if sig.exact > 0 {
 		b.WriteString("；精确对象命中")

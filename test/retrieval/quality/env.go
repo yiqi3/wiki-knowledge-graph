@@ -29,7 +29,8 @@ func OpenEnv(root, retrievalDir string, qs QuestionSet) (*Env, error) {
 		_ = os.RemoveAll(dataDir)
 		return nil, err
 	}
-	env.cleanups = append(env.cleanups, func() { _ = os.RemoveAll(repo) }, func() { _ = os.RemoveAll(dataDir) })
+	// Windows 要求先关闭数据库句柄才能删除临时目录，清理栈按逆序执行。
+	env.cleanups = append([]func(){func() { _ = os.RemoveAll(repo) }, func() { _ = os.RemoveAll(dataDir) }}, env.cleanups...)
 	return env, nil
 }
 
@@ -195,7 +196,8 @@ func OpenProbeEnv(files map[string]string) (*Env, error) {
 		_ = os.RemoveAll(dataDir)
 		return nil, err
 	}
-	env.cleanups = append(env.cleanups, func() { _ = os.RemoveAll(repo) }, func() { _ = os.RemoveAll(dataDir) })
+	// Windows 要求先关闭数据库句柄才能删除临时目录，清理栈按逆序执行。
+	env.cleanups = append([]func(){func() { _ = os.RemoveAll(repo) }, func() { _ = os.RemoveAll(dataDir) }}, env.cleanups...)
 	return env, nil
 }
 

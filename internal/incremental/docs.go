@@ -15,9 +15,6 @@ import (
 // maxDocBytes 与现有索引入口的单文件文档上限一致。
 const maxDocBytes = 512 * 1024
 
-// maxDocTokens 与检索层索引侧词元上限保持一致。
-const maxDocTokens = 256
-
 func docKey(rel string) string { return "file:" + rel }
 
 // buildFileDoc 读取变化文件并生成 file 文档；越界、超限、二进制或不可读时返回 false。
@@ -30,10 +27,7 @@ func buildFileDoc(repoRoot string, entry model.FileEntry) (model.Doc, bool) {
 	if !ok {
 		return model.Doc{}, false
 	}
-	tokens := append(retrieval.NormalizeText(entry.Path), retrieval.NormalizeText(body)...)
-	if len(tokens) > maxDocTokens {
-		tokens = tokens[:maxDocTokens]
-	}
+	tokens := retrieval.NormalizeText(entry.Path + "\n" + body)
 	return model.Doc{
 		Key: docKey(entry.Path), Kind: "file", Path: entry.Path,
 		Title: path.Base(entry.Path), Body: body, Tokens: tokens,

@@ -76,6 +76,14 @@ icacls.exe config.yaml /inheritance:r /grant:r "${account}:(F)"
 | `internal/migrate` | 旧知识库迁移：卡片、页面、记忆与模块索引 |
 | `internal/mcp` | MCP 工具（9 个，含任务结束维护）、Resources、Prompts |
 
+## 检索与验证
+
+`kb_context` 优先匹配原始大小写的函数名、静态调用方和全文索引。中文问句严格匹配失败后，按词组覆盖率补充候选，并使用常见技术词的英文别名。查询调用链时从命中的文件扩展一层静态调用，仍需核对同名符号。文件索引最多保存 4096 个规范化词元。
+
+扫描默认忽略运行时数据目录。对于根目录含 `go.mod` 的项目，`internal/storage` 和 `pkg/storage` 下的直属普通 Go 文件会被索引，子目录和数据文件仍跳过。配置 `scan.extra_ignore_dirs: [storage]` 可完全跳过这些目录。
+
+[检索质量复测](docs/quality/检索质量评估.md) 记录 35 道题的指标、局限和复现方法。设计验收尚未全部完成。
+
 ## 测试
 
 ```bash

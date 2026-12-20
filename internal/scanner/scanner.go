@@ -42,6 +42,9 @@ func (s *Scanner) Scan(root string) ([]model.FileEntry, error) {
 		return nil, err
 	}
 	entries := make([]model.FileEntry, 0)
+	_, modErr := os.Stat(filepath.Join(realRoot, "go.mod"))
+	_, ignoreStorage := s.extraIgnore["storage"]
+	goPackages := modErr == nil && !ignoreStorage
 	walkErr := filepath.WalkDir(realRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if path == realRoot {
@@ -60,6 +63,18 @@ func (s *Scanner) Scan(root string) ([]model.FileEntry, error) {
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
+		// Go 模块的 internal 或 pkg 下可能存在同名源码包，仅允许包内直接包含的普通 Go 文件。
+		if goPackages && storagePackage(rel) && d.IsDir() {
+			return nil
+		}
+		if goPackages && storagePackage(filepath.ToSlash(filepath.Dir(rel))) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			if !d.Type().IsRegular() || extOf(rel) != "go" {
+				return nil
+			}
+		}
 		if d.IsDir() {
 			if ignoredDirPath(d.Name(), s.extraIgnore) || IsSensitivePath(rel) || IsSensitivePath(rel+"/") {
 				return fs.SkipDir
@@ -165,4 +180,8 @@ func withinRoot(root, target string) bool {
 		return false
 	}
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+func storagePackage(rel string) bool {
+	return rel == "internal/storage" || rel == "pkg/storage"
 }

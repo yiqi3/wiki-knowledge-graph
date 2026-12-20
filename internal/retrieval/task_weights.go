@@ -116,7 +116,7 @@ func pathFactor(task model.TaskType, rawPath string) float64 {
 			return 1.20
 		}
 	case model.TaskBugFix:
-		if isTestPath(p) {
+		if IsTestPath(p) {
 			return 1.10
 		}
 	}
@@ -145,7 +145,7 @@ func isModulePath(p string) bool {
 	return strings.Contains(p, "dependenc")
 }
 
-func isTestPath(p string) bool {
+func IsTestPath(p string) bool {
 	base := path.Base(p)
 	if strings.HasSuffix(base, "_test.go") || strings.Contains(base, ".test.") || strings.Contains(base, ".spec.") {
 		return true

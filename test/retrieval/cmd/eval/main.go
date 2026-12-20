@@ -31,7 +31,7 @@ func run() error {
 	}
 	report := quality.Report{
 		GeneratedAt: time.Now().UTC().Format(time.RFC3339),
-		RepoRoot:    root,
+		RepoRoot:    ".",
 		Projects:    make([]quality.ProjectInfo, 0, len(sets)),
 		PerQuestion: make([]quality.QuestionResult, 0),
 		Notes:       []string{},
@@ -200,7 +200,7 @@ func notes(report quality.Report) []string {
 		"Precision@5 固定分母 5；返回不足 5 条按 5 计，不以实际返回数替换。",
 		"Recall@5、Precision@5、Precision@k、MRR 为逐题等权宏平均；无关结果比例按全部题的返回条数 micro 汇总。",
 		"Baseline 取自 docs/verification/quality.md 的独立小库基线（6 文件 10 题），与本题集规模不同，仅作同口径对照。",
-		"大仓库档复制仓库到临时目录后索引：排除 .git、bin、.qoder、test/retrieval、docs/quality、docs/verification（题目与报告原文自命中）；internal/storage 因扫描器按目录名忽略 storage 未入库。",
+		"大仓库档复制仓库到临时目录后索引：排除 .git、bin、.qoder、test/retrieval、docs/quality、docs/verification（题目与报告原文自命中）。",
 	}
 	var notMet []string
 	for _, k := range []string{"recall_at_5", "precision_at_5", "mrr"} {

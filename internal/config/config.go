@@ -38,7 +38,7 @@ type SearchConfig struct {
 	Weights  map[string]float64 `yaml:"weights"`
 }
 
-// Default 返回默认配置；数据目录落在当前用户目录下。
+// 默认目录相对启动目录，切换目录时应显式指定同一份配置。
 func Default() Config {
 	return Config{
 		DataDir:         ".repo-wiki-data",

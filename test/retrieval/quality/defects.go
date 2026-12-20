@@ -3,7 +3,6 @@ package quality
 
 import (
 	"fmt"
-	"strings"
 
 	"repo-wiki/internal/model"
 )
@@ -35,9 +34,9 @@ func probeSmallCorpusIDF() DefectCheck {
 		d.Observed = "查询失败: " + err.Error()
 		return d
 	}
-	d.Expected = "返回 blocked/not_found 且无知识条目"
+	d.Expected = "返回唯一定义且不被低分过滤"
 	d.Observed = fmt.Sprintf("gaps=%s reason=%s knowledge=%d", resp.Gaps.Status, resp.Gaps.Reason, len(resp.Knowledge))
-	d.Reproduced = len(resp.Knowledge) == 0 && resp.Gaps.Status == "blocked"
+	d.Reproduced = len(resp.Knowledge) != 1 || resp.Gaps.Status == "blocked"
 	return d
 }
 
@@ -57,9 +56,9 @@ func probeSingleDocCorpus() DefectCheck {
 		d.Observed = "查询失败: " + err.Error()
 		return d
 	}
-	d.Expected = "返回 blocked/not_found 且无知识条目"
+	d.Expected = "返回唯一定义且不被低分过滤"
 	d.Observed = fmt.Sprintf("gaps=%s reason=%s knowledge=%d", resp.Gaps.Status, resp.Gaps.Reason, len(resp.Knowledge))
-	d.Reproduced = len(resp.Knowledge) == 0 && resp.Gaps.Status == "blocked"
+	d.Reproduced = len(resp.Knowledge) != 1 || resp.Gaps.Status == "blocked"
 	return d
 }
 
@@ -82,10 +81,14 @@ func probeNaturalLanguageBigramAND() DefectCheck {
 		d.Observed = "查询失败: " + err.Error()
 		return d
 	}
-	d.Expected = "未命中 config/config.go 且关键词包含跨词二元组「置在」"
+	d.Expected = "命中 config/config.go"
 	d.Observed = fmt.Sprintf("gaps=%s reason=%s knowledge=%d keywords=%v", resp.Gaps.Status, resp.Gaps.Reason, len(resp.Knowledge), resp.Task.Keywords)
-	d.Reproduced = len(resp.Knowledge) == 0 && resp.Gaps.Status == "blocked" &&
-		strings.Contains(strings.Join(resp.Task.Keywords, " "), "置在")
+	d.Reproduced = true
+	for _, hit := range resp.Knowledge {
+		if hit.Path == "config/config.go" {
+			d.Reproduced = false
+		}
+	}
 	return d
 }
 
@@ -111,9 +114,14 @@ func probeContextRelationsLowercase() DefectCheck {
 		d.Observed = "读图谱失败: " + err.Error()
 		return d
 	}
-	d.Expected = "图谱存在静态 calls 边，但上下文关系段为空"
+	d.Expected = "上下文应包含对应的静态调用边"
 	d.Observed = fmt.Sprintf("graph_calls=%d relation_items=%d keywords=%v", countCalls(edges), len(resp.Relations.Items), resp.Task.Keywords)
-	d.Reproduced = countCalls(edges) > 0 && len(resp.Relations.Items) == 0
+	d.Reproduced = true
+	for _, edge := range resp.Relations.Items {
+		if edge.Type == "calls" && edge.Source == "auth/login.go" {
+			d.Reproduced = false
+		}
+	}
 	return d
 }
 

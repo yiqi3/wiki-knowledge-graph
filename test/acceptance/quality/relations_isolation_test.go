@@ -43,24 +43,19 @@ func TestStructureRelationAccuracy(t *testing.T) {
 	}
 }
 
-// TestCharacterize_ContextRelationsMissSymbol 上下文关系段用小写关键词匹配 camelCase 图谱节点名，预期命中失败。
-// 当前行为刻画：修复后本测试失败并提示更新报告。
-func TestCharacterize_ContextRelationsMissSymbol(t *testing.T) {
+func TestContextRelationsPreserveCase(t *testing.T) {
 	files := map[string]string{
 		"auth/password.go": "package auth\nfunc verifyPassword() bool { return true }\n",
 		"auth/login.go":    "package auth\nfunc Login() bool { return verifyPassword() }\n",
 	}
 	env := newProject(t, files)
 	resp := ask(t, env.store, "verifyPassword 调用关系", true)
-	if len(resp.Relations.Items) > 0 {
-		t.Fatalf("缺陷可能已修复：关系段已命中 verifyPassword，请更新 docs/verification/quality.md")
+	for _, edge := range resp.Relations.Items {
+		if edge.Type == "calls" && edge.Source == "auth/login.go" && edge.Status == "static_analysis/static" {
+			return
+		}
 	}
-	// 图谱确实存在静态调用边，但关系段未取到。
-	_, edges, err := graph.QueryNeighbors(env.store, "verifyPassword", 1)
-	if err != nil || len(edges) == 0 {
-		t.Fatalf("前置条件不成立：图谱应有 verifyPassword 的边，err=%v edges=%d", err, len(edges))
-	}
-	t.Logf("缺陷复现：关键词=%v（已小写化），图谱节点名为 verifyPassword，GraphNeighbors 精确匹配失败，关系段为空", resp.Task.Keywords)
+	t.Fatalf("缺少 Login 到 verifyPassword 的调用证据: %+v", resp.Relations)
 }
 
 // TestCrossProjectNoLeak 两个项目使用相同文件与符号名，查询只能命中本项目。

@@ -69,7 +69,7 @@ func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 		e.fillBudget(&resp, req, maxItems, maxItemTokens, 0, 0)
 		return resp, nil
 	}
-	hits, err := e.store.SearchDocs(queryTokens, hitLimit(maxItems))
+	hits, err := e.candidates(ctx, req.Query, queryTokens, hitLimit(maxItems))
 	if err != nil {
 		return Response{}, err
 	}
@@ -101,7 +101,7 @@ func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 		resp.Gaps.Status = "partial"
 		resp.Gaps.Reason = resp.Gaps.Items[0].Reason
 	}
-	e.fillRelations(&resp, resp.Task.Keywords, maxItems)
+	e.fillRelations(&resp, relationTerms(req.Query, resp.Task.Keywords), maxItems)
 	if conf == model.ConfidenceLow {
 		resp.Gaps.Status = "blocked"
 		if resp.Gaps.Reason == "" {

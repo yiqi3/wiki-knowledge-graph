@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-20T04:12:15Z",
-  "repo_root": "/root/wiki-knowledge-graph",
+  "generated_at": "2026-12-20T04:51:11Z",
+  "repo_root": ".",
   "projects": [
     {
       "project": "large",
       "source": "repo",
       "repo_root": ".",
-      "files_indexed": 155,
-      "docs_indexed": 156,
+      "files_indexed": 189,
+      "docs_indexed": 190,
       "cards_written": 1,
       "question_count": 10
     },
@@ -31,54 +31,54 @@
     }
   ],
   "aggregate": {
-    "irrelevant_ratio": 0.25,
-    "mrr": 0.5047619047619047,
-    "precision_at_5": 0.12000000000000004,
-    "precision_at_k": 0.4876190476190476,
-    "recall_at_5": 0.519047619047619
+    "irrelevant_ratio": 0.23529411764705882,
+    "mrr": 0.9166666666666667,
+    "precision_at_5": 0.22285714285714298,
+    "precision_at_k": 0.8595238095238095,
+    "recall_at_5": 0.9523809523809522
   },
   "per_project": {
     "large": {
       "count": 10,
-      "irrelevant_ratio": 0.4666666666666667,
-      "mrr": 0.4666666666666666,
-      "precision_at_5": 0.15999999999999998,
-      "precision_at_k": 0.4066666666666666,
-      "recall_at_5": 0.5166666666666666
+      "irrelevant_ratio": 0.4090909090909091,
+      "mrr": 0.8583333333333334,
+      "precision_at_5": 0.26000000000000006,
+      "precision_at_k": 0.7083333333333333,
+      "recall_at_5": 0.9333333333333332
     },
     "medium": {
       "count": 15,
-      "irrelevant_ratio": 0,
-      "mrr": 0.6,
-      "precision_at_5": 0.11999999999999998,
-      "precision_at_k": 0.6,
-      "recall_at_5": 0.6
+      "irrelevant_ratio": 0.058823529411764705,
+      "mrr": 0.9333333333333333,
+      "precision_at_5": 0.21333333333333337,
+      "precision_at_k": 0.9333333333333333,
+      "recall_at_5": 0.9333333333333333
     },
     "small": {
       "count": 10,
-      "irrelevant_ratio": 0,
-      "mrr": 0.4,
-      "precision_at_5": 0.08,
-      "precision_at_k": 0.4,
-      "recall_at_5": 0.4
+      "irrelevant_ratio": 0.16666666666666666,
+      "mrr": 0.95,
+      "precision_at_5": 0.19999999999999998,
+      "precision_at_k": 0.9,
+      "recall_at_5": 1
     }
   },
   "per_style": {
     "keyword": {
       "count": 22,
-      "irrelevant_ratio": 0.25,
-      "mrr": 0.8030303030303029,
-      "precision_at_5": 0.19090909090909094,
-      "precision_at_k": 0.7757575757575758,
-      "recall_at_5": 0.8257575757575757
+      "irrelevant_ratio": 0.22580645161290322,
+      "mrr": 0.9696969696969696,
+      "precision_at_5": 0.21818181818181828,
+      "precision_at_k": 0.8787878787878789,
+      "recall_at_5": 0.9696969696969696
     },
     "natural": {
       "count": 13,
-      "irrelevant_ratio": 0,
-      "mrr": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "recall_at_5": 0
+      "irrelevant_ratio": 0.25,
+      "mrr": 0.8269230769230769,
+      "precision_at_5": 0.23076923076923084,
+      "precision_at_k": 0.8269230769230769,
+      "recall_at_5": 0.9230769230769231
     }
   },
   "per_question": [
@@ -97,20 +97,18 @@
       ],
       "expected_cards": [],
       "returned_paths": [
-        "docs/关键参数登记.md",
-        "internal/config/config_test.go",
         "internal/config/config.go"
       ],
       "relevant_paths": [
         "internal/config/config.go"
       ],
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 1,
       "gaps_status": "ok",
-      "confidence": "medium",
+      "confidence": "high",
       "recall_at_5": 1,
       "precision_at_5": 0.2,
-      "precision_at_k": 0.3333333333333333,
-      "mrr": 0.3333333333333333,
+      "precision_at_k": 1,
+      "mrr": 1,
       "symbol_hits": [
         "Config",
         "DataDir"
@@ -132,18 +130,25 @@
         "Sync"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "internal/cmd/files.go",
+        "internal/mcp/project_tool.go"
+      ],
+      "relevant_paths": [
+        "internal/cmd/files.go",
+        "internal/mcp/project_tool.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.4,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "Sync"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -161,19 +166,21 @@
       ],
       "expected_cards": [],
       "returned_paths": [
-        "internal/retrieval/normalize_test.go",
         "internal/retrieval/normalize.go",
-        "internal/context/engine.go"
+        "internal/context/candidates.go",
+        "internal/context/engine.go",
+        "internal/context/identify.go"
       ],
       "relevant_paths": [
-        "internal/context/engine.go"
+        "internal/context/engine.go",
+        "internal/context/identify.go"
       ],
       "first_relevant_rank": 3,
       "gaps_status": "ok",
-      "confidence": "medium",
-      "recall_at_5": 0.5,
-      "precision_at_5": 0.2,
-      "precision_at_k": 0.3333333333333333,
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.4,
+      "precision_at_k": 0.5,
       "mrr": 0.3333333333333333,
       "symbol_hits": [
         "NormalizeQuery"
@@ -195,18 +202,24 @@
         "RankWithWeights"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "internal/retrieval/rank.go"
+      ],
+      "relevant_paths": [
+        "internal/retrieval/rank.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "Rank",
+        "RankWithWeights"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -223,17 +236,18 @@
       ],
       "expected_cards": [],
       "returned_paths": [
-        "internal/scanner/rules.go"
+        "internal/scanner/rules.go",
+        "internal/scanner/scanner.go"
       ],
       "relevant_paths": [
         "internal/scanner/rules.go"
       ],
       "first_relevant_rank": 1,
       "gaps_status": "ok",
-      "confidence": "high",
+      "confidence": "medium",
       "recall_at_5": 1,
       "precision_at_5": 0.2,
-      "precision_at_k": 1,
+      "precision_at_k": 0.5,
       "mrr": 1,
       "symbol_hits": [
         "IsSensitivePath"
@@ -255,19 +269,19 @@
       "expected_symbols": [],
       "expected_cards": [],
       "returned_paths": [
-        "internal/graph/incremental.go",
-        "internal/incremental/sync.go"
+        "AGENTS.md",
+        "docs/architecture/REPO-WIKI-2.0/01-检索系统.md",
+        "docs/architecture/REPO-WIKI-2.0.md"
       ],
       "relevant_paths": [
-        "internal/graph/incremental.go",
-        "internal/incremental/sync.go"
+        "AGENTS.md"
       ],
       "first_relevant_rank": 1,
       "gaps_status": "ok",
       "confidence": "medium",
-      "recall_at_5": 0.6666666666666666,
-      "precision_at_5": 0.4,
-      "precision_at_k": 1,
+      "recall_at_5": 0.3333333333333333,
+      "precision_at_5": 0.2,
+      "precision_at_k": 0.3333333333333333,
       "mrr": 1,
       "symbol_hits": [],
       "symbol_recall": 0,
@@ -289,23 +303,19 @@
       ],
       "expected_cards": [],
       "returned_paths": [
-        "internal/mcp/context_tool.go",
-        "internal/context/relations_test.go",
-        "README.md",
-        "test/acceptance/quality/fixture_test.go",
-        "internal/context/engine.go"
+        "internal/context/engine.go",
+        "internal/mcp/context_tool.go"
       ],
       "relevant_paths": [
-        "internal/mcp/context_tool.go",
-        "internal/context/engine.go"
+        "internal/context/engine.go",
+        "internal/mcp/context_tool.go"
       ],
       "first_relevant_rank": 1,
-      "gaps_status": "partial",
-      "gaps_reason": "max_items",
+      "gaps_status": "ok",
       "confidence": "medium",
       "recall_at_5": 1,
       "precision_at_5": 0.4,
-      "precision_at_k": 0.4,
+      "precision_at_k": 1,
       "mrr": 1,
       "symbol_hits": [
         "handleContext",
@@ -328,18 +338,25 @@
         "SearchDocs"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "internal/storage/docs.go",
+        "internal/incremental/sync.go"
+      ],
+      "relevant_paths": [
+        "internal/storage/docs.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 0.5,
+      "mrr": 1,
+      "symbol_hits": [
+        "UpsertDocs",
+        "SearchDocs"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -387,18 +404,28 @@
         "AuthToken"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "internal/mcp/http.go",
+        "internal/mcp/errors.go",
+        "internal/cmd/serve.go",
+        "internal/config/config.go"
+      ],
+      "relevant_paths": [
+        "internal/config/config.go"
+      ],
+      "first_relevant_rank": 4,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 0.25,
+      "mrr": 0.25,
+      "symbol_hits": [
+        "Config",
+        "HTTPAddr",
+        "AuthToken"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -416,18 +443,25 @@
         "LowStockLimit"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "config/settings.go"
+      ],
+      "relevant_paths": [
+        "config/settings.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "Settings",
+        "DSN",
+        "LowStockLimit"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -477,18 +511,23 @@
         "HandleCreateOrder"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "handler/order_handler.go"
+      ],
+      "relevant_paths": [
+        "handler/order_handler.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "HandleCreateOrder"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -540,18 +579,29 @@
         "ReserveStock"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "service/order_service.go",
+        "service/stock_service.go",
+        "handler/order_handler.go"
+      ],
+      "relevant_paths": [
+        "service/order_service.go",
+        "service/stock_service.go",
+        "handler/order_handler.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.6,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "HandleCreateOrder",
+        "CreateOrder",
+        "ReserveStock"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -599,18 +649,23 @@
         "calculatePrice"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "service/order_service.go"
+      ],
+      "relevant_paths": [
+        "service/order_service.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "calculatePrice"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -658,18 +713,23 @@
         "RegisterRoutes"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "router/routes.go"
+      ],
+      "relevant_paths": [
+        "router/routes.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "RegisterRoutes"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -754,18 +814,22 @@
         "ReserveStock"
       ],
       "expected_cards": [],
-      "returned_paths": [],
+      "returned_paths": [
+        "card/stock-rule.md"
+      ],
       "relevant_paths": [],
       "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
+      "gaps_status": "ok",
+      "confidence": "medium",
       "recall_at_5": 0,
       "precision_at_5": 0,
       "precision_at_k": 0,
       "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "symbol_hits": [
+        "CreateOrder",
+        "ReserveStock"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -877,18 +941,23 @@
         "Config"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "config/config.go"
+      ],
+      "relevant_paths": [
+        "config/config.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "Config"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -940,18 +1009,24 @@
         "verifyPassword"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "auth/login.go",
+        "auth/password.go"
+      ],
+      "relevant_paths": [
+        "auth/password.go"
+      ],
+      "first_relevant_rank": 2,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 0.5,
+      "mrr": 0.5,
+      "symbol_hits": [
+        "verifyPassword"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -967,18 +1042,24 @@
         "verifyPassword"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "auth/password.go",
+        "auth/login.go"
+      ],
+      "relevant_paths": [
+        "auth/password.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 0.5,
+      "mrr": 1,
+      "symbol_hits": [
+        "verifyPassword"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -994,18 +1075,23 @@
         "Login"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "auth/login.go"
+      ],
+      "relevant_paths": [
+        "auth/login.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "Login"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -1093,7 +1179,7 @@
       ],
       "first_relevant_rank": 1,
       "gaps_status": "ok",
-      "confidence": "medium",
+      "confidence": "high",
       "recall_at_5": 1,
       "precision_at_5": 0.2,
       "precision_at_k": 1,
@@ -1117,18 +1203,23 @@
         "CalcTotal"
       ],
       "expected_cards": [],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
-      "symbol_hits": [],
-      "symbol_recall": 0,
+      "returned_paths": [
+        "order/price.go"
+      ],
+      "relevant_paths": [
+        "order/price.go"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "medium",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
+      "symbol_hits": [
+        "CalcTotal"
+      ],
+      "symbol_recall": 1,
       "card_hit": false
     },
     {
@@ -1144,34 +1235,37 @@
       "expected_cards": [
         "card/order-discount-rule.md"
       ],
-      "returned_paths": [],
-      "relevant_paths": [],
-      "first_relevant_rank": 0,
-      "gaps_status": "blocked",
-      "gaps_reason": "not_found",
-      "confidence": "low",
-      "recall_at_5": 0,
-      "precision_at_5": 0,
-      "precision_at_k": 0,
-      "mrr": 0,
+      "returned_paths": [
+        "card/order-discount-rule.md"
+      ],
+      "relevant_paths": [
+        "card/order-discount-rule.md"
+      ],
+      "first_relevant_rank": 1,
+      "gaps_status": "ok",
+      "confidence": "high",
+      "recall_at_5": 1,
+      "precision_at_5": 0.2,
+      "precision_at_k": 1,
+      "mrr": 1,
       "symbol_hits": [],
       "symbol_recall": 0,
-      "card_hit": false
+      "card_hit": true
     }
   ],
   "additional_metrics": {
-    "answer_hit_rate": 0.5428571428571428,
-    "blocked_ratio": 0.45714285714285713,
-    "card_hit_rate": 0.6666666666666666,
-    "context_relation_hit_rate": 0,
+    "answer_hit_rate": 0.9714285714285714,
+    "blocked_ratio": 0,
+    "card_hit_rate": 1,
+    "context_relation_hit_rate": 1,
     "cross_project_total_wrong_hits": 0,
-    "empty_return_ratio": 0.45714285714285713,
+    "empty_return_ratio": 0,
     "incremental_correct_rate": 1,
-    "mean_returned_per_question": 0.8,
+    "mean_returned_per_question": 1.457142857142857,
     "question_count": 35,
-    "return_coverage": 0.16,
-    "structure_relation_accuracy": 0.8181818181818182,
-    "symbol_recall_macro": 0.5161290322580645
+    "return_coverage": 0.2914285714285714,
+    "structure_relation_accuracy": 0.9090909090909091,
+    "symbol_recall_macro": 1
   },
   "cross_project": {
     "shared_datadir_projects": [
@@ -1218,8 +1312,8 @@
   },
   "structure_relation": {
     "total_expected": 11,
-    "matched": 9,
-    "accuracy": 0.8181818181818182,
+    "matched": 10,
+    "accuracy": 0.9090909090909091,
     "non_static_confirmed_violations": 0,
     "details": [
       {
@@ -1275,8 +1369,10 @@
         "to": "AppendLog",
         "type": "calls",
         "source_path": "internal/lifecycle/status.go",
-        "matched": false,
-        "observed": "未匹配到 calls 边（可能目标符号未被索引或同名解析未命中）"
+        "matched": true,
+        "evidence_type": "static_analysis",
+        "confidence": "static",
+        "observed": "MarkPossiblyStale-\u003eAppendLog|calls|internal/lifecycle/status.go|36"
       },
       {
         "project": "medium",
@@ -1354,8 +1450,8 @@
   },
   "context_relations": {
     "total_expected": 5,
-    "matched": 0,
-    "hit_rate": 0,
+    "matched": 5,
+    "hit_rate": 1,
     "details": [
       {
         "project": "large",
@@ -1364,9 +1460,11 @@
         "expected": [
           "large-r3"
         ],
-        "returned": [],
-        "matched": 0,
-        "note": "关系段条目=0 gaps=blocked"
+        "returned": [
+          "large-r3"
+        ],
+        "matched": 1,
+        "note": "关系段条目=5 gaps=ok"
       },
       {
         "project": "medium",
@@ -1377,9 +1475,13 @@
           "medium-r2",
           "medium-r3"
         ],
-        "returned": [],
-        "matched": 0,
-        "note": "关系段条目=0 gaps=blocked"
+        "returned": [
+          "medium-r1",
+          "medium-r2",
+          "medium-r3"
+        ],
+        "matched": 3,
+        "note": "关系段条目=4 gaps=ok"
       },
       {
         "project": "small",
@@ -1388,9 +1490,11 @@
         "expected": [
           "small-r1"
         ],
-        "returned": [],
-        "matched": 0,
-        "note": "关系段条目=0 gaps=blocked"
+        "returned": [
+          "small-r1"
+        ],
+        "matched": 1,
+        "note": "关系段条目=2 gaps=ok"
       }
     ]
   },
@@ -1428,8 +1532,8 @@
     "known_limitations": [
       {
         "name": "未变文件旧调用边未重算",
-        "reproduced": true,
-        "detail": "改 b.go 后 main-\u003ehelper 调用边数=0（a.go 未变被跳过，旧边被清理且未重算；全量重建可恢复）"
+        "reproduced": false,
+        "detail": "改 b.go 后 main-\u003ehelper 调用边数=1（a.go 未变，期望恰好一条）"
       }
     ]
   },
@@ -1437,46 +1541,46 @@
     {
       "id": "small_corpus_idf",
       "name": "2 篇文档库 BM25 IDF 归零导致精确函数名 blocked",
-      "expected": "返回 blocked/not_found 且无知识条目",
-      "observed": "gaps=blocked reason=not_found knowledge=0",
-      "reproduced": true
+      "expected": "返回唯一定义且不被低分过滤",
+      "observed": "gaps=ok reason= knowledge=1",
+      "reproduced": false
     },
     {
       "id": "single_doc_corpus",
       "name": "单文档库任何查询 blocked",
-      "expected": "返回 blocked/not_found 且无知识条目",
-      "observed": "gaps=blocked reason=not_found knowledge=0",
-      "reproduced": true
+      "expected": "返回唯一定义且不被低分过滤",
+      "observed": "gaps=ok reason= knowledge=1",
+      "reproduced": false
     },
     {
       "id": "natural_language_bigram_and",
       "name": "自然语言跨词二元组参与 AND 导致无命中",
-      "expected": "未命中 config/config.go 且关键词包含跨词二元组「置在」",
-      "observed": "gaps=blocked reason=not_found knowledge=0 keywords=[配置 置在 在哪 哪里 里定 定义]",
-      "reproduced": true
+      "expected": "命中 config/config.go",
+      "observed": "gaps=ok reason= knowledge=1 keywords=[配置 置在 在哪 哪里 里定 定义]",
+      "reproduced": false
     },
     {
       "id": "context_relations_lowercase",
       "name": "上下文关系段关键词小写化匹配不到 camelCase 节点",
-      "expected": "图谱存在静态 calls 边，但上下文关系段为空",
-      "observed": "graph_calls=1 relation_items=0 keywords=[verifypassword verify password 调用 用关 关系]",
-      "reproduced": true
+      "expected": "上下文应包含对应的静态调用边",
+      "observed": "graph_calls=1 relation_items=2 keywords=[verifypassword verify password 调用 用关 关系]",
+      "reproduced": false
     }
   ],
   "corpus_limitations": [
     {
       "id": "ignore_dir_storage",
       "name": "扫描器忽略名为 storage 的目录，internal/storage 未入库",
-      "expected": "internal/storage/docs.go 可被检索与建图",
-      "observed": "文档集合中没有 internal/storage/docs.go（internal/storage 目录被目录名忽略规则跳过）",
-      "reproduced": true
+      "expected": "",
+      "observed": "",
+      "reproduced": false
     },
     {
       "id": "token_truncation_256",
       "name": "单文件索引词元上限 256 使文件后部词元不可检索",
       "expected": "rank.go 中的「低分」进入全文索引",
-      "observed": "rank.go 入库词元数=256，不含「低分」（索引侧按 256 词元截断）",
-      "reproduced": true
+      "observed": "",
+      "reproduced": false
     }
   ],
   "baseline": {
@@ -1496,13 +1600,7 @@
     "Precision@5 固定分母 5；返回不足 5 条按 5 计，不以实际返回数替换。",
     "Recall@5、Precision@5、Precision@k、MRR 为逐题等权宏平均；无关结果比例按全部题的返回条数 micro 汇总。",
     "Baseline 取自 docs/verification/quality.md 的独立小库基线（6 文件 10 题），与本题集规模不同，仅作同口径对照。",
-    "大仓库档复制仓库到临时目录后索引：排除 .git、bin、.qoder、test/retrieval、docs/quality、docs/verification（题目与报告原文自命中）；internal/storage 因扫描器按目录名忽略 storage 未入库。",
-    "未达目标: recall_at_5 0.5190 \u003c 0.90；precision_at_5 0.1200 \u003c 0.85；mrr 0.5048 \u003c 0.85；irrelevant_ratio 0.2500 \u003e 0.10",
-    "已知缺陷复现 small_corpus_idf: gaps=blocked reason=not_found knowledge=0",
-    "已知缺陷复现 single_doc_corpus: gaps=blocked reason=not_found knowledge=0",
-    "已知缺陷复现 natural_language_bigram_and: gaps=blocked reason=not_found knowledge=0 keywords=[配置 置在 在哪 哪里 里定 定义]",
-    "已知缺陷复现 context_relations_lowercase: graph_calls=1 relation_items=0 keywords=[verifypassword verify password 调用 用关 关系]",
-    "已知缺陷复现 ignore_dir_storage: 文档集合中没有 internal/storage/docs.go（internal/storage 目录被目录名忽略规则跳过）",
-    "已知缺陷复现 token_truncation_256: rank.go 入库词元数=256，不含「低分」（索引侧按 256 词元截断）"
+    "大仓库档复制仓库到临时目录后索引：排除 .git、bin、.qoder、test/retrieval、docs/quality、docs/verification（题目与报告原文自命中）。",
+    "未达目标: precision_at_5 0.2229 \u003c 0.85；irrelevant_ratio 0.2353 \u003e 0.10"
   ]
 }

@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	maxIndexTokens = 256
+	maxIndexTokens = 4096
 	maxQueryTokens = 128
 )
 

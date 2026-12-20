@@ -2,6 +2,7 @@ package retrieval
 
 import (
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -104,4 +105,15 @@ func hasToken(tokens []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestIndexLateTerms(t *testing.T) {
+	var text strings.Builder
+	for i := 0; i < 400; i++ {
+		text.WriteString(strconv.Itoa(i) + " ")
+	}
+	text.WriteString("变更尾部内容")
+	if !hasToken(NormalizeText(text.String()), "尾部") {
+		t.Fatal("文件后部的中文词元丢失")
+	}
 }
