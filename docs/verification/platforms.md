@@ -7,7 +7,7 @@
 | 检查 | Windows amd64 | Alpine Linux amd64 |
 |---|---|---|
 | 构建与静态检查 | 本机 Go、Zig、CGO 构建和 go vet | Windows 上交叉构建静态 ELF 并执行 Linux 目标 go vet |
-| 运行测试 | go test -count=1 ./...，20 个测试包 | 离线 QEMU，内核 6.12.115，Git 2.49.1，在对应包目录运行 20 个测试二进制 |
+| 运行测试 | go test -count=1 ./...，21 个测试包 | 离线 QEMU，内核 6.12.115，Git 2.49.1，在对应包目录运行 21 个测试二进制 |
 | STDIO | 独立 JSON-RPC 客户端执行工具发现、项目扫描、检索、写入、会话结束与过期复查 | 真实进程初始化与工具发现 |
 | HTTP | 两个 Go SDK 会话，经临时回环端口并发写入同一项目 | 相同的 HTTP 测试，另测启动脚本和无凭据拒绝 |
 | 文件权限 | 配置所有者与 DACL 测试 | 0644 拒绝，0600 可启动和扫描 |
@@ -47,7 +47,7 @@ go test -count=1 -run 'TestWorktree|TestContextCache|TestGuard|TestBrokenProject
 
 本次仅本地提交，未触发远端 CI。本机缺少仓库指定的 Linux 提交检查脚本，另行执行了差异检查和 Go 文件有效行数检查。
 
-## 本轮复测设置
+## 整库导出前的复测设置
 
 在独立 PowerShell 进程使用离线 Go 与 Zig 环境后，Windows 竞态测试专用设置如下。正式构建不使用这些参数。
 
@@ -70,3 +70,20 @@ Linux 竞态全量首轮 19/20 包通过。internal/storage 中 TestConcurrentFi
 开库修复后双平台普通和竞态各 20/20 包通过，两个目标的 go vet 均通过。Linux 来宾的 TestMixedIncrementalParity 曾触发 900 秒测试超时。全量重跑使用每包 3600 秒上限，保留全部 84 个源码与测试文件及混入的说明、三轮增量和对照重建，单项耗时 949.36 秒。未报告 Go 数据竞争。该时间包含 QEMU 模拟和竞态插桩，不能用来估算生产检索延迟。
 
 正式二进制使用普通构建设置。本轮 Windows SHA-256 为 `E864783F479711DEB68D3E0F6D51F4CF1D93193C2E1C8D9C0406FDB11F616F96`，Linux 为 `F7302928DCA138FFB31CA3CB737E10CF9ED1D590B9957890E3ECAC17FAB0AA74`。构建时工作区包含尚未提交的修改，后续按提交重编译时 VCS 元数据可能不同。
+
+## 整库导出与双语条件复核
+
+Windows 两次执行全量普通与竞态测试，均通过 21 包。两个构建目标的 go vet 均通过。Linux QEMU 专项竞态覆盖 wikiexport、cmd、context、retrieval、scanner 和 storage，以及独立的 TestConditionsOutsideEncoding，未重跑其余包的全量竞态。更新章节引用和模块索引后，Linux 再次运行受影响的 wikiexport、cmd 普通与竞态测试以及三文件 CLI 构建与校验。Linux 的 HTTP 无凭据拒绝、STDIO 发现、配置权限和 usage 导出通过。
+
+Windows 实际 STDIO 发现 9 个工具，在独立副本调用 kb_context 和 kb_session_close。第三方编写使用本机模拟 TLS 服务验证 503 和引用越界后的主备切换，未向外部供应商发送请求。未在日常项目库上构建。
+
+| 隔离副本 | 输入文件 | 模块组 | 页面 | 卡片 | 首建 | 复跑 | 校验 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Repo Wiki 工作区 | 336 | 62 | 37 | 249 | 21.52 s | 7.86 s | 6.85 s |
+| encoding v0.5.4 | 84 | 15 | 10 | 61 | 2.72 s | 0.78 s | 0.83 s |
+
+上述为离线单次实测，与其他测试并行，非吞吐基准。两个样例复跑均未改写文件，独立检查所有导航目标、文件引用和行号，最大生成文件分别为 161、152 行。测量发生在报告格式调整前。
+
+交付程序采用普通构建，Windows SHA-256 为 `EFBCE3D28980E3A430E9F1BD8B1FA890AC17D4AE4B90814BAAB05FF7C36F7ED5`，Linux 为 `1FEF0D79B20CBB6AB1C940FAB1AE859CAB6412F07883549AAFBD5C27A13341FC`。
+
+Linux QEMU 普通测试共 21/21 包通过。real、holdout、encoding 在同版源码和对应的报告格式下与 Windows 结果逐字节一致（比较时统一 LF）。报告统一紧凑格式后，Windows 全部四套重跑，逐字段比对除时间戳外一致，独立报告审计通过。Linux 另用最新源码和紧凑格式复核 real、encoding，通过逐字节比较。holdout 的跨平台对照使用压缩前格式。encoding 仅验证数据一致，其质量门槛仍失败。
