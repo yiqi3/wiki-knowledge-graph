@@ -85,7 +85,12 @@ func (p Prompt) notes(text string) []note {
 	return notes
 }
 
-func (p Prompt) Review(text string) bool { return len(p.notes(text)) > 0 }
+func (p Prompt) Review(text string) bool {
+	if len(p.Excerpts) > 0 {
+		return p.Valid(text)
+	}
+	return len(p.notes(text)) > 0
+}
 
 // 按轮次取文件中的定义，避免大文件和测试抢占全部可用位置。
 func (m *unit) examples() []model.GraphNode {
@@ -111,7 +116,7 @@ func (m *unit) examples() []model.GraphNode {
 }
 
 func (m *unit) draftSection(text string) string {
-	if text == "" {
+	if text == "" || m.article != nil {
 		return ""
 	}
 	notes := m.prompt().notes(text)

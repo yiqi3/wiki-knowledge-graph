@@ -45,6 +45,7 @@ func (index moduleIndex) MarshalYAML() (any, error) {
 }
 
 type Result struct {
+	Articles  int      `json:"ai_articles,omitempty"`
 	Files     int      `json:"files"`
 	Modules   int      `json:"modules"`
 	Pages     int      `json:"pages"`

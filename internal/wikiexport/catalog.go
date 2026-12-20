@@ -30,16 +30,20 @@ type source struct {
 	Imports []string
 	Summary string
 	Guards  []string
+	samples []snippet
 }
 type call struct {
 	From, To model.GraphNode
 	Line     int
 }
 type unit struct {
+	directory       string
 	ID, Title       string
 	Files           []*source
 	Calls, Incoming []call
 	Dependencies    []string
+	article         *article
+	excerpts        []snippet
 }
 type catalog struct {
 	Units  []*unit
@@ -80,7 +84,7 @@ func readSources(a *goAudit, root string, files []model.FileEntry) ([]*source, e
 }
 
 // 在同一个短事务内读取文件和图谱，模型请求与磁盘输出不得占用数据库锁。
-func snapshot(s *storage.Store, root string, files []model.FileEntry) (*catalog, error) {
+func snapshot(s *storage.Store, root string, files []model.FileEntry, writing bool) (*catalog, error) {
 	c := &catalog{Inputs: map[string]string{}}
 	err := s.Transaction(func(tx *storage.Store) error {
 		indexed, err := tx.ListFiles()
@@ -104,6 +108,10 @@ func snapshot(s *storage.Store, root string, files []model.FileEntry) (*catalog,
 	}
 	c.Whole = unit{ID: "project", Title: "项目概述", Files: sources}
 	c.Units = group(sources)
+	if writing {
+		a.prepare(c)
+		balance(c.Units)
+	}
 	for _, f := range sources {
 		c.Inputs[f.Path] = f.Hash
 	}

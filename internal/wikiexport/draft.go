@@ -14,11 +14,14 @@ import (
 )
 
 type Prompt struct {
-	Symbols []string    `json:"symbols"`
-	Calls   [][2]string `json:"calls"`
+	Excerpts []snippet   `json:"excerpts,omitempty"`
+	Overview bool        `json:"overview,omitempty"`
+	Symbols  []string    `json:"symbols"`
+	Calls    [][2]string `json:"calls"`
 }
 type Author func(context.Context, Prompt) (string, bool)
 type Draft struct {
+	Article  bool   `json:"article,omitempty"`
 	Source   string `json:"source"`
 	Provider string `json:"provider"`
 	Text     string `json:"text"`
@@ -49,6 +52,9 @@ func (m *unit) prompt() Prompt {
 var reference = regexp.MustCompile(`[ES]([0-9]+)`)
 
 func (p Prompt) Valid(text string) bool {
+	if len(p.Excerpts) > 0 {
+		return p.parseArticle(text) != nil
+	}
 	if len(text) > 8192 || strings.Contains(text, "<!--") || strings.Contains(text, "://") {
 		return false
 	}
@@ -79,7 +85,15 @@ func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []ta
 	}
 	for _, m := range units {
 		p := m.prompt()
-		if len(p.Symbols)+len(p.Calls) == 0 {
+		if next.SourceMode {
+			p.Excerpts = m.samples()
+			if len(p.Excerpts) > 0 {
+				p.Overview = m.ID == "project"
+				p.Symbols = nil
+				p.Calls = nil
+			}
+		}
+		if len(p.Symbols)+len(p.Calls)+len(p.Excerpts) == 0 {
 			continue
 		}
 		data, _ := json.Marshal(p)
@@ -88,7 +102,7 @@ func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []ta
 		}
 		key := digest(data)
 		prev := old.Drafts[m.ID]
-		if prev.Source == key && p.Valid(prev.Text) && (o.Review == nil || o.Review(p, prev.Text)) && (o.Author == nil || prev.Provider == o.Provider) {
+		if prev.Article == (len(p.Excerpts) > 0) && prev.Source == key && p.Valid(prev.Text) && (o.Review == nil || o.Review(p, prev.Text)) && (o.Author == nil || prev.Provider == o.Provider) {
 			next.Drafts[m.ID] = prev
 			r.Cached++
 		} else if o.Author != nil {
@@ -119,7 +133,7 @@ func (c *catalog) drafts(ctx context.Context, old manifest, next *manifest, o Op
 				if !ok || !job.input.Valid(text) || o.Review != nil && !o.Review(job.input, text) || strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) >= 0 {
 					r.Failed++
 				} else {
-					next.Drafts[job.id] = Draft{job.key, o.Provider, text}
+					next.Drafts[job.id] = Draft{Article: len(job.input.Excerpts) > 0, Source: job.key, Provider: o.Provider, Text: text}
 					r.Generated++
 				}
 				mu.Unlock()

@@ -18,11 +18,12 @@ import (
 )
 
 type manifest struct {
-	Version int               `json:"version"`
-	Inputs  map[string]string `json:"sources"`
-	Outputs map[string]string `json:"outputs"`
-	lines   map[string]int
-	Drafts  map[string]Draft `json:"drafts,omitempty"`
+	SourceMode bool              `json:"source_mode,omitempty"`
+	Version    int               `json:"version"`
+	Inputs     map[string]string `json:"sources"`
+	Outputs    map[string]string `json:"outputs"`
+	lines      map[string]int
+	Drafts     map[string]Draft `json:"drafts,omitempty"`
 }
 
 const inventory = "manifest.json"

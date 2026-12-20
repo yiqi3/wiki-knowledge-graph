@@ -8,6 +8,7 @@ import (
 
 	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/model"
+	"repo-wiki/internal/retrieval"
 	"repo-wiki/internal/scanner"
 	"repo-wiki/internal/security"
 	"repo-wiki/internal/storage"
@@ -16,24 +17,33 @@ import (
 type Options struct {
 	Scan     scanner.Options
 	Author   Author
+	Source   bool
 	Review   func(Prompt, string) bool
 	Workers  int
 	Provider string
 }
 
 func Plan(ctx context.Context, root string, opts scanner.Options) (Result, error) {
+	return PlanWithOptions(ctx, root, Options{Scan: opts})
+}
+
+func PlanWithOptions(ctx context.Context, root string, o Options) (Result, error) {
 	if security.IsRepoRoot(root) != nil {
 		return Result{}, errors.New("请指定仓库根目录")
 	}
-	files, _, err := scanner.New(opts).ScanIncremental(ctx, root, nil)
+	files, _, err := scanner.New(o.Scan).ScanIncremental(ctx, root, nil)
 	if err != nil {
 		return Result{}, errors.New("无法扫描工作区")
 	}
 	var sources []*source
 	for _, f := range files {
-		sources = append(sources, &source{FileEntry: f})
+		sources = append(sources, &source{FileEntry: f, Test: retrieval.IsTestPath(f.Path)})
 	}
-	return outline(group(sources)), nil
+	units := group(sources)
+	if o.Source {
+		balance(units)
+	}
+	return outline(units), nil
 }
 
 func acquire(root string, check bool) (string, func(), error) {
@@ -57,7 +67,7 @@ func acquire(root string, check bool) (string, func(), error) {
 	return dir, func() { _ = os.Remove(lock) }, nil
 }
 
-func collect(ctx context.Context, s *storage.Store, root string, opts scanner.Options, check bool) (*catalog, error) {
+func collect(ctx context.Context, s *storage.Store, root string, opts scanner.Options, check, writing bool) (*catalog, error) {
 	var prev []model.FileEntry
 	var err error
 	if !check {
@@ -75,7 +85,7 @@ func collect(ctx context.Context, s *storage.Store, root string, opts scanner.Op
 			return nil, errors.New("工作区增量索引失败")
 		}
 	}
-	return snapshot(s, root, files)
+	return snapshot(s, root, files, writing)
 }
 
 func Generate(ctx context.Context, root string, s *storage.Store, o Options, check bool) (Result, error) {
@@ -93,12 +103,13 @@ func Generate(ctx context.Context, root string, s *storage.Store, o Options, che
 	if err != nil {
 		return r, err
 	}
-	c, err := collect(ctx, s.WithContext(ctx), real, o.Scan, check)
+	writing := o.Source || (o.Author == nil && old.SourceMode)
+	c, err := collect(ctx, s.WithContext(ctx), real, o.Scan, check, writing)
 	if err != nil {
 		return r, err
 	}
 	r = outline(c.Units)
-	next := manifest{Version: 1, Inputs: c.Inputs, lines: map[string]int{}}
+	next := manifest{Version: 1, SourceMode: writing, Inputs: c.Inputs, lines: map[string]int{}}
 	for _, f := range c.Whole.Files {
 		next.lines[f.Path] = f.Lines
 	}
@@ -108,6 +119,7 @@ func Generate(ctx context.Context, root string, s *storage.Store, o Options, che
 	if err = c.drafts(ctx, old, &next, o, &r); err != nil {
 		return r, err
 	}
+	c.attach(&r, next.Drafts)
 	out, err := c.render(&r, next.Drafts)
 	if err != nil {
 		return r, err

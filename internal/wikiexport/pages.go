@@ -31,6 +31,9 @@ func goImports(f *ast.File) []string {
 func (m *unit) stack() string {
 	refs := map[string]string{}
 	for _, f := range m.Files {
+		if m.article != nil && f.Test && m.hasProduction() {
+			continue
+		}
 		for _, imp := range f.Imports {
 			if refs[imp] == "" {
 				refs[imp] = f.Path
@@ -108,7 +111,11 @@ func (m *unit) page(draft string) string {
 		fmt.Fprintf(&b, "%d. [%s](#%s)\n", i+1, k, k)
 	}
 	section := func(i int, body string) {
-		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n**章节来源** %s\n", parts[i], body, m.sectionRefs(body))
+		fmt.Fprintf(&b, "\n## %s\n\n%s\n\n**章节来源** %s\n", parts[i], m.prose(i)+body, m.sectionRefs(m.prose(i)+body))
+	}
+	if m.article != nil {
+		m.authored(section)
+		return b.String()
 	}
 	section(0, m.stats()+"\n\n状态为待验证。下文的定义与调用均来自工作区静态快照。先按文件表找到符号，再对照箭头和调用行检查实际分支。表格最多列出十二个文件，完整路径清单见模块索引。")
 	section(1, m.descriptions()+fileTable(m.Files))
@@ -127,6 +134,9 @@ func (m *unit) page(draft string) string {
 var cardKinds = []string{"概述", "架构设计", "技术栈", "编码规范"}
 
 func (m *unit) card(title, kind, body string) string {
+	if m.article != nil {
+		body = m.cardBody(kind) + body
+	}
 	fm, _ := yaml.Marshal(map[string]any{"name": m.Title + " · " + title, "kind": kind, "status": model.StatusPending, "basis": "工作区文件摘要与静态分析", "source_files": m.cardSources(kind), "module": m.ID})
 	return "---\n" + string(fm) + "---\n\n## " + literal(m.Title) + " · " + title + "\n\n" + m.stats() + "\n\n" + body + "\n\n**章节来源** " + m.sectionRefs(body) + "\n\n[本节为通用指导/总结性内容] 引用对应本次扫描的工作区。修改、移动或删除来源后，应重新核对定义位置和依赖方向，结合测试确认实际行为，再决定是否采纳为已验证知识。\n"
 }
