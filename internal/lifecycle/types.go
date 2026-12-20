@@ -9,6 +9,7 @@ import (
 // WriteInput 是一次知识写入请求，必须带证据与验证状态。
 type WriteInput struct {
 	DocKey      string   `json:"doc_key"`
+	Path        string   `json:"path,omitempty"`
 	Kind        string   `json:"kind"`
 	Title       string   `json:"title"`
 	Body        string   `json:"body"`

@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"repo-wiki/internal/lifecycle"
+	"repo-wiki/internal/model"
 )
 
 func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
@@ -62,34 +65,32 @@ func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.
 	defer store.Close()
 	switch in.Action {
 	case "consistency":
-		files, err := store.ListFiles()
+		return maintenanceConsistency(deps, p.ProjectID, store)
+	case "conflicts":
+		list, err := lifecycle.Conflicts(store, "open")
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
-		docs, err := store.ListDocs()
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "conflicts": list}), nil, nil
+	case "resolve_conflict":
+		if err := lifecycle.ResolveConflict(store, in.ConflictID, in.Resolution); err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "resolved": true}), nil, nil
+	case "mark_stale":
+		if in.DocKey == "" {
+			return errResult("缺少 doc_key"), nil, nil
+		}
+		n, err := lifecycle.MarkPossiblyStale(store, []string{in.DocKey}, in.Reason)
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
-		missing := make([]string, 0)
-		seen := make(map[string]int, len(docs))
-		empty := make([]string, 0)
-		for _, d := range docs {
-			seen[d.Key]++
-			if d.Body == "" {
-				empty = append(empty, d.Key)
-			}
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "marked": n}), nil, nil
+	case "deprecate":
+		if err := lifecycle.Deprecate(store, in.DocKey, in.Reason); err != nil {
+			return errResult(err.Error()), nil, nil
 		}
-		docsDir := filepath.Join(deps.Config.DataDir, "projects", p.ProjectID, "knowledge")
-		for _, d := range docs {
-			if d.Kind == "file" {
-				continue
-			}
-			if _, err := filepath.Abs(filepath.Join(docsDir, filepath.FromSlash(d.Path))); err != nil {
-				missing = append(missing, d.Key)
-			}
-		}
-		_ = files
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs), "duplicate_keys": duplicateKeys(seen), "empty_body": empty, "missing_sources": missing}), nil, nil
+		return mustJSON(map[string]any{"project_id": p.ProjectID, "deprecated": true}), nil, nil
 	case "cleanup":
 		return mustJSON(map[string]any{"project_id": p.ProjectID, "candidates": []any{}, "dry_run": true, "note": "清理仅返回清单，不删除任何内容"}), nil, nil
 	case "rollback":
@@ -97,6 +98,39 @@ func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.
 	default:
 		return errResult("未知 action: " + in.Action), nil, nil
 	}
+}
+
+func maintenanceConsistency(deps Deps, projectID string, store interface {
+	ListFiles() ([]model.FileEntry, error)
+	ListDocs() ([]model.Doc, error)
+}) (*mcp.CallToolResult, any, error) {
+	files, err := store.ListFiles()
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	docs, err := store.ListDocs()
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	missing := make([]string, 0)
+	seen := make(map[string]int, len(docs))
+	empty := make([]string, 0)
+	for _, d := range docs {
+		seen[d.Key]++
+		if d.Body == "" {
+			empty = append(empty, d.Key)
+		}
+	}
+	docsDir := filepath.Join(deps.Config.DataDir, "projects", projectID, "knowledge")
+	for _, d := range docs {
+		if d.Kind == "file" {
+			continue
+		}
+		if _, err := filepath.Abs(filepath.Join(docsDir, filepath.FromSlash(d.Path))); err != nil {
+			missing = append(missing, d.Key)
+		}
+	}
+	return mustJSON(map[string]any{"project_id": projectID, "files": len(files), "docs": len(docs), "duplicate_keys": duplicateKeys(seen), "empty_body": empty, "missing_sources": missing}), nil, nil
 }
 
 func duplicateKeys(seen map[string]int) []string {

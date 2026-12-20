@@ -36,7 +36,11 @@ func registerTools(s *mcp.Server, deps Deps) {
 		func(ctx context.Context, _ *mcp.CallToolRequest, in indexInput) (*mcp.CallToolResult, any, error) {
 			return handleIndex(ctx, deps, in)
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "kb_maintenance", Description: "知识一致性检查、清理清单与回滚"},
+	mcp.AddTool(s, &mcp.Tool{Name: "kb_session_close", Description: "任务结束维护：Git 差异、受影响知识、可能过期标记与更新建议"},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in sessionCloseInput) (*mcp.CallToolResult, any, error) {
+			return handleSessionClose(ctx, deps, in)
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "kb_maintenance", Description: "知识一致性检查、清理清单、冲突查询与回滚"},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in maintenanceInput) (*mcp.CallToolResult, any, error) {
 			return handleMaintenance(ctx, deps, in)
 		})

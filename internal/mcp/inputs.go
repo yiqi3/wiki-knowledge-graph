@@ -58,7 +58,22 @@ type indexInput struct {
 	Action    string `json:"action"`
 }
 
+type sessionCloseInput struct {
+	ProjectID       string   `json:"project_id,omitempty"`
+	Query           string   `json:"query,omitempty"`
+	ChangedFiles    []string `json:"changed_files,omitempty"`
+	Findings        []string `json:"findings,omitempty"`
+	Decisions       []string `json:"decisions,omitempty"`
+	Issues          []string `json:"issues,omitempty"`
+	VerifiedResults []string `json:"verified_results,omitempty"`
+	CommitHash      string   `json:"commit_hash,omitempty"`
+}
+
 type maintenanceInput struct {
-	ProjectID string `json:"project_id,omitempty"`
-	Action    string `json:"action"`
+	ProjectID  string `json:"project_id,omitempty"`
+	Action     string `json:"action"`
+	DocKey     string `json:"doc_key,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+	ConflictID int64  `json:"conflict_id,omitempty"`
+	Resolution string `json:"resolution,omitempty"`
 }

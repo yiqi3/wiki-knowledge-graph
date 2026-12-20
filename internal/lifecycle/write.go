@@ -52,11 +52,12 @@ func WriteKnowledge(store *storage.Store, in WriteInput, commitHash string) (Wri
 	if len(tokens) > 256 {
 		tokens = tokens[:256]
 	}
-	path := in.DocKey
-	if hasOld {
+	path := strings.TrimSpace(in.Path)
+	if path == "" {
+		path = in.DocKey
+	}
+	if hasOld && oldDoc.Path != "" {
 		path = oldDoc.Path
-	} else if in.Module != "" {
-		path = in.Module + "/" + in.DocKey
 	}
 	if err := store.UpsertDocs([]model.Doc{{Key: in.DocKey, Kind: in.Kind, Path: path, Title: in.Title, Body: in.Body, Tokens: tokens}}); err != nil {
 		return WriteOutcome{}, err

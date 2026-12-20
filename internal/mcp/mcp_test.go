@@ -92,7 +92,7 @@ func connectTestClient(t *testing.T, deps Deps) *gomcp.ClientSession {
 	return cs
 }
 
-func TestToolListHasEightNames(t *testing.T) {
+func TestToolListNames(t *testing.T) {
 	deps := Deps{Config: testConfig(t)}
 	cs := connectTestClient(t, deps)
 	res, err := cs.ListTools(context.Background(), &gomcp.ListToolsParams{})
@@ -100,9 +100,9 @@ func TestToolListHasEightNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]bool{"kb_context": true, "kb_project": true, "kb_changes": true, "kb_knowledge_write": true,
-		"kb_memory": true, "kb_graph": true, "kb_index": true, "kb_maintenance": true}
+		"kb_memory": true, "kb_graph": true, "kb_index": true, "kb_maintenance": true, "kb_session_close": true}
 	if len(res.Tools) != len(want) {
-		t.Fatalf("工具数量应为 8，实际 %d", len(res.Tools))
+		t.Fatalf("工具数量应为 %d，实际 %d", len(want), len(res.Tools))
 	}
 	for _, tool := range res.Tools {
 		if !want[tool.Name] {
@@ -213,6 +213,45 @@ func callToolRaw(t *testing.T, cs *gomcp.ClientSession, name string, args map[st
 		t.Fatalf("调用 %s 失败: %v", name, err)
 	}
 	return res
+}
+
+func TestKnowledgeWriteConflictAndSessionClose(t *testing.T) {
+	cfg := testConfig(t)
+	cs := connectTestClient(t, Deps{Config: cfg})
+	repo := newGitRepo(t)
+	initOut := callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": repo})
+	var proj struct {
+		ProjectID string `json:"project_id"`
+	}
+	_ = json.Unmarshal([]byte(initOut), &proj)
+	write := func(args map[string]any) string {
+		args["project_id"] = proj.ProjectID
+		return callTool(t, cs, "kb_knowledge_write", args)
+	}
+	out := write(map[string]any{"kind": "card", "path": "arch/main.md", "title": "入口", "content": "入口在 main.go",
+		"status": "verified", "source_files": []string{"main.go"}, "basis": "读源码"})
+	if !strings.Contains(out, `"written": true`) {
+		t.Fatalf("首次写入应成功: %s", out)
+	}
+	conflict := write(map[string]any{"kind": "card", "path": "arch/main.md", "title": "入口", "content": "AI 推测入口可删",
+		"status": "pending_verification"})
+	if !strings.Contains(conflict, `"written": false`) || !strings.Contains(conflict, `"conflict_recorded": true`) {
+		t.Fatalf("与已验证知识冲突时不得覆盖: %s", conflict)
+	}
+	conflicts := callTool(t, cs, "kb_maintenance", map[string]any{"project_id": proj.ProjectID, "action": "conflicts"})
+	if !strings.Contains(conflicts, "arch/main.md") {
+		t.Fatalf("维护工具应列出冲突: %s", conflicts)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "main.go"), []byte("package main\n// 修改\nfunc main() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	closed := callTool(t, cs, "kb_session_close", map[string]any{"project_id": proj.ProjectID, "changed_files": []string{"main.go"}, "findings": []string{"入口有新逻辑"}})
+	if !strings.Contains(closed, `"stale_marked"`) || !strings.Contains(closed, "arch/main.md") {
+		t.Fatalf("任务结束维护应标记受影响知识: %s", closed)
+	}
+	if !strings.Contains(closed, "待验证") {
+		t.Fatalf("应给出待验证写入建议: %s", closed)
+	}
 }
 
 func TestHTTPModeRejectsRepoRootInInit(t *testing.T) {
