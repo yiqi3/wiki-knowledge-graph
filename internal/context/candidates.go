@@ -51,12 +51,18 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 	if sites, err := e.sourceSites(query, ids, resp); err != nil || len(sites) > 0 {
 		return sites, err
 	}
-	if exact, err := e.namedSources(query, ids, resp); err != nil || len(exact) > 0 {
-		if err == nil && orderedTopics.MatchString(query) && relatedUses.MatchString(query) {
-			more, err := e.topicHits(ctx, query, ids, limit)
-			return append(exact, more...), err
+	// 限定名查不到声明时，不能降级到注释或其他包的同名声明。
+	if qualified := declarationIDs(query); len(qualified) > 0 {
+		return e.namedSources(query, qualified, false, resp)
+	}
+	if uses := wantsUses(query); uses || locateName.MatchString(query) || declarationIntent.MatchString(query) {
+		if exact, err := e.namedSources(query, ids, uses, resp); err != nil || len(exact) > 0 {
+			if err == nil && orderedTopics.MatchString(query) && relatedUses.MatchString(query) {
+				more, err := e.topicHits(ctx, query, ids, limit)
+				return append(exact, more...), err
+			}
+			return exact, err
 		}
-		return exact, err
 	}
 	if orderedTopics.MatchString(query) && len(queryNames(query, ids)) == 0 {
 		if hits, err := e.topicHits(ctx, query, ids, limit); err != nil || len(hits) > 0 {

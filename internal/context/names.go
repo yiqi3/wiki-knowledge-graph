@@ -11,7 +11,10 @@ import (
 var packageEntry = regexp.MustCompile(`包级函数|包.{0,16}入口|(?i:package[- ]level function)`)
 var combinedIntent = regexp.MustCompile(`(?:声明|定义|实现).{0,5}(?:调用|使用|引用)|(?:调用|使用|引用).{0,5}(?:声明|定义|实现)`)
 var changesAcrossFiles = regexp.MustCompile(`影响|涉及|核对|复查|检查|引用|使用|分布|传递|调用位置|哪些.{0,10}(?:文件|代码)|(?i:\b(?:usages?|references?|referenced|uses?|used|impact)\b)`)
-var locateName = regexp.MustCompile(`(?:定义|声明|实现|入口|各自|分别|找出|在哪|哪里|(?i:\b(?:defines?|declares?|implements?|defined|declared|implemented|definitions?)\b))`)
+var declarationIntent = regexp.MustCompile(`定义|声明|实现|入口|(?i:\b(?:defines?|declares?|implements?|defined|declared|implemented|definitions?)\b)`)
+var locateName = regexp.MustCompile(`各自|分别|找出|在哪|哪里`)
+var dottedIdentifiers = regexp.MustCompile(identifiers.String() + `(?:\.` + identifiers.String() + `)*`)
+var englishSelectorLocation = regexp.MustCompile(`(?i)^\s*where\s+(?:is|are)\s+\w+(?:\.\w+){1,2}\s*\??\s*$`)
 var testIntent = regexp.MustCompile(`测试|(?i:\btests?\b|_test\.go)`)
 var excludesTests = regexp.MustCompile(`非测试|(?:不含|排除|忽略|不要|不包括|除了?)测试|(?i:\b(?:outside|exclud(?:e|ing)|except|without|non)[ -](?:the )?tests?\b)`)
 
@@ -19,18 +22,44 @@ func wantsTests(query string) bool {
 	return testIntent.MatchString(query) && !excludesTests.MatchString(query)
 }
 
+// 限定名只约束声明定位。引用可能使用别名，不能从调用者的变量名推断接收者类型。
+func declarationIDs(query string) []string {
+	if !strings.Contains(query, ".") || strings.ContainsAny(query, "/\\") {
+		return nil
+	}
+	// 方法本身可能就叫 Use 或 Impact，识别问题意图时只检查限定名之外的文字。
+	intent := dottedIdentifiers.ReplaceAllStringFunc(query, func(word string) string {
+		if strings.Contains(word, ".") {
+			return "_"
+		}
+		return word
+	})
+	explicit := declarationIntent.MatchString(intent)
+	if !explicit && !locateName.MatchString(intent) && !englishSelectorLocation.MatchString(query) || wantsUses(intent) {
+		return nil
+	}
+	ids := dottedIdentifiers.FindAllString(query, maxKeywords)
+	for _, id := range ids {
+		i := strings.LastIndexByte(id, '.')
+		if i >= 0 && !strings.HasSuffix(id, ".go") && (explicit || id[i+1] >= 'A' && id[i+1] <= 'Z') {
+			return ids
+		}
+	}
+	return nil
+}
+
+func wantsUses(query string) bool {
+	return combinedIntent.MatchString(query) || changesAcrossFiles.MatchString(query) && !specificLocation(query)
+}
+
 type goNameStore interface {
 	SearchGoNames(names []string) (map[string][]model.DocHit, error)
 }
 
 // 中文问句里的源码名字仍按原始大小写匹配。定位任务只取声明，影响分析同时保留使用点。
-func (e *Engine) namedSources(query string, ids []string, resp *Response) ([]model.DocHit, error) {
+func (e *Engine) namedSources(query string, ids []string, uses bool, resp *Response) ([]model.DocHit, error) {
 	s, ok := e.store.(goNameStore)
 	if !ok || len(ids) == 0 {
-		return nil, nil
-	}
-	uses := combinedIntent.MatchString(query) || changesAcrossFiles.MatchString(query) && !specificLocation(query)
-	if !uses && !locateName.MatchString(query) {
 		return nil, nil
 	}
 	names := queryNames(query, ids)
@@ -96,7 +125,7 @@ func queryNames(query string, ids []string) []string {
 			continue
 		}
 		// 技术缩写常用来描述一组概念。带下划线的常量或单独点名的缩写仍按大小写查找。
-		if strings.ToUpper(name) == name && !strings.Contains(name, "_") && (orderedTopics.MatchString(query) || qualifiesLongName(name, ids, query)) {
+		if strings.ToUpper(name) == name && !strings.ContainsAny(name, "_.") && (orderedTopics.MatchString(query) || qualifiesLongName(name, ids, query)) {
 			continue
 		}
 		seen[name] = true

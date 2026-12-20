@@ -120,7 +120,12 @@ func (s *Store) SearchGoNames(names []string) (map[string][]model.DocHit, error)
 	hits := map[string][]model.DocHit{}
 	imports := map[string][]string{}
 	budget := goFileBudget()
-	err := s.eachGoFile(names, "", true, &budget, func(h model.DocHit, body string) {
+	// Go 声明里的包名和成员名不相邻，先按末段取候选，再由语法树核对完整限定名。
+	terms := make([]string, 0, len(names))
+	for _, name := range names {
+		terms = append(terms, name[strings.LastIndexByte(name, '.')+1:])
+	}
+	err := s.eachGoFile(terms, "", true, &budget, func(h model.DocHit, body string) {
 		lines := strings.Split(body, "\n")
 		matches := retrieval.GoNames(body, names)
 		// 多处同名时，共同出现的其他指定符号是消歧证据。

@@ -20,6 +20,8 @@ type GoMatch struct {
 	PackageFunc bool
 }
 
+const unqualifiedOnly = "-"
+
 func GoNames(body string, names []string) []GoMatch {
 	fs := token.NewFileSet()
 	f, err := parser.ParseFile(fs, "", body, parser.SkipObjectResolution)
@@ -27,35 +29,22 @@ func GoNames(body string, names []string) []GoMatch {
 		return nil
 	}
 	found := map[string]GoMatch{}
-	add := func(name string, at token.Pos, decl bool) {
+	add := func(name string, at token.Pos, decl, pkgFunc bool) {
 		if !slices.Contains(names, name) {
 			return
 		}
-		if old, ok := found[name]; ok && (old.Declaration || !decl) {
+		if old, ok := found[name]; ok && (old.Declaration || !decl) && !pkgFunc {
 			return
 		}
-		found[name] = GoMatch{Name: name, Line: fs.PositionFor(at, false).Line, Declaration: decl}
+		found[name] = GoMatch{Name: name, Line: fs.PositionFor(at, false).Line, Declaration: decl, PackageFunc: pkgFunc}
 	}
-	for _, d := range f.Decls {
-		switch node := d.(type) {
-		case *ast.FuncDecl:
-			add(node.Name.Name, node.Name.Pos(), true)
-			if m, ok := found[node.Name.Name]; ok && node.Recv == nil {
-				m.PackageFunc = true
-				m.Line = fs.PositionFor(node.Name.Pos(), false).Line
-				found[node.Name.Name] = m
-			}
-		case *ast.GenDecl:
-			for _, spec := range node.Specs {
-				declaredNames(spec, add)
-			}
-		}
-	}
+	qualified := slices.ContainsFunc(names, func(s string) bool { return strings.Contains(s, ".") })
+	goDeclarations(f, qualified, add)
 	imports := ImportPaths(f)
 	ast.Inspect(f, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
 			if base, ok := sel.X.(*ast.Ident); ok && imports[base.Name] != "" {
-				add(sel.Sel.Name, sel.Sel.Pos(), false)
+				add(sel.Sel.Name, sel.Sel.Pos(), false, false)
 				if m, ok := found[sel.Sel.Name]; ok && !m.Declaration && m.Import == "" {
 					m.Import = imports[base.Name]
 					found[m.Name] = m
@@ -63,7 +52,7 @@ func GoNames(body string, names []string) []GoMatch {
 			}
 		}
 		if id, ok := n.(*ast.Ident); ok && id != f.Name {
-			add(id.Name, id.Pos(), false)
+			add(id.Name, id.Pos(), false, false)
 		}
 		return true
 	})
@@ -76,14 +65,63 @@ func GoNames(body string, names []string) []GoMatch {
 	return matches
 }
 
-func declaredNames(spec ast.Spec, add func(string, token.Pos, bool)) {
+// 限定名只能来自包声明、方法接收者或成员所属类型。目录名、导入别名和字段标签不能替代它们。
+func goDeclarations(f *ast.File, qualified bool, add func(string, token.Pos, bool, bool)) {
+	declare := func(name string, at token.Pos, owner string, pkgFunc bool) {
+		add(name, at, true, pkgFunc)
+		if !qualified || owner == unqualifiedOnly {
+			return
+		}
+		if owner != "" {
+			name = owner + "." + name
+			add(name, at, true, false)
+		}
+		add(f.Name.Name+"."+name, at, true, pkgFunc)
+	}
+	for _, d := range f.Decls {
+		switch node := d.(type) {
+		case *ast.FuncDecl:
+			declare(node.Name.Name, node.Name.Pos(), receiverType(node.Recv), node.Recv == nil)
+		case *ast.GenDecl:
+			for _, spec := range node.Specs {
+				declaredNames(spec, declare)
+			}
+		}
+	}
+}
+
+func receiverType(recv *ast.FieldList) string {
+	if recv == nil {
+		return ""
+	}
+	if len(recv.List) != 1 {
+		return unqualifiedOnly
+	}
+	expr := recv.List[0].Type
+	for {
+		switch x := ast.Unparen(expr).(type) {
+		case *ast.Ident:
+			return x.Name
+		case *ast.StarExpr:
+			expr = x.X
+		case *ast.IndexExpr:
+			expr = x.X
+		case *ast.IndexListExpr:
+			expr = x.X
+		default:
+			return unqualifiedOnly
+		}
+	}
+}
+
+func declaredNames(spec ast.Spec, add func(string, token.Pos, string, bool)) {
 	switch s := spec.(type) {
 	case *ast.ValueSpec:
 		for _, n := range s.Names {
-			add(n.Name, n.Pos(), true)
+			add(n.Name, n.Pos(), "", false)
 		}
 	case *ast.TypeSpec:
-		add(s.Name.Name, s.Name.Pos(), true)
+		add(s.Name.Name, s.Name.Pos(), "", false)
 		var fields *ast.FieldList
 		switch typ := s.Type.(type) {
 		case *ast.StructType:
@@ -96,7 +134,7 @@ func declaredNames(spec ast.Spec, add func(string, token.Pos, bool)) {
 		}
 		for _, field := range fields.List {
 			for _, n := range field.Names {
-				add(n.Name, n.Pos(), true)
+				add(n.Name, n.Pos(), s.Name.Name, false)
 			}
 			if field.Tag == nil {
 				continue
@@ -107,8 +145,8 @@ func declaredNames(spec ast.Spec, add func(string, token.Pos, bool)) {
 			}
 			for _, key := range []string{"yaml", "json", "toml", "mapstructure"} {
 				tag, _, _ := strings.Cut(reflect.StructTag(raw).Get(key), ",")
-				if tag != "" && tag != "-" {
-					add(tag, field.Pos(), true)
+				if tag != "" && tag != "-" && !strings.Contains(tag, ".") {
+					add(tag, field.Pos(), unqualifiedOnly, false)
 				}
 			}
 		}

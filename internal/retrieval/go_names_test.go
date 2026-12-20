@@ -24,3 +24,22 @@ func Handle(){_ = lib.LoadRecord()}
 		t.Fatal("不完整声明不应当作已确认定义")
 	}
 }
+
+func TestQualifiedMembersAndTags(t *testing.T) {
+	body := `package cache
+type Pool[K comparable,V any] struct { Size int ` + "`json:\"hidden.Size\"`" + ` }
+type Source interface { Fetch() int }
+func (*Pool[K,V]) Fetch() int {return 0}
+func Fetch() int {return 1}
+`
+	got := GoNames(body, []string{"cache.Pool", "Pool.Size", "cache.Size", "Source.Fetch", "Pool.Fetch", "cache.Pool.Fetch", "cache.Fetch", "hidden.Size", "cache.Source.Size", "Fetch"})
+	want := []GoMatch{
+		{"", "cache.Pool", 2, true, false}, {"", "Pool.Size", 2, true, false},
+		{"", "Source.Fetch", 3, true, false}, {"", "Pool.Fetch", 4, true, false},
+		{"", "cache.Pool.Fetch", 4, true, false}, {"", "cache.Fetch", 5, true, true},
+		{"", "Fetch", 5, true, true},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("实际提取 %+v", got)
+	}
+}
