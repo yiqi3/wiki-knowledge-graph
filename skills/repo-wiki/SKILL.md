@@ -23,3 +23,7 @@ description: 在已连接 Repo Wiki MCP 的代码项目中定位实现、分析�
 2. 在允许维护项目时，调用 `kb_session_close` 检查影响和建议。此操作会给受影响的来源标记可能过期。必要时用 `changed_files` 限定本轮相对路径，包含改名前的路径。
 3. 仅在授权范围内更新必要的知识。`kb_knowledge_write` 需要 `kind`、相对 `path`、`title`、`content`，并明确 `status` 和 `basis`。已核实的结论用 `verified` 并提供 `source_files`，其余用 `pending_verification`。遇到冲突保留原文，报告待裁决事项。项目约定可通过 `kb_memory` 的 `write` 记录 `topic` 和 `content`。
 4. 代码变化后按授权运行 `kb_index` 的 `incremental`，核对返回计数和 `status`。报告已验证事实、知识更新和剩余缺口。只读任务止于只读预览。
+
+## 可选的任务统计
+
+仅在项目已选择记录任务使用情况时，在本地以 `repo-wiki usage -action record -project <项目ID> -task-id <匿名编号> -used-context 1 -source-search 0 -gap-found 0` 报告一次，按实际情况填写三项 0/1。需要核对实现时仍可搜索源码。直接查看已定位文件不算额外搜索。只有额外搜索发现了上下文遗漏才填 `gap-found 1`。重试沿用原编号，用 `kb_project` 的 `stats` 查看汇总。没有可靠记录时不要猜测。

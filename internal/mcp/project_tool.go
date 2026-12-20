@@ -73,6 +73,13 @@ func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallTo
 		if in.Action == "scan" {
 			out["scan"] = stats
 		}
+		if in.Action == "stats" {
+			summary, err := store.TaskUsage()
+			if err != nil {
+				return errResult("读取任务统计失败"), nil, nil
+			}
+			out["task_usage"] = summary
+		}
 		if !deps.HTTPMode {
 			out["repo_root"] = p.RepoRoot
 		}
