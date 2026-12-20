@@ -82,30 +82,35 @@ func saveKnowledgeFile(store *storage.Store, in lifecycle.WriteInput, target str
 		if err != nil || !out.Written {
 			return err
 		}
-		dir := filepath.Dir(target)
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			return err
-		}
-		f, err := os.CreateTemp(dir, ".knowledge-*")
-		if err != nil {
-			return err
-		}
-		defer os.Remove(f.Name())
-		_, err = f.Write(data)
-		closeErr := f.Close()
-		if err != nil {
-			return err
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if err := tx.Context().Err(); err != nil {
-			return err
-		}
-		return os.Rename(f.Name(), target)
+		return publishFile(tx, target, data)
+
 	})
 	if err != nil {
 		return lifecycle.WriteOutcome{}, err
 	}
 	return out, nil
+}
+
+func publishFile(tx *storage.Store, target string, data []byte) error {
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".knowledge-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(data)
+	closeErr := f.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if err := tx.Context().Err(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), target)
 }

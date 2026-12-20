@@ -71,21 +71,12 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 		if err != nil {
 			return errResult("记忆路径不合法"), nil, nil
 		}
-		var existing []byte
-		if b, err := os.ReadFile(target); err == nil {
-			existing = b
-		} else if !errors.Is(err, os.ErrNotExist) {
+		content, err := appendMemory(target, in.Topic, in.Content)
+		if err != nil {
 			return errResult("读取已有记忆失败"), nil, nil
 		}
-		content := strings.TrimSpace(string(existing))
-		block := "## " + in.Topic + "\n\n" + in.Content + "\n"
-		if content == "" {
-			content = "# 项目记忆\n\n" + block
-		} else {
-			content = content + "\n" + block
-		}
 		rel := "memory/PROJECT.md"
-		out, err := saveKnowledgeFile(store, lifecycle.WriteInput{DocKey: "memory:" + in.Topic, Kind: "memory", Path: rel, Title: in.Topic, Body: in.Content, Status: model.StatusPending, Actor: "ai", Basis: "项目会话记忆，待核实"}, target, []byte(content))
+		out, err := saveKnowledgeFile(store, lifecycle.WriteInput{DocKey: "memory:" + in.Topic, Kind: "memory", Path: rel, Title: in.Topic, Body: in.Content, Status: model.StatusPending, Actor: "ai", Basis: "项目会话记忆，待核实"}, target, content)
 		if err != nil {
 			return errResult("写入记忆失败"), nil, nil
 		}
@@ -105,4 +96,22 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 	default:
 		return errResult("未知 action: " + in.Action), nil, nil
 	}
+}
+
+func appendMemory(target, topic, body string) ([]byte, error) {
+	var existing []byte
+	if b, err := os.ReadFile(target); err == nil {
+		existing = b
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	content := strings.TrimSpace(string(existing))
+	block := "## " + topic + "\n\n" + body + "\n"
+	if content == "" {
+		content = "# 项目记忆\n\n" + block
+	} else {
+		content = content + "\n" + block
+	}
+
+	return []byte(content), nil
 }

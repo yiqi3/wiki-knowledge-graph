@@ -3,10 +3,11 @@ package storage
 
 import (
 	"errors"
-	"modernc.org/sqlite"
 	"net/url"
 	"path/filepath"
 	"time"
+
+	"modernc.org/sqlite"
 )
 
 func sqliteDSN(path string) string {

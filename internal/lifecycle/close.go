@@ -4,7 +4,7 @@ package lifecycle
 import (
 	"errors"
 	"path/filepath"
-	"sort"
+
 	"strconv"
 	"strings"
 
@@ -27,52 +27,22 @@ func CloseSession(store *storage.Store, repoRoot string, in CloseInput) (CloseOu
 		return out, err
 	}
 	out.Changes = changes
-	changedPaths := make(map[string]bool, len(changes))
-	for _, c := range changes {
-		changedPaths[normalizePath(c.Path)] = true
-	}
-	if len(changedPaths) == 0 {
+	if len(changes) == 0 {
 		out.Summary = "本轮没有检测到代码变更，无需维护知识"
 		out.SuggestedActions = append(out.SuggestedActions, "如本轮有新的发现或决策，请用 kb_knowledge_write 补充并注明证据")
 		return out, nil
 	}
-	docs, err := store.ListDocs()
+	impacts, gaps, err := AnalyzeImpact(store, changes)
 	if err != nil {
 		return out, err
 	}
-	metas, err := store.ListDocMetas()
-	if err != nil {
-		return out, err
-	}
-	metaByKey := make(map[string]model.DocMeta, len(metas))
-	for _, m := range metas {
-		metaByKey[m.Key] = m
-	}
-	staleKeys := make([]string, 0)
-	reason := "本轮修改的源码文件与知识来源重叠"
-	for _, d := range docs {
-		meta := metaByKey[d.Key]
-		hit, hitPath := docHit(d, meta, changedPaths)
-		if !hit {
-			continue
+	out.Gaps = gaps
+	out.AffectedDocs, out.StaleMarked = closeSuggestions(impacts)
+	if len(out.StaleMarked) > 0 {
+		if _, err := MarkPossiblyStale(store, out.StaleMarked, "本轮修改的源码文件与知识来源重叠"); err != nil {
+			return CloseOutcome{}, err
 		}
-		sug := CloseSuggestion{DocKey: d.Key, Path: d.Path, Kind: d.Kind, OldStatus: meta.Status,
-			NewStatus: meta.Status, Reason: "来源文件 " + hitPath + " 在本轮被修改"}
-		if metaMatchesAnySource(meta, changedPaths) && meta.Status != model.StatusDeprecated && meta.Status != model.StatusPossiblyStale {
-			sug.NeedsReverify = true
-			sug.NewStatus = model.StatusPossiblyStale
-			staleKeys = append(staleKeys, d.Key)
-		}
-		out.AffectedDocs = append(out.AffectedDocs, sug)
 	}
-	sort.Slice(out.AffectedDocs, func(i, j int) bool { return out.AffectedDocs[i].DocKey < out.AffectedDocs[j].DocKey })
-	if len(staleKeys) > 0 {
-		if _, err := MarkPossiblyStale(store, staleKeys, reason); err != nil {
-			return out, err
-		}
-		out.StaleMarked = append(out.StaleMarked, staleKeys...)
-	}
-	out.Gaps = unmatchedChanges(changedPaths, metas)
 	out.SuggestedActions = buildActions(in, out)
 	out.Summary = buildSummary(changes, out)
 	return out, nil
@@ -99,60 +69,30 @@ func resolveChanges(repoRoot string, in CloseInput) ([]model.Change, error) {
 	return changes, nil
 }
 
-// docHit 判断文档是否受本轮变更影响：先看元数据来源文件，再看文档路径。
-func docHit(d model.Doc, meta model.DocMeta, changed map[string]bool) (bool, string) {
-	if p, ok := firstHit(meta.SourceFiles, changed); ok {
-		return true, p
-	}
-	if p, ok := firstHit([]string{d.Path}, changed); ok {
-		return true, p
-	}
-	return false, ""
-}
-
-func firstHit(paths []string, changed map[string]bool) (string, bool) {
-	for _, p := range paths {
-		n := normalizePath(p)
-		if n == "" {
+func closeSuggestions(impacts []Impact) ([]CloseSuggestion, []string) {
+	affected := []CloseSuggestion{}
+	stale := []string{}
+	positions := map[string]int{}
+	for _, hit := range impacts {
+		pos, exists := positions[hit.DocKey]
+		if exists && (!hit.Source || affected[pos].NeedsReverify) {
 			continue
 		}
-		if changed[n] {
-			return n, true
+		status := hit.KnowledgeStatus
+		sug := CloseSuggestion{DocKey: hit.DocKey, Path: hit.DocPath, Kind: hit.DocKind, OldStatus: status, NewStatus: status, Reason: hit.Basis + " " + hit.MatchedPath}
+		if hit.Source && (status == model.StatusVerified || status == model.StatusPending) {
+			sug.NeedsReverify = true
+			sug.NewStatus = model.StatusPossiblyStale
+			stale = append(stale, hit.DocKey)
+		}
+		if exists {
+			affected[pos] = sug
+		} else {
+			positions[hit.DocKey] = len(affected)
+			affected = append(affected, sug)
 		}
 	}
-	return "", false
-}
-
-func metaMatchesAnySource(meta model.DocMeta, changed map[string]bool) bool {
-	_, ok := firstHit(meta.SourceFiles, changed)
-	return ok
-}
-
-func normalizePath(p string) string {
-	p = strings.TrimSpace(p)
-	if p == "" {
-		return ""
-	}
-	p = filepath.ToSlash(p)
-	return strings.TrimPrefix(p, "./")
-}
-
-// unmatchedChanges 列出没有对应知识来源的变更文件，提示需要补知识。
-func unmatchedChanges(changed map[string]bool, metas []model.DocMeta) []string {
-	covered := make(map[string]bool)
-	for _, m := range metas {
-		for _, s := range m.SourceFiles {
-			covered[normalizePath(s)] = true
-		}
-	}
-	gaps := make([]string, 0)
-	for p := range changed {
-		if !covered[p] {
-			gaps = append(gaps, p)
-		}
-	}
-	sort.Strings(gaps)
-	return gaps
+	return affected, stale
 }
 
 func buildActions(in CloseInput, out CloseOutcome) []string {

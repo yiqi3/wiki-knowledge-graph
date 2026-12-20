@@ -134,3 +134,28 @@ func TestCloseSessionUsesExplicitChangedFiles(t *testing.T) {
 		t.Fatal("既无变更文件也无仓库根应报错，不得编造")
 	}
 }
+
+func TestRenameMatchesOldSourceWithoutMutatingPreview(t *testing.T) {
+	repo := newGitRepo(t)
+	s := newStore(t)
+	in := WriteInput{DocKey: "card:rename", Kind: "card", Title: "项目决策", Body: "入口文件", Status: model.StatusVerified, SourceFiles: []string{"./a.go"}, Basis: "源码"}
+	if _, err := WriteKnowledge(s, in, ""); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "mv", "a.go", "b.go")
+	changes, err := resolveChanges(repo, CloseInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits, gaps, err := AnalyzeImpact(s, changes)
+	if err != nil || len(hits) != 1 || !hits[0].Source || hits[0].Change != "b.go" || len(gaps) != 0 {
+		t.Fatalf("%v %+v %v", err, hits, gaps)
+	}
+	if m, _, err := s.GetDocMeta(in.DocKey); err != nil || m.Status != model.StatusVerified {
+		t.Fatal("预览改变了知识状态")
+	}
+	out, err := CloseSession(s, repo, CloseInput{})
+	if err != nil || len(out.StaleMarked) != 1 || out.StaleMarked[0] != in.DocKey {
+		t.Fatalf("%v %+v", err, out)
+	}
+}

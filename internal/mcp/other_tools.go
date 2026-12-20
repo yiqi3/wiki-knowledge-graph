@@ -115,7 +115,7 @@ func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mc
 		if in.DocKey == "" || in.Version <= 0 {
 			return errResult("回滚需要 doc_key 与正数 version"), nil, nil
 		}
-		out, err := lifecycle.Rollback(store, in.DocKey, in.Version)
+		out, err := rollbackKnowledge(store, deps.Config.DataDir, p.ProjectID, in)
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
