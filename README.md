@@ -94,6 +94,10 @@ CLI 扫描及检查用 `-repo` 指向具体工作区。MCP 的 `kb_project` 扫�
 
 `kb_changes` 的 `impact` 只读预览按文档路径和 `source_files` 匹配，返回 `affected` 和未覆盖的 `gaps`。传入 `base`、`target` 可比较两个提交。工作区改名会检查新旧路径。使用 `kb_session_close` 后，命中来源的知识会标记为可能过期。显式指定 `changed_files` 时请同时传入改名前的路径。
 
+## 有向调用查询
+
+`kb_graph` 的 `action=impact` 向上找调用方，`deps` 向下找被调方。传 `node` 名称或精确 ID，`depth` 为 1–5，默认 2。返回的 `hops` 是各节点到最近起点的最短跳数。沿 `edges` 里的原始方向、文件和行号逐跳复核。同名歧义请用 ID 重查。未抽取到调用不能证明运行时不存在。
+
 ## 知识状态与历史
 
 `kb_context` 使用项目库中的验证状态，提示可能过期的来源，排除已失效知识。设置 `include_history: true` 可按命中文档或相关文件的精确路径关联项目记忆及带有决策、复盘等标记的知识。历史摘要与核心摘录共用预算。项目记忆默认为待验证，`kb_memory` 的 `conflicts` 返回本项目未解决的记忆冲突。

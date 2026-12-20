@@ -23,6 +23,12 @@ func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolRe
 	defer store.Close()
 	store = store.WithContext(ctx)
 	switch in.Action {
+	case "impact", "deps":
+		g, err := store.Calls(in.Node, in.Action, in.Depth)
+		if err != nil {
+			return errResult("调用查询失败，请检查节点名"), nil, nil
+		}
+		return mustJSON(g), nil, nil
 	case "neighbors", "nodes", "chain":
 		if in.Node == "" {
 			return errResult("节点查询需要 node"), nil, nil

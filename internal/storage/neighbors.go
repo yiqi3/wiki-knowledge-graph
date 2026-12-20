@@ -11,6 +11,28 @@ import (
 
 // 每层只查相邻的边，避免每次查询都读取整张图。多条同名定义分别保留。
 func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []model.GraphEdge, error) {
+	return s.walkGraph(name, depth, "", nil)
+}
+
+type CallGraph struct {
+	Nodes []model.GraphNode `json:"nodes"`
+	Edges []model.GraphEdge `json:"edges"`
+	Hops  map[string]int    `json:"hops"`
+}
+
+// 同名根保留各自的节点 ID，跳数取距离最近的根，环路不重复入队。
+func (s *Store) Calls(name, mode string, depth int) (CallGraph, error) {
+	var g CallGraph
+	if mode != "impact" && mode != "deps" || s.filter != nil {
+		return g, errors.New("不支持的调用查询范围或方向")
+	}
+	g.Hops = map[string]int{}
+	var err error
+	g.Nodes, g.Edges, err = s.walkGraph(name, depth, mode, g.Hops)
+	return g, err
+}
+
+func (s *Store) walkGraph(name string, depth int, mode string, hops map[string]int) ([]model.GraphNode, []model.GraphEdge, error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, nil, errors.New("节点名不能为空")
 	}
@@ -31,6 +53,9 @@ func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []mod
 		}
 		ids = append(ids, id)
 		seen[id] = true
+		if hops != nil {
+			hops[id] = 0
+		}
 	}
 	rows.Close()
 	if rows.Err() != nil || len(ids) == 0 {
@@ -40,7 +65,7 @@ func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []mod
 	used := map[int64]bool{}
 	start := 0
 	for hop := 0; hop < depth && start < len(ids); hop++ {
-		layer, err := s.layerEdges(ids[start:])
+		layer, err := s.layerEdges(ids[start:], mode)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -53,6 +78,9 @@ func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []mod
 			edges = append(edges, e)
 			for _, id := range []string{e.Src, e.Dst} {
 				if !seen[id] {
+					if hops != nil {
+						hops[id] = hop + 1
+					}
 					seen[id] = true
 					ids = append(ids, id)
 				}
@@ -67,12 +95,20 @@ func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []mod
 	return s.filterGraph(nodes, edges)
 }
 
-func (s *Store) layerEdges(ids []string) ([]model.GraphEdge, error) {
+func (s *Store) layerEdges(ids []string, mode string) ([]model.GraphEdge, error) {
+	where := "e.src IN layer OR e.dst IN layer"
+	if mode != "" {
+		where = "e.src IN layer"
+		if mode == "impact" {
+			where = "e.dst IN layer"
+		}
+		where += " AND e.rel_type='calls' AND e.evidence_type='static_analysis' AND e.confidence='static'"
+	}
 	data, _ := json.Marshal(ids)
 	rows, err := s.db.Query(`WITH layer AS (SELECT value FROM json_each(?))
         SELECT e.id,e.src,e.dst,e.rel_type,e.source_path,e.start_line,e.end_line,e.evidence_type,e.confidence,e.created_at
         FROM graph_edges e JOIN graph_nodes a ON a.id=e.src JOIN graph_nodes b ON b.id=e.dst
-        WHERE e.src IN layer OR e.dst IN layer`, string(data))
+        WHERE `+where, string(data))
 	if err != nil {
 		return nil, err
 	}
