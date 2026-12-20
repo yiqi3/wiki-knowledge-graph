@@ -46,7 +46,7 @@ func OpenProjectStore(dataDir, projectID string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{pool: db, db: db, projectID: projectID}
-	if err := s.migrate(); err != nil {
+	if err := initializeSQLite(s.migrate); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -66,6 +66,13 @@ func (s *Store) migrate() error {
 		return err
 	}
 	defer tx.Rollback()
+	// 等待写锁时另一个连接可能已完成升级。
+	if err := tx.QueryRow(`PRAGMA user_version`).Scan(&ver); err != nil {
+		return err
+	}
+	if ver >= schemaVersion {
+		return nil
+	}
 	if ver < 1 {
 		for _, stmt := range []string{
 			`CREATE TABLE IF NOT EXISTS files(

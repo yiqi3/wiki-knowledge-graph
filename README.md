@@ -96,6 +96,8 @@ v7 项目库增加图谱节点名、路径和入边索引。查询按层读取�
 
 ## 测试
 
+Windows amd64 本机和离线 QEMU 中的 Alpine Linux amd64 均已运行全部 18 个测试包。Streamable HTTP 测试在临时端口用两条独立客户端会话分别通过 Bearer 和 X-API-Token 鉴权，并发写入同一项目。初始化数据库时会在取得写锁后复核版本，首次切换 WAL 遇到忙锁会有限重试。
+
 ```bash
 go vet ./...
 go test ./...

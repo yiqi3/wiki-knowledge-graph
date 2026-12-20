@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	_ "modernc.org/sqlite"
 
 	"repo-wiki/internal/security"
 )
@@ -45,11 +44,14 @@ func OpenRegistry(dataDir string) (*Registry, error) {
 		return nil, errors.New("打开注册表失败")
 	}
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS projects(
+	if err := initializeSQLite(func() error {
+		_, err := db.Exec(`CREATE TABLE IF NOT EXISTS projects(
 		project_id TEXT PRIMARY KEY,
 		repo_root TEXT NOT NULL UNIQUE,
 		name TEXT NOT NULL,
-		created_at TEXT NOT NULL)`); err != nil {
+		created_at TEXT NOT NULL)`)
+		return err
+	}); err != nil {
 		db.Close()
 		return nil, errors.New("初始化注册表失败")
 	}

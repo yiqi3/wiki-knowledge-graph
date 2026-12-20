@@ -54,7 +54,7 @@ func openProject(cfg config.Config, projectID string) (storage.Project, *storage
 	store, err := storage.OpenProjectStore(dataDir, p.ProjectID)
 	if err != nil {
 		reg.Close()
-		return storage.Project{}, nil, nil, err
+		return storage.Project{}, nil, nil, errors.New("打开项目库失败")
 	}
 	return p, store, reg, nil
 }
