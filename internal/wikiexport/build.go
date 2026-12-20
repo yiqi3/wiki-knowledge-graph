@@ -16,6 +16,7 @@ import (
 type Options struct {
 	Scan     scanner.Options
 	Author   Author
+	Review   func(Prompt, string) bool
 	Workers  int
 	Provider string
 }

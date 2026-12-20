@@ -113,7 +113,7 @@ func (m *unit) page(draft string) string {
 	section(0, m.stats()+"\n\n状态为待验证。下文的定义与调用均来自工作区静态快照。先按文件表找到符号，再对照箭头和调用行检查实际分支。表格最多列出十二个文件，完整路径清单见模块索引。")
 	section(1, m.descriptions()+fileTable(m.Files))
 	section(2, m.diagram())
-	section(3, m.boundary()+"\n\n"+evidence(m.sample(12))+m.draftSection(draft))
+	section(3, m.boundary()+"\n\n"+evidence(m.sample(12))+m.branches()+m.draftSection(draft))
 	incoming := ""
 	if m.ID != "project" {
 		incoming = "\n### 来自其他分组的调用\n\n" + strings.ReplaceAll(evidence(m.Incoming[:min(len(m.Incoming), 6)]), "- E", "- I")
@@ -132,16 +132,9 @@ func (m *unit) card(title, kind, body string) string {
 }
 func (m *unit) cards(draft string) map[string]string {
 	return map[string]string{
-		"概述":   m.card("概述", "overview", m.descriptions()+"### 关键文件\n\n"+fileTable(m.Files)+"\n"+m.boundary()),
+		"概述":   m.card("概述", "overview", m.descriptions()+"### 关键文件\n\n"+fileTable(m.Files)+"\n"+m.boundary()+m.branches()),
 		"架构设计": m.card("架构设计", "architecture", m.diagram()+"\n### 调用证据\n\n"+evidence(m.sample(12))+m.draftSection(draft)),
 		"技术栈":  m.card("技术栈", "tech_stack", "### 导入与文件类型\n\n"+m.stack()),
 		"编码规范": m.card("编码规范", "conventions", "### 命名与维护\n\n"+m.style()),
 	}
-}
-
-func (m *unit) draftSection(text string) string {
-	if text == "" {
-		return ""
-	}
-	return "\n### AI 草稿（待验证）\n\n" + m.symbolList() + "\n\n" + literal(text) + "\n"
 }

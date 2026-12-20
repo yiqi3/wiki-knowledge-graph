@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"unicode"
+
+	"repo-wiki/internal/retrieval"
 )
 
 type Prompt struct {
@@ -30,16 +32,16 @@ type task struct {
 // 不带路径、注释、正文、项目标识或历史记录。证据顺序与本地页面相同。
 func (m *unit) prompt() Prompt {
 	var p Prompt
+	// 混合目录中只有测试辅助调用时，单独介绍生产定义，避免误作业务路径。
+	examples := m.examples()
 	for _, e := range m.sample(12) {
+		if len(examples) > 0 && !retrieval.IsTestPath(examples[0].Path) && retrieval.IsTestPath(e.From.Path) {
+			break
+		}
 		p.Calls = append(p.Calls, [2]string{e.From.Name, e.To.Name})
 	}
-	for _, f := range m.Files {
-		for _, n := range f.Symbols {
-			p.Symbols = append(p.Symbols, n.Name)
-			if len(p.Symbols) == 12 {
-				return p
-			}
-		}
+	for _, n := range examples {
+		p.Symbols = append(p.Symbols, n.Name)
 	}
 	return p
 }
@@ -62,13 +64,8 @@ func (p Prompt) Valid(text string) bool {
 
 func (m *unit) symbolList() string {
 	var parts []string
-	for _, f := range m.Files {
-		for _, n := range f.Symbols {
-			parts = append(parts, fmt.Sprintf("S%d %s %s", len(parts)+1, literal(n.Name), link(f.Path, n.StartLine)))
-			if len(parts) == 12 {
-				return strings.Join(parts, "、")
-			}
-		}
+	for _, n := range m.examples() {
+		parts = append(parts, fmt.Sprintf("S%d %s %s", len(parts)+1, literal(n.Name), link(n.Path, n.StartLine)))
 	}
 	return strings.Join(parts, "、")
 }
@@ -76,7 +73,11 @@ func (m *unit) symbolList() string {
 func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []task {
 	var tasks []task
 	next.Drafts = map[string]Draft{}
-	for _, m := range c.Units {
+	units := c.Units
+	if len(units) > 1 && len(c.Whole.Files) >= 3 {
+		units = append([]*unit{&c.Whole}, units...)
+	}
+	for _, m := range units {
 		p := m.prompt()
 		if len(p.Symbols)+len(p.Calls) == 0 {
 			continue
@@ -87,7 +88,7 @@ func (c *catalog) tasks(old manifest, next *manifest, o Options, r *Result) []ta
 		}
 		key := digest(data)
 		prev := old.Drafts[m.ID]
-		if prev.Source == key && p.Valid(prev.Text) && (o.Author == nil || prev.Provider == o.Provider) {
+		if prev.Source == key && p.Valid(prev.Text) && (o.Review == nil || o.Review(p, prev.Text)) && (o.Author == nil || prev.Provider == o.Provider) {
 			next.Drafts[m.ID] = prev
 			r.Cached++
 		} else if o.Author != nil {
@@ -115,7 +116,7 @@ func (c *catalog) drafts(ctx context.Context, old manifest, next *manifest, o Op
 				text, ok := o.Author(ctx, job.input)
 				text = strings.TrimSpace(text)
 				mu.Lock()
-				if !ok || !job.input.Valid(text) || strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) >= 0 {
+				if !ok || !job.input.Valid(text) || o.Review != nil && !o.Review(job.input, text) || strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && !unicode.IsSpace(r) }) >= 0 {
 					r.Failed++
 				} else {
 					next.Drafts[job.id] = Draft{job.key, o.Provider, text}

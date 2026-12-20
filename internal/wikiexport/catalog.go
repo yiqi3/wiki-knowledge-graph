@@ -29,6 +29,7 @@ type source struct {
 	Symbols []model.GraphNode
 	Imports []string
 	Summary string
+	Guards  []string
 }
 type call struct {
 	From, To model.GraphNode
@@ -69,7 +70,8 @@ func readSources(a *goAudit, root string, files []model.FileEntry) ([]*source, e
 		if len(data) > 0 && data[len(data)-1] != '\n' {
 			lines++
 		}
-		out = append(out, &source{FileEntry: f, Imports: goImports(a.add(f.Path, data)), Summary: fileSummary(data), Lines: lines, Test: retrieval.IsTestPath(f.Path)})
+		parsed := a.add(f.Path, data)
+		out = append(out, &source{FileEntry: f, Guards: guards(a.fs, parsed), Imports: goImports(parsed), Summary: fileSummary(data), Lines: lines, Test: retrieval.IsTestPath(f.Path)})
 	}
 	if len(out) == 0 {
 		return nil, errors.New("当前工作区没有可导出的文件")

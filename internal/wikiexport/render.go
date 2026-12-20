@@ -93,7 +93,7 @@ func (c *catalog) render(r *Result, drafts map[string]Draft) (bundle, error) {
 	root := Module{Title: "项目", Scope: []string{"."}}
 	if r.Files >= 3 && len(c.Units) > 1 {
 		root.Page = pages + "项目概述/overview.md"
-		out[root.Page] = []byte(c.Whole.page(""))
+		out[root.Page] = []byte(c.Whole.page(drafts[c.Whole.ID].Text))
 		fmt.Fprintf(&b, "[项目概述](%s)\n\n", root.Page)
 	}
 	if topic := c.importCard(); topic != "" {
