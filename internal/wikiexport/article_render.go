@@ -63,7 +63,7 @@ func (m *unit) authored(section func(int, string)) {
 		section(1, m.directory)
 		section(2, m.architecture)
 		section(3, m.entries())
-		section(4, "")
+		section(4, m.importEvidence())
 		section(5, "[本节为通用指导/总结性内容] 仅依据静态实现，未测量耗时和内存。")
 		section(6, "")
 		return
@@ -110,4 +110,33 @@ func (m *unit) entries() string {
 		b.WriteString("- " + literal(s.Package) + " · " + literal(s.Entry) + " · " + link(s.file, s.line) + "\n")
 	}
 	return b.String()
+}
+
+// 摘要不携带导入路径。另列工作区中带域名的直接导入，不据此推断版本或运行时加载。
+func (m *unit) importEvidence() string {
+	var b strings.Builder
+	seen := map[string]bool{}
+	for _, f := range m.Files {
+		if f.Test {
+			continue
+		}
+		for _, imp := range f.Imports {
+			domain, _, _ := strings.Cut(imp, "/")
+			if seen[imp] || !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || imp == m.modulePath || strings.HasPrefix(imp, m.modulePath+"/") {
+				continue
+			}
+			seen[imp] = true
+			b.WriteString("- " + literal(imp) + " · " + link(f.Path, 0) + "\n")
+			if len(seen) >= 12 {
+				break
+			}
+		}
+		if len(seen) >= 12 {
+			break
+		}
+	}
+	if b.Len() == 0 {
+		return ""
+	}
+	return "### 本地导入证据\n\n上文模型只收到模块摘要和选定调用。下列带域名的直接导入来自本地非测试路径，排除已识别的当前模块，最多列出十二项。是否参与构建还取决于构建条件。\n\n" + b.String()
 }

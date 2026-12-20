@@ -39,6 +39,7 @@ type call struct {
 type unit struct {
 	directory       string
 	architecture    string
+	modulePath      string
 	bridges         []bridge
 	ID, Title       string
 	Files           []*source
@@ -109,7 +110,7 @@ func snapshot(s *storage.Store, root string, files []model.FileEntry, writing bo
 	if err != nil {
 		return nil, err
 	}
-	c.Whole = unit{ID: "project", Title: "项目概述", Files: sources}
+	c.Whole = unit{ID: "project", Title: "项目概述", Files: sources, modulePath: a.module}
 	c.Units = group(sources)
 	if writing {
 		a.prepare(c)

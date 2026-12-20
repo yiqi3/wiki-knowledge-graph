@@ -160,3 +160,15 @@ func TestUnavailableSummaryPreservesModuleProse(t *testing.T) {
 		t.Fatal("未按降级模式汇集模块证据")
 	}
 }
+
+func TestOverviewSeparatesExternalImports(t *testing.T) {
+	c := synthesisCatalog()
+	c.Whole.modulePath = "example.org/app"
+	c.Whole.Files[0].Imports = []string{"io", "example.org/app/core", "example.org/app2/lib", "example.org/app2/lib"}
+	c.Whole.Files[1].Test = true
+	c.Whole.Files[1].Imports = []string{"tests.example.org/lib"}
+	s := c.Whole.importEvidence()
+	if strings.Count(s, "example.org/app2/lib") != 1 || strings.Contains(s, "app/core") || strings.Contains(s, "tests.example") || !strings.Contains(s, "left/private.go") {
+		t.Fatal(s)
+	}
+}
