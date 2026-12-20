@@ -33,12 +33,7 @@ func runReal(suite string, args []string) error {
 	if err != nil {
 		return err
 	}
-	var data []byte
-	if suite == "encoding" {
-		data, err = json.Marshal(report)
-	} else {
-		data, err = json.MarshalIndent(report, "", "  ")
-	}
+	data, err := json.Marshal(report)
 	if err != nil {
 		return err
 	}

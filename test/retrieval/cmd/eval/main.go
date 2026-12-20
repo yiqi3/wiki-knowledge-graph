@@ -129,7 +129,7 @@ func run() error {
 	if err := os.MkdirAll(outDir, 0o700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(report, "", "  ")
+	data, err := json.Marshal(report)
 	if err != nil {
 		return err
 	}
