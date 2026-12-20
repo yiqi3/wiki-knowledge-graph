@@ -1,6 +1,7 @@
 package wikiexport
 
 import (
+	"go/token"
 	"regexp"
 	"slices"
 	"strconv"
@@ -27,21 +28,34 @@ var ambiguousMeasure = regexp.MustCompile(`字符长度|(?:做|执行|产生|发
 
 // 接口和实现方法常只差 r 或 er。不能把某个实现的具体操作写成接口的统一行为。
 func (p Prompt) ambiguousMethod(s articleSection) bool {
+	empty := strings.Contains(s.Text, "返回空切片")
 	for _, ref := range s.Refs {
 		if ref < 1 || ref > len(p.Excerpts) {
 			continue
 		}
 		ex := p.Excerpts[ref-1]
-		if strings.Contains(s.Text, "返回空切片") && (strings.Contains(ex.Code, "return nil,") || strings.Contains(ex.Tail, "return nil,")) {
+		fact := snippetFact(ex.Code)
+		name := ""
+		if fact != nil {
+			name = fact.name
+		} else if m := methodDecl.FindStringSubmatch(ex.Code); m != nil {
+			name = m[1]
+		}
+		// 片段截断或无法解析时退回文本判断；可解析时只看每个返回分支的 nil 事实。
+		if empty && (fact == nil || !fact.cleanReturns) {
+			if strings.Contains(ex.Code, "return nil,") || strings.Contains(ex.Tail, "return nil,") {
+				return true
+			}
+		}
+		if empty && fact != nil && fact.cleanReturns && fact.sliceResult && !fact.nonNilSlice {
 			return true
 		}
-		m := methodDecl.FindStringSubmatch(ex.Code)
-		if m == nil {
+		if name == "" || !token.IsExported(name) {
 			continue
 		}
-		role := strings.TrimSuffix(m[1], "e") + "er"
+		role := strings.TrimSuffix(name, "e") + "er"
 		words := identifier.FindAllString(s.Text, -1)
-		if slices.Contains(words, role) && !slices.Contains(words, m[1]) {
+		if slices.Contains(words, role) && !slices.Contains(words, name) {
 			return true
 		}
 	}
@@ -50,6 +64,7 @@ func (p Prompt) ambiguousMethod(s articleSection) bool {
 
 func (p Prompt) flagged(doc *article) string {
 	var ids []string
+	facts := snippetFacts(p.Excerpts)
 	for i, s := range doc.Sections {
 		if p.Overview && i == 6 && changedComparison(doc.Sections[3].Text, s.Text) {
 			ids = append(ids, "7")
@@ -59,7 +74,7 @@ func (p Prompt) flagged(doc *article) string {
 			ids = append(ids, strconv.Itoa(i+1))
 			continue
 		}
-		if missingCapacity(s.Text) || (i == 5 && (p.mixedCosts(s) || p.foreignCost(s))) || p.fixedClaim(s) || p.ambiguousMethod(s) || ambiguousMeasure.MatchString(s.Text) {
+		if missingCapacity(s.Text) || (i == 5 && (p.mixedCosts(s) || p.foreignCost(s))) || p.fixedClaim(s) || p.ambiguousMethod(s) || p.factClaim(s, facts) || ambiguousMeasure.MatchString(s.Text) {
 			ids = append(ids, strconv.Itoa(i+1))
 			continue
 		}
