@@ -1,4 +1,4 @@
-// other_tools 实现 kb_graph、kb_index 与 kb_maintenance。
+// other_tools 实现 kb_graph 与 kb_maintenance。
 package mcp
 
 import (
@@ -8,7 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/graph"
-	"repo-wiki/internal/incremental"
+
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/migrate"
 	"repo-wiki/internal/model"
@@ -45,58 +45,22 @@ func handleGraph(_ context.Context, deps Deps, in graphInput) (*mcp.CallToolResu
 	}
 }
 
-func handleIndex(ctx context.Context, deps Deps, in indexInput) (*mcp.CallToolResult, any, error) {
+func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mcp.CallToolResult, any, error) {
 	p, store, reg, err := openProject(deps.Config, in.ProjectID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}
 	defer reg.Close()
 	defer store.Close()
-	switch in.Action {
-	case "status":
-		files, _ := store.ListFiles()
-		docs, _ := store.ListDocs()
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs)}), nil, nil
-	case "incremental":
-		before, _ := store.ListFiles()
-		stats, err := scanInto(ctx, deps, p, store)
+	if in.Action != "cleanup" && in.Action != "consistency" && in.Action != "versions" && in.Action != "conflicts" {
+		taskCtx, done, err := deps.start(ctx, p.ProjectID, "maintenance")
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
-		after, _ := store.ListFiles()
-		docs, _ := store.ListDocs()
-		return mustJSON(map[string]any{"project_id": p.ProjectID, "action": in.Action, "files_before": len(before), "files": len(after), "docs": len(docs), "mode": "incremental", "scan": stats}), nil, nil
-	case "full", "rebuild":
-		before, _ := store.ListFiles()
-		entries, err := newScanner(deps).ScanContext(ctx, p.RepoRoot)
-		if err != nil {
-			return errResult(err.Error()), nil, nil
-		}
-		rebuild, err := incremental.Rebuild(store, p.RepoRoot, entries)
-		if err != nil {
-			return errResult(err.Error()), nil, nil
-		}
-		after, _ := store.ListFiles()
-		docs, _ := store.ListDocs()
-		return mustJSON(map[string]any{
-			"project_id": p.ProjectID, "action": in.Action, "mode": "full",
-			"files_before": len(before), "files": len(after), "docs": len(docs),
-			"files_removed": rebuild.Cleared.Files, "docs_removed": rebuild.Cleared.Docs,
-			"graph_nodes_removed": rebuild.Cleared.GraphNodes, "graph_edges_removed": rebuild.Cleared.GraphEdges,
-			"sync": rebuild.Sync,
-		}), nil, nil
-	default:
-		return errResult("未知 action: " + in.Action), nil, nil
+		defer done()
+		store = store.WithContext(taskCtx)
 	}
-}
 
-func handleMaintenance(_ context.Context, deps Deps, in maintenanceInput) (*mcp.CallToolResult, any, error) {
-	p, store, reg, err := openProject(deps.Config, in.ProjectID)
-	if err != nil {
-		return errResult(err.Error()), nil, nil
-	}
-	defer reg.Close()
-	defer store.Close()
 	switch in.Action {
 	case "consistency":
 		return maintenanceConsistency(deps, p.ProjectID, store)

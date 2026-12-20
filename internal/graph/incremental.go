@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"context"
 	"errors"
 	"strings"
 
@@ -54,7 +55,10 @@ func updateGraph(store *storage.Store, repoRoot string, changed []model.FileEntr
 	}
 	analyzer := NewAnalyzer()
 	defer analyzer.Close()
-	analyses, newNodes, newEdges, analyzed, skipped := analyzeChanged(analyzer, repoRoot, changed)
+	analyses, newNodes, newEdges, analyzed, skipped := analyzeChanged(store.Context(), analyzer, repoRoot, changed)
+	if err := store.Context().Err(); err != nil {
+		return err
+	}
 	summary.FilesAnalyzed = analyzed
 	summary.FilesSkipped = skipped
 	newNodes = dedupeNodes(newNodes)
@@ -80,12 +84,15 @@ func updateGraph(store *storage.Store, repoRoot string, changed []model.FileEntr
 }
 
 // analyzeChanged 只解析变化文件，单文件失败只计数不中断。
-func analyzeChanged(analyzer *Analyzer, repoRoot string, changed []model.FileEntry) ([]*fileAnalysis, []model.GraphNode, []model.GraphEdge, int, int) {
+func analyzeChanged(ctx context.Context, analyzer *Analyzer, repoRoot string, changed []model.FileEntry) ([]*fileAnalysis, []model.GraphNode, []model.GraphEdge, int, int) {
 	analyses := make([]*fileAnalysis, 0, len(changed))
 	nodes := make([]model.GraphNode, 0)
 	edges := make([]model.GraphEdge, 0)
 	analyzed, skipped := 0, 0
 	for _, f := range changed {
+		if ctx.Err() != nil {
+			break
+		}
 		fa, ok := analyzeUserFile(analyzer, repoRoot, f)
 		if !ok {
 			skipped++

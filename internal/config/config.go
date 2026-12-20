@@ -13,17 +13,18 @@ import (
 
 // Config 是 repo-wiki 的运行配置。
 type Config struct {
-	DataDir         string       `yaml:"data_dir"`
-	HTTPAddr        string       `yaml:"http_addr"`
-	AuthToken       string       `yaml:"auth_token"`
-	LogLevel        string       `yaml:"log_level"`
-	MaxConcurrency  int          `yaml:"max_concurrency"`
-	MaxRequestBytes int64        `yaml:"max_request_bytes"`
-	MaxItems        int          `yaml:"max_items"`
-	TokenBudget     int          `yaml:"token_budget"`
-	MaxItemTokens   int          `yaml:"max_item_tokens"`
-	Scan            ScanConfig   `yaml:"scan"`
-	Retrieval       SearchConfig `yaml:"retrieval"`
+	DataDir            string       `yaml:"data_dir"`
+	HTTPAddr           string       `yaml:"http_addr"`
+	AuthToken          string       `yaml:"auth_token"`
+	LogLevel           string       `yaml:"log_level"`
+	TaskTimeoutSeconds int          `yaml:"task_timeout_seconds"`
+	MaxConcurrency     int          `yaml:"max_concurrency"`
+	MaxRequestBytes    int64        `yaml:"max_request_bytes"`
+	MaxItems           int          `yaml:"max_items"`
+	TokenBudget        int          `yaml:"token_budget"`
+	MaxItemTokens      int          `yaml:"max_item_tokens"`
+	Scan               ScanConfig   `yaml:"scan"`
+	Retrieval          SearchConfig `yaml:"retrieval"`
 }
 
 // ScanConfig 是索引扫描参数。
@@ -41,10 +42,10 @@ type SearchConfig struct {
 // 默认目录相对启动目录，切换目录时应显式指定同一份配置。
 func Default() Config {
 	return Config{
-		DataDir:         ".repo-wiki-data",
-		HTTPAddr:        "127.0.0.1:21873",
-		LogLevel:        "info",
-		MaxConcurrency:  4,
+		DataDir:        ".repo-wiki-data",
+		HTTPAddr:       "127.0.0.1:21873",
+		LogLevel:       "info",
+		MaxConcurrency: 4, TaskTimeoutSeconds: 300,
 		MaxRequestBytes: 1 << 20,
 		MaxItems:        5,
 		TokenBudget:     2000,
@@ -92,6 +93,9 @@ func Load(path string) (Config, error) {
 func (c Config) Validate() error {
 	if c.DataDir == "" {
 		return errors.New("data_dir 不能为空")
+	}
+	if c.TaskTimeoutSeconds < 1 || c.TaskTimeoutSeconds > 86400 {
+		return errors.New("task_timeout_seconds 必须在 1 到 86400 之间")
 	}
 	if c.MaxConcurrency < 1 {
 		return errors.New("max_concurrency 必须大于 0")

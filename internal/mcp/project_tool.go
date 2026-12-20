@@ -55,20 +55,21 @@ func handleProject(ctx context.Context, deps Deps, in projectInput) (*mcp.CallTo
 		defer store.Close()
 		var stats scanner.Stats
 		if in.Action == "scan" {
-			stats, err = scanInto(ctx, deps, p, store)
+			ctx, done, err := deps.start(ctx, p.ProjectID, "scanning")
+			if err != nil {
+				return errResult(err.Error()), nil, nil
+			}
+			defer done()
+			stats, err = scanInto(ctx, deps, p, store.WithContext(ctx))
 			if err != nil {
 				return errResult(err.Error()), nil, nil
 			}
 		}
-		files, err := store.ListFiles()
+		files, docs, err := store.IndexCounts()
 		if err != nil {
-			return errResult(err.Error()), nil, nil
+			return errResult("读取索引状态失败"), nil, nil
 		}
-		docs, err := store.ListDocs()
-		if err != nil {
-			return errResult(err.Error()), nil, nil
-		}
-		out := map[string]any{"project_id": p.ProjectID, "name": p.Name, "files": len(files), "docs": len(docs)}
+		out := map[string]any{"project_id": p.ProjectID, "name": p.Name, "files": files, "docs": docs}
 		if in.Action == "scan" {
 			out["scan"] = stats
 		}
@@ -90,6 +91,7 @@ func scanInto(ctx context.Context, deps Deps, p storage.Project, store *storage.
 	if err != nil {
 		return stats, err
 	}
+	deps.tasks.phase(p.ProjectID, "indexing")
 	_, err = incremental.Sync(store, p.RepoRoot, entries)
 	return stats, err
 }

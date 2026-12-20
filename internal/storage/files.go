@@ -104,3 +104,10 @@ func (s *Store) MoveFile(oldPath, newPath string) error {
 		return nil
 	})
 }
+
+// 状态轮询只需行数，不能为统计加载全部源码正文。
+func (s *Store) IndexCounts() (int, int, error) {
+	var files, docs int
+	err := s.db.QueryRow(`SELECT (SELECT count(*) FROM files),(SELECT count(*) FROM docs)`).Scan(&files, &docs)
+	return files, docs, err
+}

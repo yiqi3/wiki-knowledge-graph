@@ -15,7 +15,7 @@ import (
 	"repo-wiki/internal/security"
 )
 
-func handleMemory(_ context.Context, deps Deps, in memoryInput) (*mcp.CallToolResult, any, error) {
+func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallToolResult, any, error) {
 	if in.Scope == "global" {
 		return errResult("用户级全局记忆默认隔离，本项目内不开放写入或读取"), nil, nil
 	}
@@ -28,6 +28,15 @@ func handleMemory(_ context.Context, deps Deps, in memoryInput) (*mcp.CallToolRe
 	}
 	defer reg.Close()
 	defer store.Close()
+	if in.Action == "write" {
+		taskCtx, done, err := deps.start(ctx, p.ProjectID, "memory")
+		if err != nil {
+			return errResult(err.Error()), nil, nil
+		}
+		defer done()
+		store = store.WithContext(taskCtx)
+	}
+
 	root := filepath.Join(deps.Config.DataDir, "projects", p.ProjectID, "memory")
 	absRoot, err := filepath.Abs(root)
 	if err != nil {

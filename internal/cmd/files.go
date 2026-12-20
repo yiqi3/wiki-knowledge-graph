@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"time"
 
 	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/migrate"
@@ -68,6 +69,9 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 		return err
 	}
 	defer store.Close()
+	ctx, cancel := context.WithTimeout(ctx, time.Duration(cfg.TaskTimeoutSeconds)*time.Second)
+	defer cancel()
+	store = store.WithContext(ctx)
 	previous, err := store.ListFiles()
 	if err != nil {
 		return err

@@ -2,6 +2,7 @@
 package storage
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ const schemaVersion = 5
 
 // Store 是一个项目的数据库句柄。
 type Store struct {
+	ctx       context.Context
 	pool      *sql.DB
 	db        executor
 	projectID string

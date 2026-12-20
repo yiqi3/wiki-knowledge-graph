@@ -76,6 +76,8 @@ icacls.exe config.yaml /inheritance:r /grant:r "${account}:(F)"
 | `internal/migrate` | 旧知识库迁移：卡片、页面、记忆与模块索引 |
 | `internal/mcp` | MCP 工具（9 个，含任务结束维护）、Resources、Prompts |
 
+同一 MCP 服务内，同项目的索引、维护和写入串行执行。不同项目共享 `max_concurrency` 个执行名额（默认 4）。`kb_index` 的 `status` 返回 `task.phase` 与 `task.waiting`。索引支持客户端取消，排队和执行共用 `task_timeout_seconds`（默认 300 秒），取消时索引事务回滚。独立进程间的写入仍由 SQLite 协调。
+
 ## 检索与验证
 
 `kb_context` 优先匹配原始大小写的函数名、静态调用方和全文索引。中文问句严格匹配失败后，按词组覆盖率补充候选，并使用常见技术词的英文别名。查询调用链时从命中的文件扩展一层静态调用，仍需核对同名符号。文件索引最多保存 4096 个规范化词元。

@@ -89,6 +89,9 @@ func applyFilesAndDocs(store *storage.Store, repoRoot string, changed []model.Fi
 		docs := make([]model.Doc, 0, len(changed))
 		stale := make([]string, 0)
 		for _, f := range changed {
+			if err := store.Context().Err(); err != nil {
+				return err
+			}
 			doc, ok := buildFileDoc(repoRoot, f)
 			if !ok {
 				// 文件变为不可索引时清掉旧文档，避免检索命中过期内容。

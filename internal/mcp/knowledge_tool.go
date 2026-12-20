@@ -20,7 +20,7 @@ func knowledgeRoot(cfgDataDir, projectID string) (string, error) {
 	return filepath.Join(abs, "projects", projectID, "knowledge"), nil
 }
 
-func handleKnowledgeWrite(_ context.Context, deps Deps, in knowledgeWriteInput) (*mcp.CallToolResult, any, error) {
+func handleKnowledgeWrite(ctx context.Context, deps Deps, in knowledgeWriteInput) (*mcp.CallToolResult, any, error) {
 	status := in.Status
 	if status == "" {
 		status = "pending_verification"
@@ -31,6 +31,13 @@ func handleKnowledgeWrite(_ context.Context, deps Deps, in knowledgeWriteInput) 
 	}
 	defer reg.Close()
 	defer store.Close()
+	taskCtx, done, err := deps.start(ctx, p.ProjectID, "writing")
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	defer done()
+	store = store.WithContext(taskCtx)
+
 	root, err := knowledgeRoot(deps.Config.DataDir, p.ProjectID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil

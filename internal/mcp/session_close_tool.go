@@ -9,13 +9,20 @@ import (
 	"repo-wiki/internal/lifecycle"
 )
 
-func handleSessionClose(_ context.Context, deps Deps, in sessionCloseInput) (*mcp.CallToolResult, any, error) {
+func handleSessionClose(ctx context.Context, deps Deps, in sessionCloseInput) (*mcp.CallToolResult, any, error) {
 	p, store, reg, err := openProject(deps.Config, in.ProjectID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}
 	defer reg.Close()
 	defer store.Close()
+	taskCtx, done, err := deps.start(ctx, p.ProjectID, "closing")
+	if err != nil {
+		return errResult(err.Error()), nil, nil
+	}
+	defer done()
+	store = store.WithContext(taskCtx)
+
 	out, err := lifecycle.CloseSession(store, p.RepoRoot, lifecycle.CloseInput{
 		Query: in.Query, ChangedFiles: in.ChangedFiles, Findings: in.Findings,
 		Decisions: in.Decisions, Issues: in.Issues, VerifiedResults: in.VerifiedResults, CommitHash: in.CommitHash,
