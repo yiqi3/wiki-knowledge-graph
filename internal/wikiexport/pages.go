@@ -130,7 +130,7 @@ func (m *unit) page(draft string) string {
 		return b.String()
 	}
 	section(0, m.stats()+"\n\n状态为待验证。下文的定义与调用均来自工作区静态快照。先按文件表找到符号，再对照箭头和调用行检查实际分支。表格最多列出十二个文件，完整路径清单见模块索引。")
-	section(1, m.descriptions()+fileTable(m.Files))
+	section(1, m.directory+m.descriptions()+fileTable(m.Files))
 	if m.architecture != "" {
 		section(2, m.architecture)
 	} else {

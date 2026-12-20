@@ -88,5 +88,8 @@ func (c *catalog) attach(r *Result, drafts map[string]Draft) {
 		c.Whole.bridges = c.overview.links
 		c.Whole.architecture = c.architecture()
 		c.Whole.directory = c.navigation()
+		if c.Whole.article == nil && r.Summarized > 0 {
+			c.Whole.directory += c.extractedOverview()
+		}
 	}
 }

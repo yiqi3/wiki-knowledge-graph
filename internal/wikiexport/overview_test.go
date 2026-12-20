@@ -131,3 +131,32 @@ func TestPartialOverviewPreservesStaticEdges(t *testing.T) {
 		t.Fatal(diagram)
 	}
 }
+
+func TestCompactPreservesEvidenceAndCacheInput(t *testing.T) {
+	code := "func Read(){" + strings.Repeat("变量", 300) + "}"
+	original := Prompt{Excerpts: []snippet{{ID: 1, Code: code, file: "data.go", line: 8}}, Calls: [][2]string{{"Read", "Decode"}}}
+	p := original.Compact()
+	s := p.Excerpts[0]
+	if !s.Partial || len(s.Code) > 640 || strings.ContainsRune(s.Code, '�') || s.ID != 1 || s.line != 8 || s.file != "data.go" || len(p.Calls) != 0 {
+		t.Fatal("截断后证据不一致")
+	}
+	if original.Excerpts[0].Code != code || original.Excerpts[0].Partial || len(original.Calls) != 1 {
+		t.Fatal("改写了原请求")
+	}
+}
+
+func TestUnavailableSummaryPreservesModuleProse(t *testing.T) {
+	c := synthesisCatalog()
+	for _, m := range c.Units {
+		m.excerpts = m.samples()
+	}
+	ds := map[string]Draft{"left": {Article: true, Text: report("左侧模块", 1)}}
+	c.overview = c.summarize(ds)
+	r := outline(c.Units)
+	r.Summarized = 1
+	c.attach(&r, ds)
+	page := c.Whole.page("")
+	if r.Articles != 1 || !strings.Contains(page, "独立汇总稿不可用") || !strings.Contains(page, "func Run()") || !strings.Contains(page, "left/private.go#L4") {
+		t.Fatal("未按降级模式汇集模块证据")
+	}
+}

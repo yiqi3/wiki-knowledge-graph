@@ -8,9 +8,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	wiki "repo-wiki/internal/wikiexport"
 )
 
 type dispatchStats struct {
@@ -77,6 +80,7 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 	}
 	models = models[:min(2, len(models))]
 	transient := false
+	compact := false
 	for i := 0; i < len(models)+1; i++ {
 		route := i
 		if i == len(models) {
@@ -100,23 +104,19 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 		if strings.TrimSpace(model) == "" {
 			continue
 		}
-		budget := 500
-		if system == articlePrompt || system == overviewPrompt {
-			budget = 2400
-		}
-		payload, _ := json.Marshal(map[string]any{"model": strings.TrimSpace(model), "max_tokens": budget, "messages": []map[string]string{
-			{"role": "system", "content": system}, {"role": "user", "content": string(data)},
-		}})
-		part, cancel := context.WithTimeout(ctx, d.timeout)
-		text, n, reason := completeDraft(part, client, endpoint, payload)
-		if part.Err() != nil {
-			reason = "timeout_or_cancel"
-		}
-		cancel()
-		if reason == "" && valid != nil && !valid(text) {
-			reason = "evidence"
-		}
+		text, n, reason := d.requestDraft(ctx, client, endpoint, model, data, system, valid)
 		transient = reason == "server" || reason == "transport"
+		if !compact && reason == "http_400" && system == articlePrompt && i < len(models) {
+			var p wiki.Prompt
+			if json.Unmarshal(data, &p) == nil && len(p.Excerpts) > 0 {
+				reduced, _ := json.Marshal(p.Compact())
+				if len(reduced) < len(data) {
+					data = reduced
+					compact = true
+					transient = true
+				}
+			}
+		}
 		d.record(route, reason, n)
 		if reason == "" {
 			return text, true
@@ -151,7 +151,7 @@ func completeDraft(ctx context.Context, client *http.Client, endpoint string, pa
 		if res.StatusCode >= 500 {
 			return "", 0, "server"
 		}
-		return "", 0, "http"
+		return "", 0, "http_" + strconv.Itoa(res.StatusCode)
 	}
 	var result struct {
 		Choices []struct {
@@ -172,4 +172,24 @@ func completeDraft(ctx context.Context, client *http.Client, endpoint string, pa
 		return "", result.Usage.Total, "response"
 	}
 	return text, result.Usage.Total, ""
+}
+
+func (d *dispatcher) requestDraft(ctx context.Context, client *http.Client, endpoint, model string, data []byte, system string, valid func(string) bool) (string, int, string) {
+	budget := 500
+	if system == articlePrompt || system == overviewPrompt {
+		budget = 2400
+	}
+	payload, _ := json.Marshal(map[string]any{"model": strings.TrimSpace(model), "max_tokens": budget, "messages": []map[string]string{
+		{"role": "system", "content": system}, {"role": "user", "content": string(data)},
+	}})
+	part, cancel := context.WithTimeout(ctx, d.timeout)
+	text, n, reason := completeDraft(part, client, endpoint, payload)
+	if part.Err() != nil {
+		reason = "timeout_or_cancel"
+	}
+	cancel()
+	if reason == "" && valid != nil && !valid(text) {
+		reason = "evidence"
+	}
+	return text, n, reason
 }

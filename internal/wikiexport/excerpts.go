@@ -135,3 +135,24 @@ func (m *unit) samples() []snippet {
 	}
 	return result
 }
+
+// 网关拒绝较长输入后，只缩短已有片段并标记截断，保持模块内证据编号不变。
+func (p Prompt) Compact() Prompt {
+	p.Calls = nil
+	p.Excerpts = slices.Clone(p.Excerpts)
+	for i, s := range p.Excerpts {
+		if len(s.Code) <= 640 {
+			continue
+		}
+		end := strings.LastIndexByte(s.Code[:640], '\n')
+		if end < 100 {
+			end = 640
+			for !utf8.ValidString(s.Code[:end]) {
+				end--
+			}
+		}
+		p.Excerpts[i].Code = s.Code[:end]
+		p.Excerpts[i].Partial = true
+	}
+	return p
+}

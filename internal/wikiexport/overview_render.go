@@ -110,3 +110,32 @@ func (c *catalog) architecture() string {
 	}
 	return b.String()
 }
+
+// 汇总服务失败时，保留原始模块分析和可定位的入口，不将拼接结果计作模型总稿。
+func (c *catalog) extractedOverview() string {
+	var body, entries strings.Builder
+	body.WriteString("### 功能列表与技术栈\n\n独立汇总稿不可用。以下按组展示已通过引用检查的模型原文，语义待验证。\n\n")
+	count := 0
+	for _, s := range c.overview.modules {
+		m := s.module
+		if s.Test || m.article == nil {
+			continue
+		}
+		fmt.Fprintf(&body, "- %s · %s %s\n", literal(s.Package), m.article.Sections[0].Text, m.references(0))
+		fmt.Fprintf(&body, "  - %s %s\n", m.article.Sections[4].Text, m.references(4))
+		if s.Entry != "" {
+			fmt.Fprintf(&entries, "- %s · %s · %s\n", literal(s.Package), literal(s.Entry), link(s.file, s.line))
+		}
+		count++
+		if count >= 20 {
+			break
+		}
+	}
+	if count == 0 {
+		return ""
+	}
+	if entries.Len() > 0 {
+		body.WriteString("\n### 快速上手入口\n\n" + entries.String())
+	}
+	return body.String() + "\n"
+}
