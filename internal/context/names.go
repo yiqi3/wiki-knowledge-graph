@@ -22,7 +22,7 @@ type goNameStore interface {
 }
 
 // 中文问句里的源码名字仍按原始大小写匹配。定位任务只取声明，影响分析同时保留使用点。
-func (e *Engine) namedSources(query string, ids []string) ([]model.DocHit, error) {
+func (e *Engine) namedSources(query string, ids []string, resp *Response) ([]model.DocHit, error) {
 	s, ok := e.store.(goNameStore)
 	if !ok || len(ids) == 0 {
 		return nil, nil
@@ -40,6 +40,7 @@ func (e *Engine) namedSources(query string, ids []string) ([]model.DocHit, error
 		return nil, err
 	}
 	var out []model.DocHit
+	var found, missing []string
 	for _, name := range names {
 		matches := preferProduction(groups[name], query)
 		if !uses {
@@ -49,9 +50,22 @@ func (e *Engine) namedSources(query string, ids []string) ([]model.DocHit, error
 			}
 		}
 		if len(matches) == 0 {
-			return nil, nil
+			missing = append(missing, name)
+			continue
 		}
+		found = append(found, name)
 		out = append(out, matches...)
+	}
+	// 只有显式并列时才允许按名字拆开作答，避免放松单个查询的附加条件。
+	if len(found) == 0 || len(missing) > 0 && !explicitList.MatchString(query) {
+		return nil, nil
+	}
+	resp.Task.RelatedSymbols = found
+	for _, name := range missing {
+		resp.Gaps.Items = append(resp.Gaps.Items, GapItem{Type: "not_in_kb", Tier: "symbol", Symbol: name, Reason: "symbol_not_matched"})
+	}
+	if len(missing) > 0 {
+		resp.Suggestions = append(resp.Suggestions, "部分标识符在当前范围内没有匹配，请核对大小写、检索范围和索引状态")
 	}
 	return out, nil
 }

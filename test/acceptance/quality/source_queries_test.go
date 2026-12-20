@@ -108,3 +108,31 @@ func TestActionAndObjectOnSameLine(t *testing.T) {
 		}
 	}
 }
+
+func TestPartialNamedSources(t *testing.T) {
+	env := newProject(t, map[string]string{
+		"api/reader.go":    "package api\nfunc ReadPayload(){}",
+		"api/worker.go":    "package api\nfunc RunJob(){}",
+		"legacy/worker.go": "package legacy\nfunc RetiredJob(){}",
+	})
+	e := ctxeng.New(env.store, ctxeng.DefaultOptions())
+	r, err := e.Build(context.Background(), ctxeng.Request{Scope: "path:api", Query: "ReadPayload、RetiredJob 和 RunJob 分别在哪里声明？"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(r.Task.RelatedSymbols, []string{"ReadPayload", "RunJob"}) ||
+		!slices.Equal(pathsOf(r), []string{"api/reader.go", "api/worker.go"}) {
+		t.Fatalf("%v %v", r.Task, pathsOf(r))
+	}
+	if r.Gaps.Status != "partial" || r.Gaps.Reason != "symbol_not_matched" || len(r.Gaps.Items) != 1 || r.Gaps.Items[0].Symbol != "RetiredJob" || r.Gaps.Items[0].Path != "" {
+		t.Fatal(r.Gaps)
+	}
+	r, err = e.Build(context.Background(), ctxeng.Request{Scope: "path:api", Query: "Where are RetiredJob and MissingJob defined?"})
+	if err != nil || len(r.Knowledge) != 0 || r.Gaps.Status != "blocked" {
+		t.Fatal(err, r.Gaps)
+	}
+	r, err = e.Build(context.Background(), ctxeng.Request{Query: "MissingStore ReadPayload 的定义在哪？"})
+	if err != nil || len(r.Knowledge) != 0 {
+		t.Fatal(err, r.Gaps)
+	}
+}

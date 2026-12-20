@@ -120,6 +120,8 @@ v7 项目库增加图谱节点名、路径和入边索引。查询按层读取�
 
 [检索质量复测](docs/quality/检索质量评估.md) 记录 35 道题的指标、局限和复现方法。评测仅计前五位，各路径至多得分一次，并列出标注数决定的精度和召回上限。原题固定分母 Precision@5 为 22.86%，上限为 24%。另有 5 道多答案符号题与当前调用链的独立回归，不并入原题。用 `go run ./test/retrieval/cmd/eval tasks` 从标准输入汇总匿名任务 CSV，统计额外源码搜索次数和发现的遗漏。项目库 v11 支持按项目保留主动报告的任务统计。无报告时没有可用比例。用 `repo-wiki usage -action record` 在本地记录，`kb_project(action="stats")` 查看汇总。参见[两平台命令与计数口径](docs/quality/检索质量评估.md#本地按项目记录)。设计验收尚未全部完成。
 
+当用户在 `kb_context` 中明确列出多个 Go 标识符时，已匹配的名字见 `task.related_symbols`，部分未匹配时返回 `gaps.status=partial`。查阅 `gaps.items[].symbol` 和 `symbol_not_matched` 可核对拼写、可见范围或索引进度。未命中不能证明符号不存在。
+
 ### 真实项目检索评测
 
 在上述离线环境下运行 `go run ./test/retrieval/cmd/eval real`。评测器校验本机模块缓存中的 ZIP 与 `go.sum` 后，索引 UUID、OAuth2、MCP Go SDK 和本仓库的 Go 源码及同包测试。共 92 题和 24 条调用链。追加 `-check` 可执行分组回归检查。80 道正例的 Recall@5 为 98.75%，固定分母 Precision@5 为 70%（上限 70%）。其中至少有五个答案的 48 道题精度为 100%。12 道拒答和 24 条调用链均通过。详见[题集、评分及复现](docs/quality/真实项目检索.md)。旧 35 题仍使用无参数的评测命令。

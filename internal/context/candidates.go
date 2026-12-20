@@ -28,7 +28,7 @@ func relationTerms(query string, keywords []string) []string {
 	return keywords
 }
 
-func (e *Engine) candidates(ctx context.Context, query string, tokens []string, limit int) ([]model.DocHit, error) {
+func (e *Engine) candidates(ctx context.Context, query string, tokens []string, limit int, resp *Response) ([]model.DocHit, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -48,7 +48,7 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 		}
 		return preferProduction(hits, query), nil
 	}
-	if exact, err := e.namedSources(query, ids); err != nil || len(exact) > 0 {
+	if exact, err := e.namedSources(query, ids, resp); err != nil || len(exact) > 0 {
 		if err == nil && orderedTopics.MatchString(query) && relatedUses.MatchString(query) {
 			more, err := e.topicHits(ctx, query, ids, limit)
 			return append(exact, more...), err
@@ -60,6 +60,10 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 			return hits, err
 		}
 	}
+	return e.textCandidates(ctx, query, ids, tokens, limit)
+}
+
+func (e *Engine) textCandidates(ctx context.Context, query string, ids, tokens []string, limit int) ([]model.DocHit, error) {
 	hits, err := e.store.SearchDocs(tokens, limit)
 	if err != nil {
 		return nil, err
@@ -75,7 +79,7 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 			return translated, err
 		}
 	}
-	if hasGraph && len(ids) == 1 {
+	if g, hasGraph := e.store.(symbolStore); hasGraph && len(ids) == 1 {
 		hits, err = withSymbolEvidence(g, hits, query, ids[0], limit)
 	}
 	if err != nil {

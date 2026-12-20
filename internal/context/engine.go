@@ -81,7 +81,7 @@ func (e *Engine) Build(ctx context.Context, req Request) (Response, error) {
 		e.fillBudget(&resp, req, maxItems, maxItemTokens, 0, 0)
 		return resp, nil
 	}
-	hits, err := e.candidates(ctx, req.Query, queryTokens, hitLimit(maxItems))
+	hits, err := e.candidates(ctx, req.Query, queryTokens, hitLimit(maxItems), &resp)
 	if err != nil {
 		return Response{}, err
 	}

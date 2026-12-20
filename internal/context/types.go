@@ -109,6 +109,7 @@ type HistorySection struct {
 
 // GapItem 描述一条知识缺口。
 type GapItem struct {
+	Symbol string `json:"symbol,omitempty"`
 	Type   string `json:"type"`
 	Path   string `json:"path,omitempty"`
 	Tokens int    `json:"tokens,omitempty"`
