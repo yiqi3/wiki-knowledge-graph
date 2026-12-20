@@ -119,3 +119,19 @@ func TestResumeProtectsUnmanagedFile(t *testing.T) {
 		t.Fatal("覆盖原文件")
 	}
 }
+
+func TestCompactOverviewKeepsEvidence(t *testing.T) {
+	full := strings.Repeat("架构", 120)
+	original := Prompt{Overview: true, Excerpts: []snippet{
+		{ID: 1, Entry: "a.Run", Summary: full},
+		{ID: 2, Test: true, Entry: "b.TestRun", Summary: "测试"},
+	}, Links: []bridge{{}}}
+	small := original.Compact()
+	if len(small.Excerpts) != 2 || len(small.Links) != 1 || small.Excerpts[1] != original.Excerpts[1] {
+		t.Fatal("丢失模块或关系")
+	}
+	entry := small.Excerpts[0]
+	if entry.ID != 1 || entry.Entry != "a.Run" || entry.Summary != shorten(full, 100) || original.Excerpts[0].Summary != full {
+		t.Fatal("摘要未收缩或原始证据被修改")
+	}
+}

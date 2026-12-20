@@ -147,6 +147,10 @@ func (p Prompt) Compact() Prompt {
 	p.Calls = nil
 	p.Excerpts = slices.Clone(p.Excerpts)
 	for i, s := range p.Excerpts {
+		if p.Overview {
+			p.Excerpts[i].Summary = shorten(s.Summary, 100)
+			continue
+		}
 		if len(s.Code)+len(s.Tail) <= 640 {
 			continue
 		}

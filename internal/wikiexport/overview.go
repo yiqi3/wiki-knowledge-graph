@@ -26,7 +26,7 @@ type overviewPlan struct {
 }
 
 func (o *overviewPlan) prompt() Prompt {
-	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links, Format: "七项，每项字数约120，每项只选最直接的1至6个整数编号。第四项只使用引用组的 package 和 entry 给出的公开函数，写成包名.函数名，禁止额外写包名.类型名，参数用中文解释，不复述类型签名。类型写字节切片，不出现半角方括号、反引号、尖括号。各组摘要可能截断，不能将省略内容视为事实。"}
+	return Prompt{Overview: true, Excerpts: o.modules, Links: o.links, Format: "七项，每项字数约120，每项只选最直接的1至6个整数编号。第四项只使用引用组的 package 和 entry 给出的公开函数，写成包名.函数名，禁止额外写包名.类型名，参数用中文解释，不复述类型签名。类型写字节切片，不出现半角方括号、反引号、尖括号。各组摘要可能截断，不能将省略内容视为事实。成本仅列举有完整依据的具体函数和分支，保留数值类型、条件与范围，不把单个入口推广到整包，不推断主要瓶颈。"}
 }
 
 func (m *unit) sourcePairs() [][2]string {
@@ -110,7 +110,7 @@ func (c *catalog) summarize(drafts map[string]Draft) *overviewPlan {
 	if len(modules) == 0 {
 		return o
 	}
-	limit := min(285, max(40, 3600/len(modules)))
+	limit := min(240, max(40, 2600/len(modules)))
 	left := 13300
 	owners := map[string]int{}
 	for _, test := range []bool{false, true} {

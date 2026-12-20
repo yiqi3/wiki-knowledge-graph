@@ -115,7 +115,7 @@ func (d *dispatcher) chat(ctx context.Context, client *http.Client, endpoint str
 			return "", false
 		}
 		transient = reason == "server" || reason == "transport"
-		if !compact && reason == "http_400" && system == articlePrompt && i < len(models) {
+		if !compact && reason == "http_400" && (system == articlePrompt || system == overviewPrompt) && i < len(models) {
 			var p wiki.Prompt
 			if json.Unmarshal(data, &p) == nil && len(p.Excerpts) > 0 {
 				reduced, _ := json.Marshal(p.Compact())
