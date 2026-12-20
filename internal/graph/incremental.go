@@ -30,7 +30,7 @@ func IncrementalIndex(store *storage.Store, repoRoot string, changed []model.Fil
 		return summary, errors.New("仓库根不能为空")
 	}
 	err := store.Transaction(func(view *storage.Store) error {
-		module := readModule(repoRoot)
+		module := ReadModule(repoRoot)
 		changed, err := moduleChanges(view, module, changed, removedPaths)
 		if err != nil || len(changed)+len(removedPaths) == 0 {
 			return err

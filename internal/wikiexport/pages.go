@@ -2,8 +2,7 @@ package wikiexport
 
 import (
 	"fmt"
-	"go/parser"
-	"go/token"
+	"go/ast"
 	"maps"
 	"slices"
 	"strconv"
@@ -15,12 +14,8 @@ import (
 	"repo-wiki/internal/model"
 )
 
-func goImports(name string, body []byte) []string {
-	if !strings.HasSuffix(name, ".go") {
-		return nil
-	}
-	f, err := parser.ParseFile(token.NewFileSet(), "", body, parser.ImportsOnly)
-	if err != nil {
+func goImports(f *ast.File) []string {
+	if f == nil {
 		return nil
 	}
 	var out []string

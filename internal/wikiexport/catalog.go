@@ -15,6 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"repo-wiki/internal/graph"
 	"repo-wiki/internal/model"
 	"repo-wiki/internal/retrieval"
 	"repo-wiki/internal/security"
@@ -54,7 +55,7 @@ func digest(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func readSources(root string, files []model.FileEntry) ([]*source, error) {
+func readSources(a *goAudit, root string, files []model.FileEntry) ([]*source, error) {
 	out := make([]*source, 0, len(files))
 	for _, f := range files {
 		if !utf8.ValidString(f.Path) || strings.ContainsAny(f.Path, "\\:") || strings.IndexFunc(f.Path, unicode.IsControl) >= 0 {
@@ -68,7 +69,7 @@ func readSources(root string, files []model.FileEntry) ([]*source, error) {
 		if len(data) > 0 && data[len(data)-1] != '\n' {
 			lines++
 		}
-		out = append(out, &source{FileEntry: f, Imports: goImports(f.Path, data), Summary: fileSummary(data), Lines: lines, Test: retrieval.IsTestPath(f.Path)})
+		out = append(out, &source{FileEntry: f, Imports: goImports(a.add(f.Path, data)), Summary: fileSummary(data), Lines: lines, Test: retrieval.IsTestPath(f.Path)})
 	}
 	if len(out) == 0 {
 		return nil, errors.New("当前工作区没有可导出的文件")
@@ -94,7 +95,8 @@ func snapshot(s *storage.Store, root string, files []model.FileEntry) (*catalog,
 	if err != nil {
 		return nil, errors.New("快照读取失败或源码与索引不一致，请重新构建")
 	}
-	sources, err := readSources(root, files)
+	a := newAudit(graph.ReadModule(root))
+	sources, err := readSources(a, root, files)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +105,8 @@ func snapshot(s *storage.Store, root string, files []model.FileEntry) (*catalog,
 	for _, f := range sources {
 		c.Inputs[f.Path] = f.Hash
 	}
-	if err = c.link(); err != nil {
+	a.check()
+	if err = c.link(a); err != nil {
 		return nil, err
 	}
 	return c, nil
@@ -135,7 +138,7 @@ func group(files []*source) []*unit {
 	return out
 }
 
-func (c *catalog) link() error {
+func (c *catalog) link(audit *goAudit) error {
 	byFile := map[string]*source{}
 	owners := map[string]*unit{}
 	for _, m := range c.Units {
@@ -173,6 +176,9 @@ func (c *catalog) link() error {
 		a, b := nodes[e.Src], nodes[e.Dst]
 		if a.ID == "" || b.ID == "" || a.Path != e.SourcePath || e.StartLine < 1 || e.StartLine > byFile[a.Path].Lines {
 			return errors.New("图谱边缺少有效来源")
+		}
+		if e.RelType == graph.RelCalls && !audit.permits(e, b) {
+			continue
 		}
 		e.ID = int64(len(edges) + 1)
 		e.CreatedAt = ""

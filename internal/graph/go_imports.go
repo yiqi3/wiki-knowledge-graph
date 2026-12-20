@@ -20,7 +20,7 @@ import (
 const externalPackage = "\x00"
 
 // 只依据仓库根模块做限定，不运行 go 命令、不追踪外部依赖。
-func readModule(root string) string {
+func ReadModule(root string) string {
 	p, err := security.ResolveInside(root, "go.mod")
 	if err != nil {
 		return ""

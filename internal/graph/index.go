@@ -36,7 +36,7 @@ func IndexProject(store *storage.Store, repoRoot string, files []model.FileEntry
 			return err
 		}
 		var result IncrementalSummary
-		module := readModule(repoRoot)
+		module := ReadModule(repoRoot)
 		if _, err := view.UpdateGraphModule(module); err != nil {
 			return err
 		}
