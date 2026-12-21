@@ -115,7 +115,14 @@ func (e *Engine) textCandidates(ctx context.Context, query string, ids, tokens [
 	if err != nil {
 		return nil, err
 	}
-	if len(hits) == 0 && (questions.MatchString(query) || len(ids) == 1) {
+	isUI := len(hits) == 0 && uiIntent.MatchString(query)
+	if isUI {
+		hits, _, err = e.relaxedUIHits(ctx, query, ids, limit)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(hits) == 0 && !isUI && (questions.MatchString(query) || len(ids) == 1) {
 		hits, err = e.questionHits(ctx, query, ids, limit)
 		if err != nil {
 			return nil, err
