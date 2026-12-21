@@ -166,6 +166,7 @@ func (e *Engine) textCandidates(ctx context.Context, query string, ids, tokens [
 			}
 		}
 	}
+	hits = preferPlatform(query, hits)
 	hits = preferProduction(hits, query)
 	if strings.Contains(query, "链路") || strings.Contains(query, "调用链") {
 		return e.expandChain(hits, limit)

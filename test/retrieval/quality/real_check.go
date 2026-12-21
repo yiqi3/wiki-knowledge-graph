@@ -59,7 +59,12 @@ func (r RealReport) Check() error {
 		return fmt.Errorf("多答案精度未达到 85%%")
 	}
 	for _, m := range []map[string]float64{r.Aggregate, r.Five, r.Groups["lookup"]} {
-		if m["recall_at_5"] < 0.90 || m["mrr"] < 0.85 || m["irrelevant_ratio"] > 0.10 {
+		// 答案多于返回上限时可达召回低于 0.90，按理论上限判定，避免整组因一题恒不可达。
+		floor := 0.90
+		if ceiling := m["recall_at_5_ceiling"]; ceiling > 0 && ceiling < floor {
+			floor = ceiling
+		}
+		if m["recall_at_5"] < floor || m["mrr"] < 0.85 || m["irrelevant_ratio"] > 0.10 {
 			return fmt.Errorf("召回、首条排序或无关比例未达标")
 		}
 	}

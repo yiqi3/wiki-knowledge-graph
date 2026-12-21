@@ -142,7 +142,7 @@
       "id": "w19",
       "kind": "lookup",
       "query": "哪些文件调用 incremental.Sync？",
-      "evidence": ["internal/cmd/files.go#Sync", "internal/mcp/project_tool.go#Sync"],
+      "evidence": ["internal/cmd/files.go#Sync", "internal/mcp/project_tool.go#Sync", "internal/web/api.go#Sync", "internal/wikiexport/build.go#Sync"],
       "basis": "CLI 同步入口和 MCP 扫描入口显式使用包限定调用。"
     },
     {
