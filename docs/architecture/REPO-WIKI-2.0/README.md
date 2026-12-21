@@ -7,6 +7,7 @@
 > 现状（2026-12-20）：Go 版实现已在 `main` 分支落地（`internal/` 各包与 `cmd/repo-wiki`），旧 Node.js 版本保存在 `legacy-js` 分支。
 > Windows amd64 本机和 QEMU 中的 Alpine Linux amd64 均已运行 20 个测试包、STDIO 和双客户端 HTTP 测试。Linux 主程序使用静态交叉编译产物。Windows 本机竞态检测通过 20 包。2026-12-20 新增语义评测、卡片入库后，Linux 原生实机普通测试通过 23 个包；历史竞态结果见[验收记录](../../verification/platforms.md)。双平台 CI 入口见 `.github/workflows/platforms.yml`。
 > 00 号议题已在文末补「本轮设计结论」并完成本机技术验证；01、02、03、04、07 号议题未另写设计结论，直接按实现落地。
+> 2026-12-21 进展：Git 钩子支持 `-template` 全局模板目录（新建/克隆仓库自动带钩子）与钩子日志 `logs/hook.log`；CLI 增加 `-debug`/`RW_DEBUG`/`log_level: debug` 调试开关。根目录 README 已重排，文档总索引见 [docs/README.md](../../README.md)。
 
 ---
 
