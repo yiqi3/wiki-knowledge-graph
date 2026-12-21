@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-cacd5259b9a23e7f
+title: internal/security
+dir_name: m-cacd5259b9a23e7f
+scope: [internal/security/git.go, internal/security/git_test.go, internal/security/path.go, internal/security/path_test.go, internal/security/source.go]
+source_files: [internal/security/git.go, internal/security/git_test.go, internal/security/path.go, internal/security/path_test.go, internal/security/source.go]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-cacd5259b9a23e7f.md

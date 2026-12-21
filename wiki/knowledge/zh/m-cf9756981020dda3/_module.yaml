@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-cf9756981020dda3
+title: test/retrieval/cmd/eval
+dir_name: m-cf9756981020dda3
+scope: [test/retrieval/cmd/eval/main.go, test/retrieval/cmd/eval/real.go]
+source_files: [test/retrieval/cmd/eval/main.go, test/retrieval/cmd/eval/real.go]
+children: []
+depends_on: [m-cacd5259b9a23e7f]

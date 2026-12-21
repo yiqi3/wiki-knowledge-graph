@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-a1ef21394265ab56
+title: test/retrieval/testdata/small/order
+dir_name: m-a1ef21394265ab56
+scope: [test/retrieval/testdata/small/order/discount.go, test/retrieval/testdata/small/order/price.go]
+source_files: [test/retrieval/testdata/small/order/discount.go, test/retrieval/testdata/small/order/price.go]
+children: []
+depends_on: []

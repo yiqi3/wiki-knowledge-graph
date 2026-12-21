@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-d7c94b0196d5a5aa
+title: test/acceptance/identity
+dir_name: m-d7c94b0196d5a5aa
+scope: [test/acceptance/identity/fixture_test.go, test/acceptance/identity/lifecycle_test.go, test/acceptance/identity/mcp_identity_test.go, test/acceptance/identity/move_test.go, test/acceptance/identity/regression_test.go, test/acceptance/identity/worktree_test.go]
+source_files: [test/acceptance/identity/fixture_test.go, test/acceptance/identity/lifecycle_test.go, test/acceptance/identity/mcp_identity_test.go, test/acceptance/identity/move_test.go, test/acceptance/identity/regression_test.go, test/acceptance/identity/worktree_test.go]
+children: []
+depends_on: [m-17edabae51ff3889, m-336fc610eef031d6, m-7f07b6a300a4f79d, m-bc3d7dcc47250e21, m-cacd5259b9a23e7f, m-d476fbec6bbe14c4, m-d88410d9c872b6cc, m-dbc92808fbaa85a8, m-e222bb9c55df8f64]
+page: zh/content/核心功能模块/m-d7c94b0196d5a5aa.md

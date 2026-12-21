@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-a6752d1b2d32efa3
+title: docs/verification
+dir_name: m-a6752d1b2d32efa3
+scope: [docs/verification/encoding-ai.md, docs/verification/identity.md, docs/verification/isolation.md, docs/verification/parallel-audit.md, docs/verification/platforms.md, docs/verification/quality.md, docs/verification/rebuild.md]
+source_files: [docs/verification/encoding-ai.md, docs/verification/identity.md, docs/verification/isolation.md, docs/verification/parallel-audit.md, docs/verification/platforms.md, docs/verification/quality.md, docs/verification/rebuild.md]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-a6752d1b2d32efa3.md

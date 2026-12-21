@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-eb40e24865fc6dc9
+title: internal/cmd · 2
+dir_name: m-eb40e24865fc6dc9
+scope: [internal/cmd/project.go, internal/cmd/run.go, internal/cmd/serve.go, internal/cmd/serve_test.go, internal/cmd/usage.go, internal/cmd/usage_test.go, internal/cmd/wiki.go, internal/cmd/wiki_ai.go, internal/cmd/wiki_budget.go, internal/cmd/wiki_budget_test.go]
+source_files: [internal/cmd/project.go, internal/cmd/run.go, internal/cmd/serve.go, internal/cmd/serve_test.go, internal/cmd/usage.go, internal/cmd/usage_test.go, internal/cmd/wiki.go, internal/cmd/wiki_ai.go, internal/cmd/wiki_budget.go, internal/cmd/wiki_budget_test.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-4b4ffdd813bfef54, m-5f2ae824a2f6238d, m-7f07b6a300a4f79d, m-7f9597b7b6db34a9, m-8e19aefa97fa31c6, m-9ad69b92668b6315, m-9bb1640fa5647ab9, m-a4f1ec7dffb15613, m-d88410d9c872b6cc, m-e222bb9c55df8f64]
+page: zh/content/核心功能模块/m-eb40e24865fc6dc9.md

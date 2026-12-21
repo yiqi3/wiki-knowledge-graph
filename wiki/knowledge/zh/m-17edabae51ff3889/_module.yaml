@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-17edabae51ff3889
+title: internal/incremental
+dir_name: m-17edabae51ff3889
+scope: [internal/incremental/consistency_test.go, internal/incremental/diff.go, internal/incremental/docs.go, internal/incremental/git_test.go, internal/incremental/go_module_test.go, internal/incremental/helper_test.go, internal/incremental/large_test.go, internal/incremental/rebuild.go, internal/incremental/rebuild_test.go, internal/incremental/sync.go, internal/incremental/sync_cleanup_test.go, internal/incremental/sync_test.go]
+source_files: [internal/incremental/consistency_test.go, internal/incremental/diff.go, internal/incremental/docs.go, internal/incremental/git_test.go, internal/incremental/go_module_test.go, internal/incremental/helper_test.go, internal/incremental/large_test.go, internal/incremental/rebuild.go, internal/incremental/rebuild_test.go, internal/incremental/sync.go, internal/incremental/sync_cleanup_test.go, internal/incremental/sync_test.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-7f07b6a300a4f79d, m-9ad69b92668b6315, m-9ed2f7d6a10adc2d, m-bc3d7dcc47250e21, m-cacd5259b9a23e7f, m-d88410d9c872b6cc, m-dbc92808fbaa85a8, m-eea48891155b1c12]
+page: zh/content/核心功能模块/m-17edabae51ff3889.md

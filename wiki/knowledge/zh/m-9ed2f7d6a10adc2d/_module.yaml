@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-9ed2f7d6a10adc2d
+title: internal/retrieval · 2
+dir_name: m-9ed2f7d6a10adc2d
+scope: [internal/retrieval/normalize.go, internal/retrieval/normalize_test.go, internal/retrieval/rank.go, internal/retrieval/rank_test.go, internal/retrieval/sql_sites.go, internal/retrieval/task_weights.go, internal/retrieval/task_weights_test.go]
+source_files: [internal/retrieval/normalize.go, internal/retrieval/normalize_test.go, internal/retrieval/rank.go, internal/retrieval/rank_test.go, internal/retrieval/sql_sites.go, internal/retrieval/task_weights.go, internal/retrieval/task_weights_test.go]
+children: []
+depends_on: [m-506c4099d40a0b81]
+page: zh/content/核心功能模块/m-9ed2f7d6a10adc2d.md

@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-3dce3c7c43c03fb8
+title: internal/model
+dir_name: m-3dce3c7c43c03fb8
+scope: [internal/model/model.go]
+source_files: [internal/model/model.go]
+children: []
+depends_on: []

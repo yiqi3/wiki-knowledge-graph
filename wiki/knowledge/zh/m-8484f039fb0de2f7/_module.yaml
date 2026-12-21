@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-8484f039fb0de2f7
+title: internal/wikiexport · 5
+dir_name: m-8484f039fb0de2f7
+scope: [internal/wikiexport/quick_test.go, internal/wikiexport/reading_test.go, internal/wikiexport/refs.go, internal/wikiexport/render.go, internal/wikiexport/resume.go, internal/wikiexport/resume_test.go, internal/wikiexport/review.go, internal/wikiexport/review_test.go, internal/wikiexport/route.go, internal/wikiexport/semantic.go, internal/wikiexport/summary.go]
+source_files: [internal/wikiexport/quick_test.go, internal/wikiexport/reading_test.go, internal/wikiexport/refs.go, internal/wikiexport/render.go, internal/wikiexport/resume.go, internal/wikiexport/resume_test.go, internal/wikiexport/review.go, internal/wikiexport/review_test.go, internal/wikiexport/route.go, internal/wikiexport/semantic.go, internal/wikiexport/summary.go]
+children: []
+depends_on: [m-1547fc339c8ca1c6, m-4b4ffdd813bfef54, m-64808c053ca51708, m-a6ce1e6ce1bae1b4, m-ce7c6c2ffd9892f2]
+page: zh/content/核心功能模块/m-8484f039fb0de2f7.md

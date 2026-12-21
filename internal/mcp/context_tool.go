@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	ctxeng "repo-wiki/internal/context"
+	"repo-wiki/internal/model"
 )
 
 func handleContext(ctx context.Context, deps Deps, in contextInput) (*mcp.CallToolResult, any, error) {
@@ -40,13 +41,24 @@ func handleContext(ctx context.Context, deps Deps, in contextInput) (*mcp.CallTo
 		opts.MinScore = deps.Config.Retrieval.MinScore
 	}
 	e := ctxeng.New(store, opts)
-	resp, err := e.Build(ctx, ctxeng.Request{
+	req := ctxeng.Request{
 		ProjectID: in.ProjectID, Query: in.Query, TaskType: in.TaskType, Scope: in.Scope,
 		MaxItems: in.MaxItems, TokenBudget: in.TokenBudget, MaxItemTokens: in.MaxItemTokens,
 		IncludeRelations: in.IncludeRelations, IncludeHistory: in.IncludeHistory,
-	})
+	}
+	resp, err := e.Build(ctx, req)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
+	}
+	if deps.Config.Retrieval.AIRewrite && needsAssist(resp) {
+		if rewritten := ctxeng.AutoRewrite(ctx, in.Query); rewritten != "" && !strings.EqualFold(rewritten, strings.TrimSpace(in.Query)) {
+			second := req
+			second.Query = rewritten
+			if more, err := e.Build(ctx, second); err == nil && len(more.Knowledge) > 0 && more.Confidence != model.ConfidenceLow {
+				more.Suggestions = append(more.Suggestions, "已由模型改写查询: "+rewritten+"（AI 增强，可通过配置关闭）")
+				resp = more
+			}
+		}
 	}
 	r, err := jsonResult(resp)
 	if err != nil {
@@ -57,6 +69,11 @@ func handleContext(ctx context.Context, deps Deps, in contextInput) (*mcp.CallTo
 		deps.cache.put(key, r.Content[0].(*mcp.TextContent).Text)
 	}
 	return r, nil, nil
+}
+
+// 只有纯代码没有可信结果时才值得再请求模型，空/低置信度与拒绝都算。
+func needsAssist(resp ctxeng.Response) bool {
+	return len(resp.Knowledge) == 0 || resp.Confidence == model.ConfidenceLow || resp.Gaps.Status == "blocked"
 }
 
 func pickInt(v, fallback int) int {

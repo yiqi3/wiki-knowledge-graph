@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-5f2ae824a2f6238d
+title: internal/mcp · 1
+dir_name: m-5f2ae824a2f6238d
+scope: [internal/mcp/changes_tool.go, internal/mcp/context_cache.go, internal/mcp/context_cache_test.go, internal/mcp/context_tool.go, internal/mcp/errors.go, internal/mcp/helpers.go, internal/mcp/http.go, internal/mcp/http_clients_test.go, internal/mcp/http_test.go, internal/mcp/index_tool.go]
+source_files: [internal/mcp/changes_tool.go, internal/mcp/context_cache.go, internal/mcp/context_cache_test.go, internal/mcp/context_tool.go, internal/mcp/errors.go, internal/mcp/helpers.go, internal/mcp/http.go, internal/mcp/http_clients_test.go, internal/mcp/http_test.go, internal/mcp/index_tool.go]
+children: []
+depends_on: [m-168f80f2800c36d7, m-1740a6d6a19d8136, m-17edabae51ff3889, m-336fc610eef031d6, m-8de939c7d0a7f05a, m-9ad69b92668b6315, m-bc3d7dcc47250e21, m-d476fbec6bbe14c4, m-d88410d9c872b6cc, m-dbc92808fbaa85a8, m-e222bb9c55df8f64, m-f1a55d3c7a3f7130, m-fdf55f748567074a]
+page: zh/content/核心功能模块/m-5f2ae824a2f6238d.md

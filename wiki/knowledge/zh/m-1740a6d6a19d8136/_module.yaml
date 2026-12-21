@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-1740a6d6a19d8136
+title: internal/gitdiff
+dir_name: m-1740a6d6a19d8136
+scope: [internal/gitdiff/gitdiff.go, internal/gitdiff/helpers_test.go, internal/gitdiff/index.go, internal/gitdiff/parse.go, internal/gitdiff/repo_test.go, internal/gitdiff/runner.go, internal/gitdiff/since_test.go, internal/gitdiff/working_test.go]
+source_files: [internal/gitdiff/gitdiff.go, internal/gitdiff/helpers_test.go, internal/gitdiff/index.go, internal/gitdiff/parse.go, internal/gitdiff/repo_test.go, internal/gitdiff/runner.go, internal/gitdiff/since_test.go, internal/gitdiff/working_test.go]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-1740a6d6a19d8136.md

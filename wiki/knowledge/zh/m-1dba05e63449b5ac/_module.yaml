@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-1dba05e63449b5ac
+title: test/retrieval/testdata/small/auth
+dir_name: m-1dba05e63449b5ac
+scope: [test/retrieval/testdata/small/auth/login.go, test/retrieval/testdata/small/auth/password.go]
+source_files: [test/retrieval/testdata/small/auth/login.go, test/retrieval/testdata/small/auth/password.go]
+children: []
+depends_on: []

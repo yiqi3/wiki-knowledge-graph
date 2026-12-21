@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-27ae3187d8baf398
+title: docs
+dir_name: m-27ae3187d8baf398
+scope: [docs/关键参数登记.md]
+source_files: [docs/关键参数登记.md]
+children: []
+depends_on: []

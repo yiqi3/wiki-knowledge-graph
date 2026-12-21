@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-15fafcc086c75f99
+title: test/semantic/cases
+dir_name: m-15fafcc086c75f99
+scope: [test/semantic/cases/boundary.json, test/semantic/cases/cross.json, test/semantic/cases/error.json, test/semantic/cases/io.json, test/semantic/cases/memory.json, test/semantic/cases/performance.json, test/semantic/cases/purpose.json, test/semantic/cases/zero.json]
+source_files: [test/semantic/cases/boundary.json, test/semantic/cases/cross.json, test/semantic/cases/error.json, test/semantic/cases/io.json, test/semantic/cases/memory.json, test/semantic/cases/performance.json, test/semantic/cases/purpose.json, test/semantic/cases/zero.json]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-15fafcc086c75f99.md

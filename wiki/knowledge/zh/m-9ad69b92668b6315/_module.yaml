@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-9ad69b92668b6315
+title: internal/storage · 2
+dir_name: m-9ad69b92668b6315
+scope: [internal/storage/graph_cache.go, internal/storage/graph_store.go, internal/storage/history.go, internal/storage/identity.go, internal/storage/identity_test.go, internal/storage/initialization_test.go, internal/storage/lifecycle_graph_test.go, internal/storage/lifecycle_store.go, internal/storage/module_store.go, internal/storage/module_store_test.go, internal/storage/neighbors.go]
+source_files: [internal/storage/graph_cache.go, internal/storage/graph_store.go, internal/storage/history.go, internal/storage/identity.go, internal/storage/identity_test.go, internal/storage/initialization_test.go, internal/storage/lifecycle_graph_test.go, internal/storage/lifecycle_store.go, internal/storage/module_store.go, internal/storage/module_store_test.go, internal/storage/neighbors.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-cacd5259b9a23e7f, m-d88410d9c872b6cc, m-dbc92808fbaa85a8]
+page: zh/content/核心功能模块/m-9ad69b92668b6315.md

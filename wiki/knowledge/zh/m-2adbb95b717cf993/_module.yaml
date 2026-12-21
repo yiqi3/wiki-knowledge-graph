@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-2adbb95b717cf993
+title: test/semantic/holdout
+dir_name: m-2adbb95b717cf993
+scope: [test/semantic/holdout/holdout-boundary.json, test/semantic/holdout/holdout-cross.json, test/semantic/holdout/holdout-error.json, test/semantic/holdout/holdout-io.json, test/semantic/holdout/holdout-memory.json, test/semantic/holdout/holdout-performance.json, test/semantic/holdout/holdout-purpose.json, test/semantic/holdout/holdout-zero.json]
+source_files: [test/semantic/holdout/holdout-boundary.json, test/semantic/holdout/holdout-cross.json, test/semantic/holdout/holdout-error.json, test/semantic/holdout/holdout-io.json, test/semantic/holdout/holdout-memory.json, test/semantic/holdout/holdout-performance.json, test/semantic/holdout/holdout-purpose.json, test/semantic/holdout/holdout-zero.json]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-2adbb95b717cf993.md

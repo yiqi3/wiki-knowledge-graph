@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-4f162b86dcfd4f99
+title: internal/migrate
+dir_name: m-4f162b86dcfd4f99
+scope: [internal/migrate/docs.go, internal/migrate/import.go, internal/migrate/io.go, internal/migrate/memory.go, internal/migrate/migrate_test.go, internal/migrate/modules.go, internal/migrate/parse.go, internal/migrate/types.go]
+source_files: [internal/migrate/docs.go, internal/migrate/import.go, internal/migrate/io.go, internal/migrate/memory.go, internal/migrate/migrate_test.go, internal/migrate/modules.go, internal/migrate/parse.go, internal/migrate/types.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-9ad69b92668b6315, m-cacd5259b9a23e7f, m-d88410d9c872b6cc, m-dbc92808fbaa85a8]
+page: zh/content/核心功能模块/m-4f162b86dcfd4f99.md

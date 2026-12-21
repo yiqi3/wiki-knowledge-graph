@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-e222bb9c55df8f64
+title: internal/mcp · 3
+dir_name: m-e222bb9c55df8f64
+scope: [internal/mcp/resources.go, internal/mcp/rollback.go, internal/mcp/scheduler.go, internal/mcp/scheduler_test.go, internal/mcp/scope_test.go, internal/mcp/server.go, internal/mcp/session_close_tool.go, internal/mcp/tools.go, internal/mcp/usage_test.go, internal/mcp/workspace_test.go]
+source_files: [internal/mcp/resources.go, internal/mcp/rollback.go, internal/mcp/scheduler.go, internal/mcp/scheduler_test.go, internal/mcp/scope_test.go, internal/mcp/server.go, internal/mcp/session_close_tool.go, internal/mcp/tools.go, internal/mcp/usage_test.go, internal/mcp/workspace_test.go]
+children: []
+depends_on: [m-168f80f2800c36d7, m-336fc610eef031d6, m-5f2ae824a2f6238d, m-d88410d9c872b6cc, m-f1a55d3c7a3f7130]
+page: zh/content/核心功能模块/m-e222bb9c55df8f64.md

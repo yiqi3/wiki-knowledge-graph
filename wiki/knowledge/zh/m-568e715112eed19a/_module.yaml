@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-568e715112eed19a
+title: test/semantic/diagnostic
+dir_name: m-568e715112eed19a
+scope: [test/semantic/diagnostic/cases.json]
+source_files: [test/semantic/diagnostic/cases.json]
+children: []
+depends_on: []

@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-d88410d9c872b6cc
+title: internal/storage · 4
+dir_name: m-d88410d9c872b6cc
+scope: [internal/storage/storage_registry_test.go, internal/storage/storage_test.go, internal/storage/store.go, internal/storage/symbols.go, internal/storage/topics.go, internal/storage/transaction.go, internal/storage/transaction_test.go, internal/storage/usage.go, internal/storage/usage_test.go, internal/storage/version_store.go, internal/storage/workspace.go]
+source_files: [internal/storage/storage_registry_test.go, internal/storage/storage_test.go, internal/storage/store.go, internal/storage/symbols.go, internal/storage/topics.go, internal/storage/transaction.go, internal/storage/transaction_test.go, internal/storage/usage.go, internal/storage/usage_test.go, internal/storage/version_store.go, internal/storage/workspace.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-7f9597b7b6db34a9, m-9ad69b92668b6315, m-cacd5259b9a23e7f, m-dbc92808fbaa85a8]
+page: zh/content/核心功能模块/m-d88410d9c872b6cc.md

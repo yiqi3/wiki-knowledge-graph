@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-8de939c7d0a7f05a
+title: internal/context · 1
+dir_name: m-8de939c7d0a7f05a
+scope: [internal/context/ai_rewrite.go, internal/context/ai_rewrite_test.go, internal/context/budget.go, internal/context/candidates.go, internal/context/chain.go, internal/context/conditions.go, internal/context/context_test.go, internal/context/engine.go, internal/context/english_test.go]
+source_files: [internal/context/ai_rewrite.go, internal/context/ai_rewrite_test.go, internal/context/budget.go, internal/context/candidates.go, internal/context/chain.go, internal/context/conditions.go, internal/context/context_test.go, internal/context/engine.go, internal/context/english_test.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-506c4099d40a0b81, m-9ed2f7d6a10adc2d, m-daf88f9a1b2ff122, m-fdf55f748567074a]
+page: zh/content/核心功能模块/m-8de939c7d0a7f05a.md

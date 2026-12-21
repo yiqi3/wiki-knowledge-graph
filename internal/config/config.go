@@ -38,7 +38,8 @@ type ScanConfig struct {
 
 // SearchConfig 是检索最低分参数。
 type SearchConfig struct {
-	MinScore float64 `yaml:"min_score"`
+	MinScore  float64 `yaml:"min_score"`
+	AIRewrite bool    `yaml:"ai_rewrite"`
 }
 
 // 默认目录相对启动目录，切换目录时应显式指定同一份配置。

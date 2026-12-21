@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-d476fbec6bbe14c4
+title: internal/lifecycle · 2
+dir_name: m-d476fbec6bbe14c4
+scope: [internal/lifecycle/lifecycle_test.go, internal/lifecycle/publish.go, internal/lifecycle/rollback.go, internal/lifecycle/rollback_test.go, internal/lifecycle/status.go, internal/lifecycle/types.go, internal/lifecycle/write.go]
+source_files: [internal/lifecycle/lifecycle_test.go, internal/lifecycle/publish.go, internal/lifecycle/rollback.go, internal/lifecycle/rollback_test.go, internal/lifecycle/status.go, internal/lifecycle/types.go, internal/lifecycle/write.go]
+children: []
+depends_on: [m-336fc610eef031d6, m-9ad69b92668b6315, m-d88410d9c872b6cc, m-dbc92808fbaa85a8]
+page: zh/content/核心功能模块/m-d476fbec6bbe14c4.md

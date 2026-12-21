@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-b71561b36b040da1
+title: docs/architecture/REPO-WIKI-2.0
+dir_name: m-b71561b36b040da1
+scope: [docs/architecture/REPO-WIKI-2.0/00-项目定位与技术选型.md, docs/architecture/REPO-WIKI-2.0/01-检索系统.md, docs/architecture/REPO-WIKI-2.0/02-任务上下文引擎.md, docs/architecture/REPO-WIKI-2.0/03-知识图谱.md, docs/architecture/REPO-WIKI-2.0/04-知识生命周期与AI协作.md, docs/architecture/REPO-WIKI-2.0/05-多仓库隔离.md, docs/architecture/REPO-WIKI-2.0/06-MCP工具与Skill.md, docs/architecture/REPO-WIKI-2.0/07-知识产物与增量性能.md, docs/architecture/REPO-WIKI-2.0/08-部署兼容与检索质量.md, docs/architecture/REPO-WIKI-2.0/09-迁移方案与验收.md, docs/architecture/REPO-WIKI-2.0/10-有向图谱与模型调度.md, docs/architecture/REPO-WIKI-2.0/README.md]
+source_files: [docs/architecture/REPO-WIKI-2.0/00-项目定位与技术选型.md, docs/architecture/REPO-WIKI-2.0/01-检索系统.md, docs/architecture/REPO-WIKI-2.0/02-任务上下文引擎.md, docs/architecture/REPO-WIKI-2.0/03-知识图谱.md, docs/architecture/REPO-WIKI-2.0/04-知识生命周期与AI协作.md, docs/architecture/REPO-WIKI-2.0/05-多仓库隔离.md, docs/architecture/REPO-WIKI-2.0/06-MCP工具与Skill.md, docs/architecture/REPO-WIKI-2.0/07-知识产物与增量性能.md, docs/architecture/REPO-WIKI-2.0/08-部署兼容与检索质量.md, docs/architecture/REPO-WIKI-2.0/09-迁移方案与验收.md, docs/architecture/REPO-WIKI-2.0/10-有向图谱与模型调度.md, docs/architecture/REPO-WIKI-2.0/README.md]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-b71561b36b040da1.md

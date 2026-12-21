@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-a6ce1e6ce1bae1b4
+title: internal/wikiexport · 3
+dir_name: m-a6ce1e6ce1bae1b4
+scope: [internal/wikiexport/facts_claim.go, internal/wikiexport/facts_test.go, internal/wikiexport/flow.go, internal/wikiexport/flow_ast.go, internal/wikiexport/flow_render.go, internal/wikiexport/flow_scope.go, internal/wikiexport/flow_test.go, internal/wikiexport/go_audit.go, internal/wikiexport/go_audit_test.go, internal/wikiexport/guards.go, internal/wikiexport/guards_test.go]
+source_files: [internal/wikiexport/facts_claim.go, internal/wikiexport/facts_test.go, internal/wikiexport/flow.go, internal/wikiexport/flow_ast.go, internal/wikiexport/flow_render.go, internal/wikiexport/flow_scope.go, internal/wikiexport/flow_test.go, internal/wikiexport/go_audit.go, internal/wikiexport/go_audit_test.go, internal/wikiexport/guards.go, internal/wikiexport/guards_test.go]
+children: []
+depends_on: [m-1547fc339c8ca1c6, m-4b4ffdd813bfef54, m-8484f039fb0de2f7, m-9ed2f7d6a10adc2d]
+page: zh/content/核心功能模块/m-a6ce1e6ce1bae1b4.md

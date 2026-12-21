@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-ff28a012d361f3e3
+title: cmd/repo-wiki
+dir_name: m-ff28a012d361f3e3
+scope: [cmd/repo-wiki/main.go]
+source_files: [cmd/repo-wiki/main.go]
+children: []
+depends_on: [m-eb40e24865fc6dc9]

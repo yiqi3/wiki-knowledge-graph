@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-57af38baee891d7d
+title: test/retrieval/testdata/medium/docs
+dir_name: m-57af38baee891d7d
+scope: [test/retrieval/testdata/medium/docs/architecture.md]
+source_files: [test/retrieval/testdata/medium/docs/architecture.md]
+children: []
+depends_on: []

@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-506c4099d40a0b81
+title: internal/retrieval · 1
+dir_name: m-506c4099d40a0b81
+scope: [internal/retrieval/confidence.go, internal/retrieval/confidence_test.go, internal/retrieval/go_names.go, internal/retrieval/go_names_test.go, internal/retrieval/go_sites.go, internal/retrieval/go_sites_test.go]
+source_files: [internal/retrieval/confidence.go, internal/retrieval/confidence_test.go, internal/retrieval/go_names.go, internal/retrieval/go_names_test.go, internal/retrieval/go_sites.go, internal/retrieval/go_sites_test.go]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-506c4099d40a0b81.md

@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-cf392914605fa17a
+title: test/retrieval/quality · 2
+dir_name: m-cf392914605fa17a
+scope: [test/retrieval/quality/real_check.go, test/retrieval/quality/real_check_test.go, test/retrieval/quality/real_eval.go, test/retrieval/quality/real_graph.go, test/retrieval/quality/real_source.go, test/retrieval/quality/real_spec.go, test/retrieval/quality/real_spec_test.go, test/retrieval/quality/relations.go, test/retrieval/quality/report_test.go, test/retrieval/quality/tasks.go, test/retrieval/quality/tasks_test.go, test/retrieval/quality/types.go]
+source_files: [test/retrieval/quality/real_check.go, test/retrieval/quality/real_check_test.go, test/retrieval/quality/real_eval.go, test/retrieval/quality/real_graph.go, test/retrieval/quality/real_source.go, test/retrieval/quality/real_spec.go, test/retrieval/quality/real_spec_test.go, test/retrieval/quality/relations.go, test/retrieval/quality/report_test.go, test/retrieval/quality/tasks.go, test/retrieval/quality/tasks_test.go, test/retrieval/quality/types.go]
+children: []
+depends_on: [m-7f9597b7b6db34a9, m-8de939c7d0a7f05a, m-9ad69b92668b6315, m-9eae2e6cdd534881, m-cacd5259b9a23e7f, m-eea48891155b1c12, m-fdf55f748567074a]
+page: zh/content/核心功能模块/m-cf392914605fa17a.md

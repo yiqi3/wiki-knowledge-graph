@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-c2c350df3cab374f
+title: test/retrieval/testdata/small/config
+dir_name: m-c2c350df3cab374f
+scope: [test/retrieval/testdata/small/config/config.go]
+source_files: [test/retrieval/testdata/small/config/config.go]
+children: []
+depends_on: []

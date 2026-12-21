@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-042bc0c9823e8f22
+title: docs/proposals
+dir_name: m-042bc0c9823e8f22
+scope: [docs/proposals/Wiki文档导出与可选AI编写层建议.md]
+source_files: [docs/proposals/Wiki文档导出与可选AI编写层建议.md]
+children: []
+depends_on: []

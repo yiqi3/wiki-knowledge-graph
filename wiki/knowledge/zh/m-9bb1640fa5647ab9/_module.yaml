@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-9bb1640fa5647ab9
+title: internal/cmd · 1
+dir_name: m-9bb1640fa5647ab9
+scope: [internal/cmd/access.go, internal/cmd/access_test.go, internal/cmd/book.go, internal/cmd/book_test.go, internal/cmd/changes.go, internal/cmd/dispatch_test.go, internal/cmd/files.go, internal/cmd/ingest.go, internal/cmd/ingest_test.go]
+source_files: [internal/cmd/access.go, internal/cmd/access_test.go, internal/cmd/book.go, internal/cmd/book_test.go, internal/cmd/changes.go, internal/cmd/dispatch_test.go, internal/cmd/files.go, internal/cmd/ingest.go, internal/cmd/ingest_test.go]
+children: []
+depends_on: [m-1547fc339c8ca1c6, m-1740a6d6a19d8136, m-17edabae51ff3889, m-336fc610eef031d6, m-4f162b86dcfd4f99, m-7f07b6a300a4f79d, m-8d95d019eb1d6337, m-bc3d7dcc47250e21, m-d88410d9c872b6cc, m-dbc92808fbaa85a8, m-eb40e24865fc6dc9]
+page: zh/content/核心功能模块/m-9bb1640fa5647ab9.md

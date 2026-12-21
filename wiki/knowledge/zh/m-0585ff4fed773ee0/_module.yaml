@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-0585ff4fed773ee0
+title: test/acceptance/quality · 1
+dir_name: m-0585ff4fed773ee0
+scope: [test/acceptance/quality/annotation_audit_test.go, test/acceptance/quality/audit_test.go, test/acceptance/quality/current_test.go, test/acceptance/quality/decisions_test.go, test/acceptance/quality/defects_test.go, test/acceptance/quality/fixture_test.go, test/acceptance/quality/incremental_test.go]
+source_files: [test/acceptance/quality/annotation_audit_test.go, test/acceptance/quality/audit_test.go, test/acceptance/quality/current_test.go, test/acceptance/quality/decisions_test.go, test/acceptance/quality/defects_test.go, test/acceptance/quality/fixture_test.go, test/acceptance/quality/incremental_test.go]
+children: []
+depends_on: [m-17edabae51ff3889, m-336fc610eef031d6, m-8de939c7d0a7f05a, m-9ad69b92668b6315, m-bc3d7dcc47250e21, m-bd85d392e9a2954a, m-d476fbec6bbe14c4, m-d88410d9c872b6cc, m-fdf55f748567074a]
+page: zh/content/核心功能模块/m-0585ff4fed773ee0.md

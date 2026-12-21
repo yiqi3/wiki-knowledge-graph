@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-64f48161d0c353a5
+title: internal/config · 2
+dir_name: m-64f48161d0c353a5
+scope: [internal/config/permissions_unix.go, internal/config/permissions_unix_test.go, internal/config/permissions_windows.go, internal/config/permissions_windows_test.go, internal/config/secure.go, internal/config/secure_unix.go, internal/config/secure_windows.go]
+source_files: [internal/config/permissions_unix.go, internal/config/permissions_unix_test.go, internal/config/permissions_windows.go, internal/config/permissions_windows_test.go, internal/config/secure.go, internal/config/secure_unix.go, internal/config/secure_windows.go]
+children: []
+depends_on: []
+page: zh/content/核心功能模块/m-64f48161d0c353a5.md

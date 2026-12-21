@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-124e9324b940e4e2
+title: test/retrieval/testdata/medium/util
+dir_name: m-124e9324b940e4e2
+scope: [test/retrieval/testdata/medium/util/money.go]
+source_files: [test/retrieval/testdata/medium/util/money.go]
+children: []
+depends_on: []

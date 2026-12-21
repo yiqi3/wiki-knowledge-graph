@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-8e19aefa97fa31c6
+title: internal/cmd · 3
+dir_name: m-8e19aefa97fa31c6
+scope: [internal/cmd/wiki_cooldown.go, internal/cmd/wiki_cooldown_test.go, internal/cmd/wiki_mcp.go, internal/cmd/wiki_mcp_test.go, internal/cmd/wiki_mode_test.go, internal/cmd/wiki_peer.go, internal/cmd/wiki_peer_test.go, internal/cmd/wiki_test.go, internal/cmd/wiki_window.go, internal/cmd/wiki_window_test.go]
+source_files: [internal/cmd/wiki_cooldown.go, internal/cmd/wiki_cooldown_test.go, internal/cmd/wiki_mcp.go, internal/cmd/wiki_mcp_test.go, internal/cmd/wiki_mode_test.go, internal/cmd/wiki_peer.go, internal/cmd/wiki_peer_test.go, internal/cmd/wiki_test.go, internal/cmd/wiki_window.go, internal/cmd/wiki_window_test.go]
+children: []
+depends_on: [m-ce7c6c2ffd9892f2, m-eb40e24865fc6dc9]
+page: zh/content/核心功能模块/m-8e19aefa97fa31c6.md

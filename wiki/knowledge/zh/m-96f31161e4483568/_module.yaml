@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-96f31161e4483568
+title: test/retrieval/testdata/medium/config
+dir_name: m-96f31161e4483568
+scope: [test/retrieval/testdata/medium/config/settings.go]
+source_files: [test/retrieval/testdata/medium/config/settings.go]
+children: []
+depends_on: []

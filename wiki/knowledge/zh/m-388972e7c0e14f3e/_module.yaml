@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-388972e7c0e14f3e
+title: skills/repo-wiki/agents
+dir_name: m-388972e7c0e14f3e
+scope: [skills/repo-wiki/agents/openai.yaml]
+source_files: [skills/repo-wiki/agents/openai.yaml]
+children: []
+depends_on: []

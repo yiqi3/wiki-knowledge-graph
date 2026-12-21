@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-7bd64ff229d97b81
+title: test/retrieval/testdata/medium/handler
+dir_name: m-7bd64ff229d97b81
+scope: [test/retrieval/testdata/medium/handler/item_handler.go, test/retrieval/testdata/medium/handler/order_handler.go]
+source_files: [test/retrieval/testdata/medium/handler/item_handler.go, test/retrieval/testdata/medium/handler/order_handler.go]
+children: []
+depends_on: []

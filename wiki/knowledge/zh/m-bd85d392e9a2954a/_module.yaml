@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-bd85d392e9a2954a
+title: test/acceptance/quality · 2
+dir_name: m-bd85d392e9a2954a
+scope: [test/acceptance/quality/natural_context_test.go, test/acceptance/quality/operations_test.go, test/acceptance/quality/platform_test.go, test/acceptance/quality/real_audit_test.go, test/acceptance/quality/relations_isolation_test.go, test/acceptance/quality/retrieval_test.go, test/acceptance/quality/source_queries_test.go]
+source_files: [test/acceptance/quality/natural_context_test.go, test/acceptance/quality/operations_test.go, test/acceptance/quality/platform_test.go, test/acceptance/quality/real_audit_test.go, test/acceptance/quality/relations_isolation_test.go, test/acceptance/quality/retrieval_test.go, test/acceptance/quality/source_queries_test.go]
+children: []
+depends_on: [m-0585ff4fed773ee0, m-8de939c7d0a7f05a, m-d88410d9c872b6cc, m-eea48891155b1c12, m-fdf55f748567074a]
+page: zh/content/核心功能模块/m-bd85d392e9a2954a.md

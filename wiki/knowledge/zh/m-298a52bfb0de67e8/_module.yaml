@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-298a52bfb0de67e8
+title: test/retrieval/testdata/medium/model
+dir_name: m-298a52bfb0de67e8
+scope: [test/retrieval/testdata/medium/model/item.go]
+source_files: [test/retrieval/testdata/medium/model/item.go]
+children: []
+depends_on: []

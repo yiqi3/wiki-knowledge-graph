@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-1547fc339c8ca1c6
+title: internal/wikiexport · 1
+dir_name: m-1547fc339c8ca1c6
+scope: [internal/wikiexport/active.go, internal/wikiexport/allocation.go, internal/wikiexport/allocation_test.go, internal/wikiexport/article.go, internal/wikiexport/article_diagram.go, internal/wikiexport/article_refs.go, internal/wikiexport/article_render.go, internal/wikiexport/article_test.go, internal/wikiexport/build.go, internal/wikiexport/build_scope.go]
+source_files: [internal/wikiexport/active.go, internal/wikiexport/allocation.go, internal/wikiexport/allocation_test.go, internal/wikiexport/article.go, internal/wikiexport/article_diagram.go, internal/wikiexport/article_refs.go, internal/wikiexport/article_render.go, internal/wikiexport/article_test.go, internal/wikiexport/build.go, internal/wikiexport/build_scope.go]
+children: []
+depends_on: [m-17edabae51ff3889, m-4b4ffdd813bfef54, m-8484f039fb0de2f7, m-9ed2f7d6a10adc2d, m-a6ce1e6ce1bae1b4, m-bc3d7dcc47250e21, m-cacd5259b9a23e7f, m-ce7c6c2ffd9892f2, m-d88410d9c872b6cc, m-dbc92808fbaa85a8]
+page: zh/content/核心功能模块/m-1547fc339c8ca1c6.md

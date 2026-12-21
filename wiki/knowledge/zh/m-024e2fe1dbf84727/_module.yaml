@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-024e2fe1dbf84727
+title: test/retrieval/testdata/medium/db
+dir_name: m-024e2fe1dbf84727
+scope: [test/retrieval/testdata/medium/db/connect.go]
+source_files: [test/retrieval/testdata/medium/db/connect.go]
+children: []
+depends_on: []

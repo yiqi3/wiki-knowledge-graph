@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-33706aef5240608e
+title: test/retrieval/testdata/medium/middleware
+dir_name: m-33706aef5240608e
+scope: [test/retrieval/testdata/medium/middleware/auth.go]
+source_files: [test/retrieval/testdata/medium/middleware/auth.go]
+children: []
+depends_on: []

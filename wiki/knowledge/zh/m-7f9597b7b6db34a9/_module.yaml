@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-7f9597b7b6db34a9
+title: internal/usage
+dir_name: m-7f9597b7b6db34a9
+scope: [internal/usage/record.go, internal/usage/record_test.go]
+source_files: [internal/usage/record.go, internal/usage/record_test.go]
+children: []
+depends_on: []

@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-ca580b05e58297e1
+title: test/retrieval/testdata/medium/router
+dir_name: m-ca580b05e58297e1
+scope: [test/retrieval/testdata/medium/router/routes.go]
+source_files: [test/retrieval/testdata/medium/router/routes.go]
+children: []
+depends_on: []

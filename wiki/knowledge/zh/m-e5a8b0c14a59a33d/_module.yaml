@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-e5a8b0c14a59a33d
+title: skills/repo-wiki
+dir_name: m-e5a8b0c14a59a33d
+scope: [skills/repo-wiki/SKILL.md]
+source_files: [skills/repo-wiki/SKILL.md]
+children: []
+depends_on: []

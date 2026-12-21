@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-d3048c27ceb38fc7
+title: test/semantic/cmd/eval
+dir_name: m-d3048c27ceb38fc7
+scope: [test/semantic/cmd/eval/main.go]
+source_files: [test/semantic/cmd/eval/main.go]
+children: []
+depends_on: []

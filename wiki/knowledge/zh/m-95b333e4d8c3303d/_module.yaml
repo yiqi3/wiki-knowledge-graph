@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-95b333e4d8c3303d
+title: test/retrieval/testdata/medium/repo
+dir_name: m-95b333e4d8c3303d
+scope: [test/retrieval/testdata/medium/repo/item_repo.go]
+source_files: [test/retrieval/testdata/medium/repo/item_repo.go]
+children: []
+depends_on: []

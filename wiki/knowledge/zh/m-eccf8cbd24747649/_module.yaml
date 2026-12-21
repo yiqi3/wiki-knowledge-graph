@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-eccf8cbd24747649
+title: scripts
+dir_name: m-eccf8cbd24747649
+scope: [scripts/README.md]
+source_files: [scripts/README.md]
+children: []
+depends_on: []

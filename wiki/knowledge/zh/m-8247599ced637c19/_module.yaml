@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-8247599ced637c19
+title: test/acceptance/rebuild/testdata
+dir_name: m-8247599ced637c19
+scope: [test/acceptance/rebuild/testdata/tool_schema.golden.json]
+source_files: [test/acceptance/rebuild/testdata/tool_schema.golden.json]
+children: []
+depends_on: []

@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-ad03fa59779f07ef
+title: 根目录
+dir_name: m-ad03fa59779f07ef
+scope: [AGENTS.md, README.md]
+source_files: [AGENTS.md, README.md]
+children: []
+depends_on: []

@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-e118701f5566a001
+title: docs/architecture
+dir_name: m-e118701f5566a001
+scope: [docs/architecture/REPO-WIKI-2.0.md]
+source_files: [docs/architecture/REPO-WIKI-2.0.md]
+children: []
+depends_on: []

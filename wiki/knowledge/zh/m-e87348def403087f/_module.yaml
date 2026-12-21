@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-e87348def403087f
+title: skills/repo-wiki/references
+dir_name: m-e87348def403087f
+scope: [skills/repo-wiki/references/export.md, skills/repo-wiki/references/mcp.md]
+source_files: [skills/repo-wiki/references/export.md, skills/repo-wiki/references/mcp.md]
+children: []
+depends_on: []

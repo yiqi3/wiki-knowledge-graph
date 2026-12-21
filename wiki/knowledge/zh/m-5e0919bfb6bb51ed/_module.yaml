@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-5e0919bfb6bb51ed
+title: test/retrieval/testdata/small
+dir_name: m-5e0919bfb6bb51ed
+scope: [test/retrieval/testdata/small/README.md]
+source_files: [test/retrieval/testdata/small/README.md]
+children: []
+depends_on: []

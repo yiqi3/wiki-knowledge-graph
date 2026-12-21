@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-64808c053ca51708
+title: internal/graph · 1
+dir_name: m-64808c053ca51708
+scope: [internal/graph/analyzer.go, internal/graph/analyzer_test.go, internal/graph/ast_cache.go, internal/graph/ast_cache_test.go, internal/graph/build_calls.go, internal/graph/build_overlap.go, internal/graph/build_scope.go, internal/graph/build_scope_test.go, internal/graph/callee.go, internal/graph/calls.go]
+source_files: [internal/graph/analyzer.go, internal/graph/analyzer_test.go, internal/graph/ast_cache.go, internal/graph/ast_cache_test.go, internal/graph/build_calls.go, internal/graph/build_overlap.go, internal/graph/build_scope.go, internal/graph/build_scope_test.go, internal/graph/callee.go, internal/graph/calls.go]
+children: []
+depends_on: [m-9ad69b92668b6315, m-9ed2f7d6a10adc2d, m-dbc92808fbaa85a8, m-eea48891155b1c12]
+page: zh/content/核心功能模块/m-64808c053ca51708.md

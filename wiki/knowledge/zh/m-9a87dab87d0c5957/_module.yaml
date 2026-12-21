@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-9a87dab87d0c5957
+title: test/retrieval/testdata/medium
+dir_name: m-9a87dab87d0c5957
+scope: [test/retrieval/testdata/medium/README.md]
+source_files: [test/retrieval/testdata/medium/README.md]
+children: []
+depends_on: []

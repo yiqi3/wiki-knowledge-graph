@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-7dbc7a20e7415b08
+title: test/semantic/quality · 1
+dir_name: m-7dbc7a20e7415b08
+scope: [test/semantic/quality/cost.go, test/semantic/quality/cost_test.go, test/semantic/quality/cross.go, test/semantic/quality/evaluate_test.go, test/semantic/quality/evidence.go, test/semantic/quality/io_rules.go, test/semantic/quality/load.go]
+source_files: [test/semantic/quality/cost.go, test/semantic/quality/cost_test.go, test/semantic/quality/cross.go, test/semantic/quality/evaluate_test.go, test/semantic/quality/evidence.go, test/semantic/quality/io_rules.go, test/semantic/quality/load.go]
+children: []
+depends_on: [m-f8bcba36ff472956]
+page: zh/content/核心功能模块/m-7dbc7a20e7415b08.md

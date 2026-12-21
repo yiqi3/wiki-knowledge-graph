@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-7f07b6a300a4f79d
+title: internal/config · 1
+dir_name: m-7f07b6a300a4f79d
+scope: [internal/config/bootstrap.go, internal/config/bootstrap_test.go, internal/config/config.go, internal/config/config_test.go, internal/config/legacy.go, internal/config/legacy_test.go]
+source_files: [internal/config/bootstrap.go, internal/config/bootstrap_test.go, internal/config/config.go, internal/config/config_test.go, internal/config/legacy.go, internal/config/legacy_test.go]
+children: []
+depends_on: [m-64f48161d0c353a5]
+page: zh/content/核心功能模块/m-7f07b6a300a4f79d.md

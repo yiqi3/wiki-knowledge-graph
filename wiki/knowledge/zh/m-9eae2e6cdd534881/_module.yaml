@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-9eae2e6cdd534881
+title: test/retrieval/quality · 1
+dir_name: m-9eae2e6cdd534881
+scope: [test/retrieval/quality/api.go, test/retrieval/quality/conditions_test.go, test/retrieval/quality/crossproject.go, test/retrieval/quality/defects.go, test/retrieval/quality/env.go, test/retrieval/quality/evaluate.go, test/retrieval/quality/harness.go, test/retrieval/quality/incremental.go, test/retrieval/quality/metrics.go, test/retrieval/quality/metrics_test.go, test/retrieval/quality/mixed_test.go, test/retrieval/quality/questions.go]
+source_files: [test/retrieval/quality/api.go, test/retrieval/quality/conditions_test.go, test/retrieval/quality/crossproject.go, test/retrieval/quality/defects.go, test/retrieval/quality/env.go, test/retrieval/quality/evaluate.go, test/retrieval/quality/harness.go, test/retrieval/quality/incremental.go, test/retrieval/quality/metrics.go, test/retrieval/quality/metrics_test.go, test/retrieval/quality/mixed_test.go, test/retrieval/quality/questions.go]
+children: []
+depends_on: [m-17edabae51ff3889, m-336fc610eef031d6, m-8de939c7d0a7f05a, m-9ad69b92668b6315, m-bc3d7dcc47250e21, m-cacd5259b9a23e7f, m-cf392914605fa17a, m-d476fbec6bbe14c4, m-d88410d9c872b6cc, m-dbc92808fbaa85a8, m-fdf55f748567074a]
+page: zh/content/核心功能模块/m-9eae2e6cdd534881.md

@@ -1,0 +1,9 @@
+schema_version: 1
+module_path: m-4b4ffdd813bfef54
+title: internal/wikiexport · 2
+dir_name: m-4b4ffdd813bfef54
+scope: [internal/wikiexport/build_scope_test.go, internal/wikiexport/catalog.go, internal/wikiexport/claims.go, internal/wikiexport/cost.go, internal/wikiexport/cost_test.go, internal/wikiexport/draft.go, internal/wikiexport/entry.go, internal/wikiexport/evidence.go, internal/wikiexport/excerpts.go, internal/wikiexport/export_test.go, internal/wikiexport/facts.go]
+source_files: [internal/wikiexport/build_scope_test.go, internal/wikiexport/catalog.go, internal/wikiexport/claims.go, internal/wikiexport/cost.go, internal/wikiexport/cost_test.go, internal/wikiexport/draft.go, internal/wikiexport/entry.go, internal/wikiexport/evidence.go, internal/wikiexport/excerpts.go, internal/wikiexport/export_test.go, internal/wikiexport/facts.go]
+children: []
+depends_on: [m-1547fc339c8ca1c6, m-64808c053ca51708, m-8484f039fb0de2f7, m-9ed2f7d6a10adc2d, m-a6ce1e6ce1bae1b4, m-cacd5259b9a23e7f, m-ce7c6c2ffd9892f2, m-d88410d9c872b6cc, m-eea48891155b1c12]
+page: zh/content/核心功能模块/m-4b4ffdd813bfef54.md

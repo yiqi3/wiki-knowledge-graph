@@ -1,0 +1,8 @@
+schema_version: 1
+module_path: m-888d78ea84da2679
+title: .github/workflows
+dir_name: m-888d78ea84da2679
+scope: [.github/workflows/platforms.yml]
+source_files: [.github/workflows/platforms.yml]
+children: []
+depends_on: []
