@@ -2,7 +2,12 @@
 
 ## 连接与项目选择
 
-已连接时以客户端可见的工具定义为准，工具名可能带服务前缀。新接入可在客户端把 STDIO 命令设为本机 `repo-wiki` 可执行文件的绝对路径，参数为 `["serve"]`。指定配置时用 `["serve","-config","配置文件绝对路径"]`。使用与建库时相同的数据目录。已有 HTTP 服务使用管理员提供的地址和认证配置，不能让客户端传服务器文件系统路径。
+已连接时以客户端可见的工具定义为准，工具名可能带服务前缀（如 `mcp__wiki__kb_context`）。新接入有两种方式：
+
+- STDIO：命令设为本机 `repo-wiki` 可执行文件的绝对路径，参数为 `["serve"]`；指定配置时用 `["serve","-config","配置文件绝对路径"]`。使用与建库时相同的数据目录。
+- HTTP：使用管理员提供的地址（如 `http://127.0.0.1:21873/mcp`）和认证配置，请求头带 `Authorization: Bearer <auth_token>`（或 `X-API-Token: <auth_token>`），令牌来自服务端 `config.yaml`。缺少或错误返回 HTTP 401；`/mcp` 只接受本机与局域网来源，公网直连返回 403。客户端不能传服务器文件系统路径。
+
+知识库是项目级的：每个项目的数据在服务端 `data_dir/projects/<project_id>/` 下（`project.db`、`knowledge/`、`memory/`），不要直接读取服务端目录或数据库，通过 MCP 查询。HTTP 模式下 `kb_project init` 与 `kb_maintenance migrate` 会被拒绝（错误"HTTP 模式下不允许客户端指定服务器文件系统路径"），新项目必须先用本地 CLI `repo-wiki init -repo <仓库根>` 或本地 STDIO 注册，再到 MCP 里按 `project_id` 使用。
 
 下文每个 JSON 对应一次 `tools/call` 的参数，客户端直接调用工具时只传 `arguments` 内的字段。按需取用，勿整页顺序执行。将 `PROJECT` 和 `WORKSPACE` 换成实际 ID，例中的路径、问题与符号按目标项目改写。每步检查协议错误和 `isError`，失败时停止依赖该结果的操作。
 
@@ -10,13 +15,13 @@
 {"name":"kb_project","arguments":{"action":"list"}}
 ```
 
-本地列表含 `repo_root`，HTTP 列表仅含名称和项目 ID。列表不枚举工作树。确认主工作区时可省略下面的 `workspace_id`，从 `status` 取得默认 ID。不能据此推断其他工作树的 ID。
+本地列表含 `repo_root`，HTTP 列表仅含名称和项目 ID。列表不枚举工作树。确认主工作区时可省略下面的 `workspace_id`，从 `status` 取得默认 ID（主工作区的 `workspace_id` 等于 `project_id`）。不能据此推断其他工作树的 ID。
 
 ```json
 {"name":"kb_project","arguments":{"action":"status","project_id":"PROJECT","workspace_id":"WORKSPACE"}}
 ```
 
-仅当已授权建库时，使用本地 STDIO 初始化 Git 仓库根目录。保存响应的两个 ID，然后扫描。扫描已同步索引，检查 `files` 和 `docs`，无需再全量重建。
+仅当已授权建库时，使用本地 STDIO 或 CLI 初始化 Git 仓库根目录（HTTP 见上文会被拒绝）。保存响应的两个 ID，然后扫描。扫描已同步索引，检查 `files` 和 `docs`，无需再全量重建。
 
 ```json
 {"name":"kb_project","arguments":{"action":"init","repo_root":"REPO_ROOT"}}
@@ -42,11 +47,11 @@
 {"name":"kb_graph","arguments":{"action":"deps","project_id":"PROJECT","workspace_id":"WORKSPACE","node":"Checkout","depth":2}}
 ```
 
-`depth` 范围为 1–5。调用边始终从调用方指向被调方。`neighbors` 用于双向浏览，`chain` 也是双向查询。不能将两跳合并为一条直接调用边。
+`depth` 范围为 1–5。调用边始终从调用方指向被调方。`kb_graph` 的 action 有 `impact`、`deps`、`neighbors`、`nodes`、`chain`；`nodes`/`neighbors`/`chain` 必须传 `node`（不传会报"节点查询需要 node"），省略 action 返回图谱统计。`neighbors` 用于双向浏览，`chain` 也是双向查询。不能将两跳合并为一条直接调用边。
 
 ## 变更与写入
 
-工作区预览使用下列请求。比较已提交变更时同时传入 `base` 与 `target`。混合情形分开预览，合并本任务涉及的新旧相对路径，排除无关改动。
+工作区预览使用下列请求，action 可取 `detect`（仅列变更，缺省）或 `impact`（附受影响知识）。比较已提交变更时同时传入 `base` 与 `target`。混合情形分开预览，合并本任务涉及的新旧相对路径，排除无关改动。
 
 ```json
 {"name":"kb_changes","arguments":{"action":"impact","project_id":"PROJECT","workspace_id":"WORKSPACE"}}
@@ -83,6 +88,16 @@
 ```json
 {"name":"kb_memory","arguments":{"action":"read","scope":"project","project_id":"PROJECT"}}
 ```
+
+`kb_memory` 的 action 有 `read`、`write`、`conflicts`；`scope` 只能为 `project`，传 `global` 会被拒绝（用户级全局记忆默认隔离）。
+
+### 维护工具 action 清单
+
+`kb_maintenance` 的 action 有：`consistency`（文件/文档计数与空正文、重复 key）、`conflicts`、`resolve_conflict`（需 `conflict_id` 与 `resolution`）、`mark_stale`（需 `doc_key` 与 `reason`）、`deprecate`（需 `doc_key` 与 `reason`）、`cleanup`（只返回清单，不删除）、`rollback`（需 `doc_key` 与正数 `version`）、`versions`（需 `doc_key`）、`migrate`（仅本地 STDIO，HTTP 会被拒绝，需要 `source_root`）。
+
+### 已知运行问题
+
+服务进程的临时目录必须可写（`TMPDIR` 指向可写目录）。否则 SQLite 对 `docs` 排序需要磁盘临时文件时会失败，表现为 `kb_maintenance` 的 `consistency`/`cleanup` 返回 `unable to open database file (14)`，而其他工具正常。遇到该错误先检查服务端 `TMPDIR` 并在可写临时目录下重启服务，不要当成知识库数据损坏。
 
 ## 可选使用统计
 
