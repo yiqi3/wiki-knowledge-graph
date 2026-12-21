@@ -2,8 +2,8 @@ schema_version: 1
 module_path: m-dbc92808fbaa85a8
 title: internal/storage · 1
 dir_name: m-dbc92808fbaa85a8
-scope: [internal/storage/call_mode.go, internal/storage/call_mode_test.go, internal/storage/calls.go, internal/storage/calls_test.go, internal/storage/conditions.go, internal/storage/docs.go, internal/storage/dsn.go, internal/storage/files.go, internal/storage/go_sources.go, internal/storage/graph_build.go, internal/storage/graph_build_test.go]
-source_files: [internal/storage/call_mode.go, internal/storage/call_mode_test.go, internal/storage/calls.go, internal/storage/calls_test.go, internal/storage/conditions.go, internal/storage/docs.go, internal/storage/dsn.go, internal/storage/files.go, internal/storage/go_sources.go, internal/storage/graph_build.go, internal/storage/graph_build_test.go]
+scope: [internal/storage/call_mode.go, internal/storage/call_mode_test.go, internal/storage/calls.go, internal/storage/calls_test.go, internal/storage/conditions.go, internal/storage/docs.go, internal/storage/dsn.go, internal/storage/dsn_test.go, internal/storage/files.go, internal/storage/go_sources.go, internal/storage/graph_build.go, internal/storage/graph_build_test.go]
+source_files: [internal/storage/call_mode.go, internal/storage/call_mode_test.go, internal/storage/calls.go, internal/storage/calls_test.go, internal/storage/conditions.go, internal/storage/docs.go, internal/storage/dsn.go, internal/storage/dsn_test.go, internal/storage/files.go, internal/storage/go_sources.go, internal/storage/graph_build.go, internal/storage/graph_build_test.go]
 children: []
 depends_on: [m-336fc610eef031d6, m-506c4099d40a0b81, m-9ad69b92668b6315, m-d88410d9c872b6cc]
 page: zh/content/核心功能模块/m-dbc92808fbaa85a8.md

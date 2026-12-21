@@ -24,6 +24,8 @@ func sqliteDSN(path string) string {
 	// 事务只用于写入，在读取旧版本前取得写锁，避免并发升级或更新丢失。
 	q.Set("_txlock", "immediate")
 	q.Add("_pragma", "foreign_keys(1)")
+	// 临时表与排序放内存，避免受限环境临时目录不可写时无法打开数据库。
+	q.Add("_pragma", "temp_store(MEMORY)")
 	u.RawQuery = q.Encode()
 	return u.String()
 }
