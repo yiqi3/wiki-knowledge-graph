@@ -76,14 +76,19 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 	if err != nil {
 		return err
 	}
+	debugf("同步开始：项目=%s 工作区=%s 仓库=%s 已记录文件=%d", p.ProjectID, p.WorkspaceID, p.RepoRoot, len(previous))
 	entries, stats, err := sc.ScanIncremental(ctx, p.RepoRoot, previous)
 	if err != nil {
+		debugf("扫描失败：%v", err)
 		return err
 	}
+	debugf("扫描完成：模式=%s 复用=%d 重算=%d 文件=%d", stats.Mode, stats.Reused, stats.Hashed, len(entries))
 	result, err := incremental.Sync(store, p.RepoRoot, entries)
 	if err != nil {
+		debugf("增量同步失败：%v", err)
 		return err
 	}
+	debugf("同步完成：变更=%d 新增=%d 删除=%d 文档更新=%d 图谱分析=%d", result.FilesChanged, result.FilesAdded, result.FilesDeleted, result.DocsUpdated, result.GraphFilesAnalyzed)
 	return printJSON(stdout, map[string]any{
 		"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "sync": result, "scan": stats,
 	})

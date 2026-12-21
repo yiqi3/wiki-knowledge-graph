@@ -4,6 +4,7 @@ package cmd
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -90,5 +91,47 @@ func TestHookRejectsNonRepo(t *testing.T) {
 	}
 	if err := runHook([]string{"bogus"}, &out, &errOut); err == nil {
 		t.Fatal("未知动作应报错")
+	}
+}
+
+func TestHookBlockFailureKeepsCommitAndLogs(t *testing.T) {
+	repo := filepath.Join(t.TempDir(), "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if o, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
+		t.Fatalf("初始化测试仓库失败: %v %s", err, o)
+	}
+	hooksDir := filepath.Join(repo, ".git", "hooks")
+	cfg := filepath.Join(t.TempDir(), "hook-config.yaml")
+	logFile := hookLogFile(cfg)
+	fake := filepath.Join(t.TempDir(), "repo-wiki")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho 同步失败详情 >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	block := hookBlock(fake, cfg, logFile)
+	if !strings.Contains(block, "-debug") || !strings.Contains(block, "logs/hook.log") {
+		t.Fatalf("钩子应记录调试日志: %s", block)
+	}
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hookPath := filepath.Join(hooksDir, "post-commit")
+	script := "#!/bin/sh\ncd " + shellQuote(repo) + "\n" + block + "\n"
+	if err := os.WriteFile(hookPath, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", hookPath)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("同步失败不应影响提交退出码: %v", err)
+	}
+	if lines := strings.Split(strings.TrimSpace(stderr.String()), "\n"); len(lines) != 1 || !strings.Contains(lines[0], "增量同步失败") {
+		t.Fatalf("失败只应打印一行提示: %q", stderr.String())
+	}
+	logged, err := os.ReadFile(logFile)
+	if err != nil || !strings.Contains(string(logged), "同步失败详情") {
+		t.Fatalf("日志应保存失败详情: %v %s", err, logged)
 	}
 }

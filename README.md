@@ -35,6 +35,8 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 ./bin/repo-wiki check -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki hook install -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki hook status -repo /path/to/repo
+./bin/repo-wiki hook install -template -config config.yaml
+./bin/repo-wiki hook status -template
 ./bin/repo-wiki serve -addr 127.0.0.1:21873 -config config.yaml
 ```
 
@@ -48,6 +50,14 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 `migrate` 将旧版 `wiki/` 知识库中的卡片、页面、记忆和模块索引导入当前项目，可重复执行。
 
 `hook install|uninstall|status` 管理仓库的 Git `post-commit` 与 `post-merge` 钩子：提交或合并后用 Git 自己的变更列表跑增量 `sync`，数据目录和程序路径以绝对路径写进钩子，换工作目录也不会找错库；同步失败只打印提示、不影响提交；重复安装不会叠加，卸载会保留钩子里原有的其他内容。
+
+加上 `-template` 则改管理全局模板目录：钩子写进 `~/.git-template/hooks` 并执行 `git config --global init.templateDir ~/.git-template`，之后 `git init` 或 `git clone` 新建的仓库会自动带上钩子，已有仓库仍需在仓库内单独安装。`hook status -template` 显示模板钩子和当前 `init.templateDir`；`hook uninstall -template` 移除模板里的受管段落并只清除指向该模板目录的全局配置，不影响用户自己的模板内容。注意另一项目的 `~/.dsh/skills/code-review/scripts/install-hooks.sh` 装的是 `pre-commit` 检查钩子，且只作用于指定仓库，两者互不覆盖；新建仓库若也要提交前检查，仍需对该仓库单独执行 `install-hooks.sh`。
+
+钩子执行同步时把完整输出（含 `-debug` 调试行）追加到数据目录下的 `logs/hook.log`；同步失败时钩子仍以退出码 0 结束，只在标准错误打印一行提示。
+
+## 调试
+
+CLI 默认只输出简洁结果；需要排查时用 `-debug` 参数、环境变量 `RW_DEBUG=1` 或配置 `log_level: debug` 任意一种打开，调试行以 `[repo-wiki debug]` 开头写到标准错误，默认不输出、不影响正常结果。
 ## 三文件分发与网页管理
 
 最终交付只需三个文件：`repo-wiki.bundle`（一个单文件包，内含 Linux 与 Windows 两个平台的程序）、`run.sh`（Linux）和 `run.bat`（Windows）。把三个文件放在同一目录即可分发：

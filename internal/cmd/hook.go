@@ -25,14 +25,18 @@ var managedHooks = []string{"post-commit", "post-merge"}
 // runHook 安装/卸载/查看 Git 钩子；钩子只做增量 sync，失败不影响 git。
 func runHook(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("用法: repo-wiki hook install|uninstall|status [-repo 仓库根] [-config 配置]")
+		return errors.New("用法: repo-wiki hook install|uninstall|status [-repo 仓库根] [-config 配置] [-template]")
 	}
 	action := args[0]
 	fs := newFlagSet("hook", stderr)
 	var c commonFlags
 	addCommonFlags(fs, &c)
+	template := fs.Bool("template", false, "管理全局 Git 模板目录，新建仓库自动带钩子")
 	if err := parseFlags(fs, args[1:]); err != nil {
 		return err
+	}
+	if *template {
+		return runHookTemplate(action, c, stdout)
 	}
 	repo := c.repo
 	if repo == "" {
@@ -45,28 +49,9 @@ func runHook(args []string, stdout, stderr io.Writer) error {
 	hooksDir := filepath.Join(layout.CommonDir, "hooks")
 	switch action {
 	case "install":
-		cfg, err := c.load()
+		bin, hookCfg, err := prepareHookTarget(c)
 		if err != nil {
 			return err
-		}
-		dataDir, err := filepath.Abs(cfg.DataDir)
-		if err != nil {
-			return errors.New("数据目录不可用")
-		}
-		if err := os.MkdirAll(dataDir, 0o700); err != nil {
-			return errors.New("创建数据目录失败")
-		}
-		hookCfg := filepath.Join(dataDir, "hook-config.yaml")
-		body, err := hookConfigYAML(cfg, dataDir)
-		if err != nil {
-			return errors.New("生成钩子配置失败")
-		}
-		if err := os.WriteFile(hookCfg, body, 0o600); err != nil {
-			return errors.New("写入钩子配置失败")
-		}
-		bin, err := os.Executable()
-		if err != nil {
-			return errors.New("无法定位程序路径")
 		}
 		installed, err := installHooks(hooksDir, bin, hookCfg)
 		if err != nil {
@@ -103,6 +88,39 @@ func runHook(args []string, stdout, stderr io.Writer) error {
 	}
 }
 
+// prepareHookTarget 生成钩子配置并把程序路径固定为绝对路径，换目录运行也能找到数据目录。
+func prepareHookTarget(c commonFlags) (bin, hookCfg string, err error) {
+	cfg, err := c.load()
+	if err != nil {
+		return "", "", err
+	}
+	dataDir, err := filepath.Abs(cfg.DataDir)
+	if err != nil {
+		return "", "", errors.New("数据目录不可用")
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return "", "", errors.New("创建数据目录失败")
+	}
+	hookCfg = filepath.Join(dataDir, "hook-config.yaml")
+	body, err := hookConfigYAML(cfg, dataDir)
+	if err != nil {
+		return "", "", errors.New("生成钩子配置失败")
+	}
+	if err := os.WriteFile(hookCfg, body, 0o600); err != nil {
+		return "", "", errors.New("写入钩子配置失败")
+	}
+	bin, err = os.Executable()
+	if err != nil {
+		return "", "", errors.New("无法定位程序路径")
+	}
+	bin, err = filepath.Abs(bin)
+	if err != nil {
+		return "", "", errors.New("无法定位程序路径")
+	}
+	debugf("钩子目标：程序=%s 配置=%s 数据目录=%s", bin, hookCfg, dataDir)
+	return bin, hookCfg, nil
+}
+
 // hookConfigYAML 用默认值补全必填项，数据目录固定为绝对路径，且不含令牌。
 func hookConfigYAML(cfg config.Config, dataDir string) ([]byte, error) {
 	out := config.Default()
@@ -111,13 +129,16 @@ func hookConfigYAML(cfg config.Config, dataDir string) ([]byte, error) {
 	return yaml.Marshal(out)
 }
 
-func hookBlock(bin, cfg string) string {
+// hookBlock 生成受管钩子片段：完整输出追加到 logs/hook.log，失败只打印一行。
+func hookBlock(bin, cfg, logFile string) string {
 	lines := []string{
 		hookMarkBegin,
 		"# 提交/合并后按 Git 变更增量同步知识库，失败不影响 git 操作",
 		"REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0",
 		"if [ -x " + shellQuote(bin) + " ]; then",
-		"  " + shellQuote(bin) + " sync -repo \"$REPO_ROOT\" -config " + shellQuote(cfg) + " >/dev/null 2>&1 || echo \"[repo-wiki] 增量同步失败（不影响提交）\" >&2",
+		"  mkdir -p " + shellQuote(filepath.Dir(logFile)) + " 2>/dev/null",
+		"  { echo \"=== $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null) repo-wiki sync: $REPO_ROOT\"; " +
+			"" + shellQuote(bin) + " sync -repo \"$REPO_ROOT\" -config " + shellQuote(cfg) + " -debug; } >> " + shellQuote(logFile) + " 2>&1 || echo \"[repo-wiki] 增量同步失败（不影响提交，详情见数据目录 logs/hook.log）\" >&2",
 		"fi",
 		"exit 0",
 		hookMarkEnd,
@@ -141,10 +162,16 @@ func stripHookBlock(content string) string {
 	return content[:i] + content[i+j+len(hookMarkEnd):]
 }
 
+// hookLogFile 是钩子日志路径：放在数据目录下，卸载钩子后仍保留现场。
+func hookLogFile(hookCfg string) string {
+	return filepath.Join(filepath.Dir(hookCfg), "logs", "hook.log")
+}
+
 func installHooks(hooksDir, bin, cfg string) ([]string, error) {
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
 		return nil, errors.New("创建钩子目录失败")
 	}
+	block := hookBlock(bin, cfg, hookLogFile(cfg))
 	installed := make([]string, 0, len(managedHooks))
 	for _, name := range managedHooks {
 		path := filepath.Join(hooksDir, name)
@@ -157,7 +184,7 @@ func installHooks(hooksDir, bin, cfg string) ([]string, error) {
 		if !strings.HasPrefix(base, "#!") {
 			base = "#!/bin/sh\n" + strings.TrimLeft(base, " \t\r\n")
 		}
-		next := base + "\n" + hookBlock(bin, cfg) + "\n"
+		next := base + "\n" + block + "\n"
 		if err := os.WriteFile(path, []byte(next), 0o755); err != nil {
 			return nil, errors.New("写入 Git 钩子失败")
 		}
