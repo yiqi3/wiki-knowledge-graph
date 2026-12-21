@@ -32,6 +32,8 @@ var concepts = []struct{ zh, en string }{
 	{"连接", "connect connection"}, {"重试", "retry"}, {"超时", "timeout"}, {"网络", "network net"}, {"代理", "proxy"},
 	{"凭据", "credential credentials"}, {"认证", "auth authentication"}, {"登录", "login"}, {"令牌", "token"},
 	{"导入", "import"}, {"导出", "export"}, {"读取", "read reader get"}, {"写入", "write writer"},
+	{"任务统计|任务用量", "task usage"}, {"新增项目|添加项目", "add project"}, {"处理函数|处理器", "handler handle"},
+	{"调用边", "calls edge"}, {"管理页|管理界面|管理后台", "web admin"},
 }
 
 // 只剥离英文定位问句的外壳，保留所有限定词，避免错误前提被忽略。

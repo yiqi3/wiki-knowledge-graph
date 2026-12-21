@@ -70,6 +70,26 @@ func (e *Engine) namedSources(query string, ids []string, uses bool, resp *Respo
 	if err != nil {
 		return nil, err
 	}
+	if uses {
+		// 配置键按 YAML 风格命名，源码字段常是驼峰；只在查使用点时合并别名，声明仍按原键匹配标签。
+		aliases := map[string]string{}
+		var aliasNames []string
+		for _, name := range names {
+			if alias := camelAlias(name); alias != "" {
+				aliases[name] = alias
+				aliasNames = append(aliasNames, alias)
+			}
+		}
+		if len(aliasNames) > 0 {
+			more, err := s.SearchGoNames(aliasNames)
+			if err != nil {
+				return nil, err
+			}
+			for name, alias := range aliases {
+				groups[name] = append(groups[name], more[alias]...)
+			}
+		}
+	}
 	var out []model.DocHit
 	var found, missing []string
 	for _, name := range names {
@@ -90,6 +110,7 @@ func (e *Engine) namedSources(query string, ids []string, uses bool, resp *Respo
 		found = append(found, name)
 		out = append(out, matches...)
 	}
+	missing = keepMissing(missing, found, query)
 	// 只有显式并列时才允许按名字拆开作答，避免放松单个查询的附加条件。
 	if len(found) == 0 || len(missing) > 0 && !explicitList.MatchString(query) {
 		return nil, nil
@@ -102,6 +123,42 @@ func (e *Engine) namedSources(query string, ids []string, uses bool, resp *Respo
 		resp.Suggestions = append(resp.Suggestions, "部分标识符在当前范围内没有匹配，请核对大小写、检索范围和索引状态")
 	}
 	return out, nil
+}
+
+// 工具名常写成小写下划线，和 Go 符号一起出现时不能因它不是声明而阻断另一个符号。
+func keepMissing(missing, found []string, query string) []string {
+	if explicitList.MatchString(query) {
+		return missing
+	}
+	goFound := slices.ContainsFunc(found, func(name string) bool {
+		return strings.ContainsAny(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+	})
+	if !goFound {
+		return missing
+	}
+	return slices.DeleteFunc(missing, func(name string) bool {
+		return strings.HasPrefix(name, "kb_") && name == strings.ToLower(name)
+	})
+}
+
+// 配置键 snake_case 对应的 Go 字段通常逐段首字母大写。
+func camelAlias(name string) string {
+	if name == "" || name != strings.ToLower(name) || !strings.Contains(name, "_") {
+		return ""
+	}
+	var b strings.Builder
+	for _, part := range strings.Split(name, "_") {
+		if part == "" {
+			return ""
+		}
+		b.WriteString(strings.ToUpper(part[:1]))
+		b.WriteString(part[1:])
+	}
+	return b.String()
+}
+
+func looksLikeGoSymbol(name string) bool {
+	return strings.ContainsAny(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZ_") && !strings.ContainsAny(name, "/\\")
 }
 
 func specificLocation(query string) bool {
@@ -121,7 +178,8 @@ func queryNames(query string, ids []string) []string {
 		switch strings.ToLower(name) {
 		case "windows", "linux", "macos", "golang", "go", "where", "is", "are", "the", "and", "or", "in", "of", "which", "files", "file", "find", "for",
 			"implements", "implement", "implemented", "defines", "define", "defined", "declares", "declare", "declared", "definition", "definitions",
-			"reference", "references", "referenced", "usage", "usages", "used", "uses", "use", "impact", "test", "tests", "outside", "excluding", "except", "without", "non", "different", "builds":
+			"reference", "references", "referenced", "usage", "usages", "used", "uses", "use", "impact", "test", "tests", "outside", "excluding", "except", "without", "non", "different", "builds",
+			"who", "calls", "call", "called", "caller", "callers", "what", "how", "why", "when", "does", "do", "did", "record", "web":
 			continue
 		}
 		// 技术缩写常用来描述一组概念。带下划线的常量或单独点名的缩写仍按大小写查找。

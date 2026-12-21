@@ -16,16 +16,38 @@ type symbolStore interface {
 
 var identifiers = regexp.MustCompile(`[A-Za-z_][A-Za-z_0-9]*`)
 var questions = regexp.MustCompile(`在哪里|在哪个|在哪|哪里|哪个|哪些|什么|怎么|如何|为什么|多少|谁|[?？]|调用关系`)
-var sourceIntent = regexp.MustCompile(`配置|链路|调用链|实现|定义|计算|校验|接口|函数`)
-var asksCaller = regexp.MustCompile(`谁调用|哪个[^？? ]*调用|调用方|被谁调用|哪些[^？? ]*调用`)
+var sourceIntent = regexp.MustCompile(`配置|链路|调用链|实现|定义|计算|校验|接口|函数|流程`)
+var asksCaller = regexp.MustCompile(`谁调用|哪个[^？? ]*调用|调用方|被谁调用|哪些[^？? ]*调用|(?i:\bwho\s+calls?\b|\bcallers?\s+of\b|\bcalled\s+by\b|\bwho\s+uses?\b)`)
 
 // 图谱区分大小写，必须先查原始标识符。中文问句的二元组通常不对应图谱节点。
 func relationTerms(query string, keywords []string) []string {
 	ids := identifiers.FindAllString(query, maxKeywords)
 	if len(ids) > 0 {
-		return ids
+		return dropGenericTerms(ids)
 	}
 	return keywords
+}
+
+var genericTerms = map[string]bool{
+	"go": true, "record": true, "get": true, "set": true, "add": true, "remove": true, "delete": true,
+	"read": true, "write": true, "list": true, "open": true, "close": true, "run": true, "start": true,
+	"stop": true, "new": true, "create": true, "update": true, "handle": true, "process": true,
+	"init": true, "load": true, "save": true, "find": true, "check": true, "test": true, "call": true, "calls": true,
+	"who": true, "what": true, "how": true, "why": true, "where": true, "when": true, "which": true, "is": true, "are": true, "the": true,
+}
+
+// 多个标识符并存时，通用动词或名词常是普通措辞；只留更具体的名字，避免关系段连到无关同名函数。
+func dropGenericTerms(ids []string) []string {
+	var specific []string
+	for _, id := range ids {
+		if !genericTerms[strings.ToLower(id)] {
+			specific = append(specific, id)
+		}
+	}
+	if len(specific) == 0 {
+		return ids
+	}
+	return specific
 }
 
 func (e *Engine) candidates(ctx context.Context, query string, tokens []string, limit int, resp *Response) ([]model.DocHit, error) {
@@ -44,7 +66,11 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 			qualified := ids[len(ids)-2] + "." + name
 			if strings.Contains(query, qualified) {
 				hits = qualifiedCalls(hits, qualified)
+				name = qualified
 			}
+		}
+		if len(hits) > 0 {
+			resp.Task.RelatedSymbols = []string{name}
 		}
 		return preferProduction(hits, query), nil
 	}
@@ -64,7 +90,19 @@ func (e *Engine) candidates(ctx context.Context, query string, tokens []string, 
 			return exact, err
 		}
 	}
+	// 点名单个源码标识符并附带中文问法时，声明文件就是答案；测试数据里的同名问句不能抢占。
+	if len(ids) == 1 && questions.MatchString(query) && looksLikeGoSymbol(ids[0]) {
+		if exact, err := e.namedSources(query, ids, false, resp); err != nil || len(exact) > 0 {
+			return exact, err
+		}
+	}
 	if orderedTopics.MatchString(query) && len(queryNames(query, ids)) == 0 {
+		if hits, err := e.topicHits(ctx, query, ids, limit); err != nil || len(hits) > 0 {
+			return hits, err
+		}
+	}
+	// 中文业务短语常需译成英文符号名；问句夹带可查的英文术语、又没有源码符号时优先采用译词。
+	if len(ids) > 0 && len(queryNames(query, ids)) == 0 && sourceIntent.MatchString(query) && questions.MatchString(query) && canTranslate(query, ids) && len(conceptGroups(query, ids)) >= 2 {
 		if hits, err := e.topicHits(ctx, query, ids, limit); err != nil || len(hits) > 0 {
 			return hits, err
 		}
