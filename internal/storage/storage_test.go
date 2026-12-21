@@ -176,7 +176,8 @@ func TestDeleteProjectRemovesDataDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reg.Close()
-	p, err := reg.RegisterProject(newGitRepo(t))
+	repo := newGitRepo(t)
+	p, err := reg.RegisterProject(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +189,8 @@ func TestDeleteProjectRemovesDataDir(t *testing.T) {
 	if err := reg.DeleteProject(p.ProjectID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dataDir, "projects", p.ProjectID)); !os.IsNotExist(err) {
-		t.Fatalf("项目目录应被清理: %v", err)
+	if _, err := os.Stat(filepath.Join(repo, "wiki", "project.db")); !os.IsNotExist(err) {
+		t.Fatalf("项目库应被清理: %v", err)
 	}
 	if _, err := reg.ResolveProject(p.ProjectID); err == nil {
 		t.Fatal("注册记录应被删除")

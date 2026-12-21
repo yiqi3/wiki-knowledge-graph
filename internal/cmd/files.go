@@ -148,7 +148,7 @@ func runMigrate(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	defer store.Close()
-	knowledgeDir := filepath.Join(dataDir, "projects", p.ProjectID, "knowledge")
+	knowledgeDir := p.KnowledgeDir()
 	report, err := migrate.Import(store, migrate.Options{SourceRoot: *source, Lang: *lang, KnowledgeDir: knowledgeDir})
 	if err != nil {
 		return err

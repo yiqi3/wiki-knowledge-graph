@@ -9,8 +9,6 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-
-	"repo-wiki/internal/security"
 )
 
 // Project 是一个已注册仓库的稳定身份。
@@ -20,6 +18,7 @@ type Project struct {
 	RepoRoot    string `json:"repo_root"`
 	Name        string `json:"name"`
 	CreatedAt   string `json:"created_at"`
+	MainRoot    string `json:"-"`
 }
 
 // Registry 保存全部项目的注册信息。
@@ -82,6 +81,7 @@ func (r *Registry) ResolveProject(projectID string) (Project, error) {
 	if err != nil {
 		return Project{}, errors.New("查询注册表失败")
 	}
+	p.MainRoot = p.RepoRoot
 	return p, nil
 }
 
@@ -103,6 +103,9 @@ func (r *Registry) ListProjects() ([]Project, error) {
 	if err := rows.Err(); err != nil {
 		return nil, errors.New("查询注册表失败")
 	}
+	for i := range list {
+		list[i].MainRoot = list[i].RepoRoot
+	}
 	return list, nil
 }
 
@@ -118,32 +121,13 @@ func (r *Registry) DeleteProject(projectID string) error {
 	if _, err := r.db.Exec(`DELETE FROM projects WHERE project_id = ?`, projectID); err != nil {
 		return errors.New("删除注册记录失败")
 	}
-	projectsDir := filepath.Join(r.dataDir, "projects")
-	target := filepath.Join(projectsDir, projectID)
-	info, err := os.Lstat(target)
-	if errors.Is(err, os.ErrNotExist) {
-		if existing.ProjectID != "" {
-			return clearProjectMarker(existing.RepoRoot, projectID)
-		}
-		return nil
-	}
-	if err != nil {
-		return errors.New("检查项目目录失败")
-	}
-	if info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("项目目录不能是符号链接")
-	}
-	real, err := filepath.EvalSymlinks(target)
-	if err != nil {
-		return errors.New("解析项目目录失败")
-	}
-	if err := security.EnsureInside(projectsDir, real); err != nil {
+	if err := removeLegacyProjectDir(r.dataDir, projectID); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(real); err != nil {
-		return errors.New("清理项目数据失败")
-	}
 	if existing.ProjectID != "" {
+		if err := removeProjectData(existing.RepoRoot); err != nil {
+			return err
+		}
 		return clearProjectMarker(existing.RepoRoot, projectID)
 	}
 	return nil

@@ -40,8 +40,10 @@ func TestUnknownProjectIDRejected(t *testing.T) {
 func TestKnowledgeWriteCannotEscapeProjectDir(t *testing.T) {
 	dataDir := t.TempDir()
 	client := newMCPClient(t, dataDir)
-	idA := initMCPProject(t, client, fakeRepo(t, map[string]string{"main.go": "package main\nfunc A() {}\n"}))
-	idB := initMCPProject(t, client, fakeRepo(t, map[string]string{"main.go": "package main\nfunc B() {}\n"}))
+	repoA := fakeRepo(t, map[string]string{"main.go": "package main\nfunc A() {}\n"})
+	repoB := fakeRepo(t, map[string]string{"main.go": "package main\nfunc B() {}\n"})
+	idA := initMCPProject(t, client, repoA)
+	idB := initMCPProject(t, client, repoB)
 	client.mustCall("kb_knowledge_write", map[string]any{
 		"project_id": idA, "kind": "card", "path": "secret.md", "title": "甲机密", "content": "alpha-secret-token",
 	})
@@ -52,12 +54,12 @@ func TestKnowledgeWriteCannotEscapeProjectDir(t *testing.T) {
 		// 若未拒绝，也必须落回 B 自己的目录内，绝不能改动 A 的知识文件。
 		t.Logf("越界写入返回成功，需进一步确认落盘位置: %s", out)
 	}
-	secretA := filepath.Join(dataDir, "projects", idA, "knowledge", "card", "secret.md")
+	secretA := filepath.Join(storage.ProjectKnowledgeDir(repoA), "card", "secret.md")
 	if body := readFile(t, secretA); body != "alpha-secret-token" {
 		t.Fatalf("B 项目写入改动了 A 项目的知识文件: %s", body)
 	}
 	// 在 B 的根内也不得出现指向 A 数据目录的逃逸文件。
-	if _, err := os.Stat(filepath.Join(dataDir, "projects", idA, "knowledge", "card", "evil.md")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(storage.ProjectKnowledgeDir(repoA), "card", "evil.md")); !os.IsNotExist(err) {
 		t.Fatalf("A 项目目录被 B 项目写入越界文件: %v", err)
 	}
 }
@@ -74,7 +76,7 @@ func TestDeleteProjectRejectsSymlinkDataDir(t *testing.T) {
 	if err := os.WriteFile(marker, []byte("do-not-delete"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	projectDir := filepath.Join(dataDir, "projects", p.id)
+	projectDir := filepath.Join(repo, "wiki")
 	if err := os.RemoveAll(projectDir); err != nil {
 		t.Fatal(err)
 	}

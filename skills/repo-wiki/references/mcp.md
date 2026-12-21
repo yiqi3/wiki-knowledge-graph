@@ -7,7 +7,7 @@
 - STDIO：命令设为本机 `repo-wiki` 可执行文件的绝对路径，参数为 `["serve"]`；指定配置时用 `["serve","-config","配置文件绝对路径"]`。使用与建库时相同的数据目录。
 - HTTP：使用管理员提供的地址（如 `http://127.0.0.1:21873/mcp`）和认证配置，请求头带 `Authorization: Bearer <auth_token>`（或 `X-API-Token: <auth_token>`），令牌来自服务端 `config.yaml`。缺少或错误返回 HTTP 401；`/mcp` 只接受本机与局域网来源，公网直连返回 403。客户端不能传服务器文件系统路径。
 
-知识库是项目级的：每个项目的数据在服务端 `data_dir/projects/<project_id>/` 下（`project.db`、`knowledge/`、`memory/`），不要直接读取服务端目录或数据库，通过 MCP 查询。HTTP 模式下 `kb_project init` 与 `kb_maintenance migrate` 会被拒绝（错误"HTTP 模式下不允许客户端指定服务器文件系统路径"），新项目必须先用本地 CLI `repo-wiki init -repo <仓库根>` 或本地 STDIO 注册，再到 MCP 里按 `project_id` 使用。
+知识库是项目级的：每个项目的数据在对应仓库根目录的 `wiki/` 下（`project.db`、`knowledge/`、`memory/`、`snapshot-<workspace_id>.db`），不要直接读取项目目录或数据库，通过 MCP 查询；服务端 `data_dir` 只保留全局注册表与日志，旧版本 `data_dir/projects/<project_id>/` 的数据在首次打开项目时迁移。HTTP 模式下 `kb_project init` 与 `kb_maintenance migrate` 会被拒绝（错误"HTTP 模式下不允许客户端指定服务器文件系统路径"），新项目必须先用本地 CLI `repo-wiki init -repo <仓库根>` 或本地 STDIO 注册，再到 MCP 里按 `project_id` 使用。
 
 下文每个 JSON 对应一次 `tools/call` 的参数，客户端直接调用工具时只传 `arguments` 内的字段。按需取用，勿整页顺序执行。将 `PROJECT` 和 `WORKSPACE` 换成实际 ID，例中的路径、问题与符号按目标项目改写。每步检查协议错误和 `isError`，失败时停止依赖该结果的操作。
 

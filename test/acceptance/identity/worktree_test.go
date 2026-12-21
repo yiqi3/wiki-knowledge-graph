@@ -66,7 +66,7 @@ func TestRealWorktreesShareProjectIdentity(t *testing.T) {
 	}
 	// 再次注册 Worktree 后工作区与会话记录仍应完整保留。
 	_ = registerProject(t, dataDir, wt1)
-	dbPath := filepath.Join(dataDir, "projects", main.id, "project.db")
+	dbPath := filepath.Join(r.dir, "wiki", "project.db")
 	wsRows := queryRows(t, dbPath, "SELECT workspace_id, path FROM workspaces ORDER BY workspace_id")
 	if len(wsRows) != len(paths) {
 		t.Fatalf("三个 Worktree 的工作区应分别保留: %+v", wsRows)

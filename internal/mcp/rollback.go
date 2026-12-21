@@ -24,15 +24,12 @@ func rollbackKnowledge(store *storage.Store, dataDir, id string, in maintenanceI
 		if err != nil || !ok {
 			return errors.New("未找到回滚正文")
 		}
-		root, err := knowledgeRoot(dataDir, id)
-		if err != nil {
-			return err
-		}
+		root := filepath.Join(dataDir, "knowledge")
 		data := []byte(doc.Body)
 		rel := doc.Path
 		journal := doc.Kind == "memory" && doc.Path == "memory/PROJECT.md" && doc.Key == "memory:"+doc.Title
 		if journal {
-			root = filepath.Join(filepath.Dir(root), "memory")
+			root = filepath.Join(dataDir, "memory")
 			rel = "PROJECT.md"
 		} else if doc.Key != doc.Kind+":"+doc.Path || !strings.HasPrefix(doc.Path, doc.Kind+"/") {
 			return nil

@@ -2,6 +2,7 @@
 package isolationaccept
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -106,11 +107,11 @@ func TestMCPKnowledgeAndMemoryIsolated(t *testing.T) {
 		}
 	}
 	// 磁盘文件也必须落在各自项目目录，不能共用一份。
-	for _, item := range []struct{ id, want, bad string }{{idA, "alpha 隔离内容", "beta 隔离内容"}, {idB, "beta 隔离内容", "alpha 隔离内容"}} {
-		path := dataDir + "/projects/" + item.id + "/knowledge/card/same/card.md"
+	for _, item := range []struct{ repo, want, bad string }{{repoA, "alpha 隔离内容", "beta 隔离内容"}, {repoB, "beta 隔离内容", "alpha 隔离内容"}} {
+		path := filepath.Join(storage.ProjectDataDir(item.repo), "knowledge", "card", "same", "card.md")
 		body := readFile(t, path)
 		if !strings.Contains(body, item.want) || strings.Contains(body, item.bad) {
-			t.Fatalf("项目 %s 知识文件被串写: %s", item.id, body)
+			t.Fatalf("项目 %s 知识文件被串写: %s", item.repo, body)
 		}
 	}
 }

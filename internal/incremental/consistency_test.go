@@ -39,7 +39,7 @@ func TestSyncUnchangedCaller(t *testing.T) {
 }
 
 func TestAtomicIndexRetry(t *testing.T) {
-	repo, store, path := newEnvWithDB(t)
+	repo, store, path, _, _ := newEnvWithDB(t)
 	writeSource(t, repo, "main.go", "package p\nfunc Previous() {}")
 	mustSync(t, store, repo)
 	db, err := sql.Open("sqlite", path)

@@ -50,7 +50,7 @@ func runIngest(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	if err != nil {
 		return errors.New("导出目录不合法")
 	}
-	knowledgeDir := filepath.Join(dataDir, "projects", p.ProjectID, "knowledge")
+	knowledgeDir := p.KnowledgeDir()
 	opts := ingest.Options{WikiDir: absWiki, Lang: *lang, DryRun: !*apply, KnowledgeDir: knowledgeDir}
 	rep, err := ingest.FromExport(store.WithContext(ctx), p.ProjectID, opts)
 	if err != nil {

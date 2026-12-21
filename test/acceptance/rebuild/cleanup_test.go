@@ -118,7 +118,7 @@ func TestCleanupFindsMissingSourceDocs(t *testing.T) {
 		t.Fatalf("dry_run 不得修改用户知识、元数据、版本或日志\n=== before ===\n%s\n=== after ===\n%s", userBefore, got)
 	}
 	// 物理知识文件仍在。
-	abs := filepath.Join(e.cfg.DataDir, "projects", e.pid, "knowledge", filepath.FromSlash(gonePath))
+	abs := filepath.Join(e.repo, "wiki", "knowledge", filepath.FromSlash(gonePath))
 	if _, err := os.Stat(abs); err != nil {
 		t.Fatalf("dry_run 不得删除知识文件 %s: %v", abs, err)
 	}

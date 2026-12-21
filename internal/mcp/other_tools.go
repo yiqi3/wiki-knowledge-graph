@@ -12,6 +12,7 @@ import (
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/migrate"
 	"repo-wiki/internal/model"
+	"repo-wiki/internal/storage"
 )
 
 func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
@@ -71,7 +72,7 @@ func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mc
 
 	switch in.Action {
 	case "consistency":
-		return maintenanceConsistency(deps, p.ProjectID, store)
+		return maintenanceConsistency(p, store)
 	case "conflicts":
 		list, err := lifecycle.Conflicts(store, "open")
 		if err != nil {
@@ -104,10 +105,7 @@ func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mc
 		if in.SourceRoot == "" {
 			return errResult("migrate 需要 source_root"), nil, nil
 		}
-		knowledgeDir := filepath.Join(deps.Config.DataDir, "projects", p.ProjectID, "knowledge")
-		if abs, err := filepath.Abs(knowledgeDir); err == nil {
-			knowledgeDir = abs
-		}
+		knowledgeDir := p.KnowledgeDir()
 		rep, err := migrate.Import(store, migrate.Options{SourceRoot: in.SourceRoot, Lang: in.Lang, KnowledgeDir: knowledgeDir})
 		if err != nil {
 			return errResult(err.Error()), nil, nil
@@ -123,7 +121,7 @@ func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mc
 		if in.DocKey == "" || in.Version <= 0 {
 			return errResult("回滚需要 doc_key 与正数 version"), nil, nil
 		}
-		out, err := rollbackKnowledge(store, deps.Config.DataDir, p.ProjectID, in)
+		out, err := rollbackKnowledge(store, p.DataDir(), p.ProjectID, in)
 		if err != nil {
 			return errResult(err.Error()), nil, nil
 		}
@@ -142,7 +140,7 @@ func handleMaintenance(ctx context.Context, deps Deps, in maintenanceInput) (*mc
 	}
 }
 
-func maintenanceConsistency(deps Deps, projectID string, store interface {
+func maintenanceConsistency(p storage.Project, store interface {
 	ListFiles() ([]model.FileEntry, error)
 	ListDocs() ([]model.Doc, error)
 }) (*mcp.CallToolResult, any, error) {
@@ -163,7 +161,7 @@ func maintenanceConsistency(deps Deps, projectID string, store interface {
 			empty = append(empty, d.Key)
 		}
 	}
-	docsDir := filepath.Join(deps.Config.DataDir, "projects", projectID, "knowledge")
+	docsDir := p.KnowledgeDir()
 	for _, d := range docs {
 		if d.Kind == "file" {
 			continue
@@ -172,7 +170,7 @@ func maintenanceConsistency(deps Deps, projectID string, store interface {
 			missing = append(missing, d.Key)
 		}
 	}
-	return mustJSON(map[string]any{"project_id": projectID, "files": len(files), "docs": len(docs), "duplicate_keys": duplicateKeys(seen), "empty_body": empty, "missing_sources": missing}), nil, nil
+	return mustJSON(map[string]any{"project_id": p.ProjectID, "files": len(files), "docs": len(docs), "duplicate_keys": duplicateKeys(seen), "empty_body": empty, "missing_sources": missing}), nil, nil
 }
 
 func duplicateKeys(seen map[string]int) []string {

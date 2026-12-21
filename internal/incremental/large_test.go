@@ -2,7 +2,6 @@ package incremental
 
 import (
 	"database/sql"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 )
 
 func TestLargeSourceUpgrade(t *testing.T) {
-	root, s, file := newEnvWithDB(t)
+	root, s, file, dataDir, projectID := newEnvWithDB(t)
 	writeSource(t, root, "small.go", "package p\nfunc Small(){}")
 	writeSource(t, root, "large.go", "package p\n//"+strings.Repeat("x", (1<<20)+1)+"\nfunc LargeEntry(){}")
 	result, _ := mustSync(t, s, root)
@@ -37,8 +36,7 @@ func TestLargeSourceUpgrade(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Dir(file)
-	s, err = storage.OpenProjectStore(filepath.Dir(filepath.Dir(dir)), filepath.Base(dir))
+	s, err = storage.OpenProjectStore(dataDir, projectID)
 	if err != nil {
 		t.Fatal(err)
 	}

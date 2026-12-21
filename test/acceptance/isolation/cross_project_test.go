@@ -17,8 +17,8 @@ func TestProjectIDsAndDatabasesIsolated(t *testing.T) {
 	if a.id == b.id || a.id == "" || b.id == "" {
 		t.Fatalf("两个项目必须有唯一非空 project_id: %q %q", a.id, b.id)
 	}
-	dbA := filepath.Join(dataDir, "projects", a.id, "project.db")
-	dbB := filepath.Join(dataDir, "projects", b.id, "project.db")
+	dbA := filepath.Join(a.repo, "wiki", "project.db")
+	dbB := filepath.Join(b.repo, "wiki", "project.db")
 	for _, db := range []string{dbA, dbB} {
 		if info, err := os.Stat(db); err != nil || info.IsDir() {
 			t.Fatalf("每个项目应有独立数据库文件 %s: %v", db, err)

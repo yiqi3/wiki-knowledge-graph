@@ -87,11 +87,11 @@ func TestMCPKnowledgeAndMemoryIsolated(t *testing.T) {
 		t.Fatalf("B 项目上下文知识串库: %s", toJSONText(gotB))
 	}
 	// 磁盘上的知识文件必须落在各自项目目录。
-	for _, item := range []struct{ id, want, bad string }{
-		{idA, "alpha 隔离内容", "beta 隔离内容"},
-		{idB, "beta 隔离内容", "alpha 隔离内容"},
+	for _, item := range []struct{ id, repo, want, bad string }{
+		{idA, repoA, "alpha 隔离内容", "beta 隔离内容"},
+		{idB, repoB, "beta 隔离内容", "alpha 隔离内容"},
 	} {
-		path := filepath.Join(f.dataDir, "projects", item.id, "knowledge", "card", "same", "card.md")
+		path := filepath.Join(item.repo, "wiki", "knowledge", "card", "same", "card.md")
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("项目 %s 知识文件不存在: %v", item.id, err)

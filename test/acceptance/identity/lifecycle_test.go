@@ -42,8 +42,8 @@ func TestDeleteClearsMarkerAndReinitGetsNewIdentity(t *testing.T) {
 			if err := reg.DeleteProject(old.id); err != nil {
 				t.Fatalf("删除项目失败: %v", err)
 			}
-			if _, err := os.Stat(filepath.Join(dataDir, "projects", old.id)); !os.IsNotExist(err) {
-				t.Fatalf("删除后旧项目数据目录应消失: %v", err)
+			if _, err := os.Stat(filepath.Join(repo, "wiki", "project.db")); !os.IsNotExist(err) {
+				t.Fatalf("删除后项目库应消失: %v", err)
 			}
 			if _, err := reg.ResolveProject(old.id); err == nil {
 				t.Fatal("删除后旧 project_id 不应再可解析")

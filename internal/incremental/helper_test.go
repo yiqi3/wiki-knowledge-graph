@@ -13,11 +13,11 @@ import (
 
 func newEnv(t *testing.T) (string, *storage.Store) {
 	t.Helper()
-	repo, store, _ := newEnvWithDB(t)
+	repo, store, _, _, _ := newEnvWithDB(t)
 	return repo, store
 }
 
-func newEnvWithDB(t *testing.T) (string, *storage.Store, string) {
+func newEnvWithDB(t *testing.T) (string, *storage.Store, string, string, string) {
 	t.Helper()
 	repo := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o700); err != nil {
@@ -38,7 +38,7 @@ func newEnvWithDB(t *testing.T) (string, *storage.Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.Close() })
-	return repo, store, filepath.Join(dataDir, "projects", p.ProjectID, "project.db")
+	return repo, store, filepath.Join(storage.ProjectDataDir(repo), "project.db"), dataDir, p.ProjectID
 }
 
 func writeSource(t *testing.T, repo, rel, body string) {

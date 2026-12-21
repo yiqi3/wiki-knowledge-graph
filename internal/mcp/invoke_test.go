@@ -73,18 +73,20 @@ func TestBrokenProjectAndCanceledView(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.MaxConcurrency = 1
 	cs := connectTestClient(t, Deps{Config: cfg})
-	register := func() string {
+	register := func() (string, string) {
 		t.Helper()
 		var p storage.Project
-		out := callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": newGitRepo(t)})
+		repo := newGitRepo(t)
+		out := callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": repo})
 		if err := json.Unmarshal([]byte(out), &p); err != nil || p.ProjectID == "" {
 			t.Fatal(out)
 		}
-		return p.ProjectID
+		return p.ProjectID, repo
 	}
-	bad, good := register(), register()
+	bad, badRepo := register()
+	good, _ := register()
 	// 目录占用数据库文件名，模拟只有一个项目无法打开的情况。
-	if err := os.MkdirAll(filepath.Join(cfg.DataDir, "projects", bad, "project.db"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(storage.ProjectDataDir(badRepo), "project.db"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	args := map[string]any{"action": "scan", "project_id": bad}

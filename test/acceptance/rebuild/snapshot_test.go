@@ -14,7 +14,7 @@ func (e *env) db() *sql.DB {
 	if e.dbconn != nil {
 		return e.dbconn
 	}
-	path := filepath.Join(e.cfg.DataDir, "projects", e.pid, "project.db")
+	path := filepath.Join(e.repo, "wiki", "project.db")
 	conn, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		e.t.Fatal(err)

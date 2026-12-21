@@ -108,7 +108,16 @@ func graphNames(t *testing.T, s *storage.Store) map[string]bool {
 // openProjectDB 只读核对项目独立库内部记录，不替代被测接口。
 func openProjectDB(t *testing.T, dataDir, projectID string) *sql.DB {
 	t.Helper()
-	path := filepath.Join(dataDir, "projects", projectID, "project.db")
+	reg, err := storage.OpenRegistry(dataDir)
+	if err != nil {
+		t.Fatalf("打开注册表失败: %v", err)
+	}
+	p, err := reg.ResolveProject(projectID)
+	reg.Close()
+	if err != nil {
+		t.Fatalf("解析项目失败: %v", err)
+	}
+	path := filepath.Join(storage.ProjectDataDir(p.RepoRoot), "project.db")
 	if _, err := statFile(path); err != nil {
 		t.Fatalf("项目独立库不存在: %v", err)
 	}

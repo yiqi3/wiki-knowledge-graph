@@ -78,7 +78,7 @@ func (r *Registry) RegisterProject(repoRoot string) (Project, error) {
 			root = mainRoot
 		}
 	}
-	p := Project{ProjectID: uuid.NewString(), RepoRoot: root, Name: filepath.Base(root), CreatedAt: time.Now().UTC().Format(time.RFC3339)}
+	p := Project{ProjectID: uuid.NewString(), RepoRoot: root, MainRoot: root, Name: filepath.Base(root), CreatedAt: time.Now().UTC().Format(time.RFC3339)}
 	_, err = r.db.Exec(`INSERT INTO projects(project_id, repo_root, name, created_at) VALUES(?,?,?,?)`,
 		p.ProjectID, p.RepoRoot, p.Name, p.CreatedAt)
 	if err != nil {
@@ -165,6 +165,7 @@ func (r *Registry) refreshRepoRoot(existing Project, real string, isWorktree boo
 		return Project{}, errors.New("更新项目路径失败")
 	}
 	existing.RepoRoot = real
+	existing.MainRoot = real
 	existing.Name = name
 	return existing, nil
 }

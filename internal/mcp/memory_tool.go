@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -39,11 +38,7 @@ func handleMemory(ctx context.Context, deps Deps, in memoryInput) (*mcp.CallTool
 		store = store.WithContext(taskCtx)
 	}
 
-	root := filepath.Join(deps.Config.DataDir, "projects", p.ProjectID, "memory")
-	absRoot, err := filepath.Abs(root)
-	if err != nil {
-		return errResult("记忆目录不可用"), nil, nil
-	}
+	absRoot := p.MemoryDir()
 	switch in.Action {
 	case "read":
 		path, err := security.ResolveInside(absRoot, "PROJECT.md")

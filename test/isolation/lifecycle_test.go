@@ -123,8 +123,8 @@ func TestDeleteThenReinitializeIsClean(t *testing.T) {
 	if err := f.reg.DeleteProject(old.ProjectID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(f.dataDir, "projects", old.ProjectID)); !os.IsNotExist(err) {
-		t.Fatalf("删除后旧项目数据目录应消失: %v", err)
+	if _, err := os.Stat(filepath.Join(repo, "wiki", "project.db")); !os.IsNotExist(err) {
+		t.Fatalf("删除后项目库应消失: %v", err)
 	}
 	if _, err := f.reg.ResolveProject(old.ProjectID); err == nil {
 		t.Fatal("删除后旧 project_id 不得再解析")

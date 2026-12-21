@@ -42,7 +42,7 @@ type SearchConfig struct {
 	AIRewrite bool    `yaml:"ai_rewrite"`
 }
 
-// 默认目录相对启动目录，切换目录时应显式指定同一份配置。
+// data_dir 只保存全局注册表、日志与钩子配置；默认目录相对启动目录，切换目录时应显式指定同一份配置。
 func Default() Config {
 	return Config{
 		DataDir:        ".repo-wiki-data",

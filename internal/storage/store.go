@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -36,12 +35,16 @@ func OpenProjectStore(dataDir, projectID string) (*Store, error) {
 		return nil, err
 	}
 	defer reg.Close()
-	if _, err := reg.ResolveProject(projectID); err != nil {
+	p, err := reg.ResolveProject(projectID)
+	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(reg.dataDir, "projects", projectID)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, fmt.Errorf("创建项目目录失败: %w", err)
+	if err := migrateLegacyProjectData(reg.dataDir, projectID, p.RepoRoot); err != nil {
+		return nil, err
+	}
+	dir, err := ensureProjectDataDir(p.RepoRoot)
+	if err != nil {
+		return nil, err
 	}
 	return openDatabase(filepath.Join(dir, "project.db"), projectID)
 }

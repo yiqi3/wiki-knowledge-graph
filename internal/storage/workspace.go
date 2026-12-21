@@ -49,6 +49,7 @@ func (r *Registry) RegisterWorkspace(root string) (Project, error) {
 	if err := s.EnsureWorkspace(id, real); err != nil {
 		return Project{}, errWorkspace
 	}
+	p.MainRoot = p.RepoRoot
 	p.WorkspaceID, p.RepoRoot = id, real
 	return p, nil
 }
@@ -116,7 +117,7 @@ func OpenWorkspace(dataDir, projectID, id string) (Project, *Store, error) {
 	if err != nil || !ok || marker != id {
 		return Project{}, nil, errWorkspace
 	}
-	dir := filepath.Join(reg.dataDir, "projects", projectID)
+	dir := p.DataDir()
 	file, err := security.ResolveForWrite(dir, "snapshot-"+id+".db")
 	if err != nil {
 		return Project{}, nil, errWorkspace

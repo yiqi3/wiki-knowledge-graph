@@ -44,7 +44,7 @@ func TestProjectIDsUniqueAndDatabasesIndependent(t *testing.T) {
 	storeB := f.openStore(b.ProjectID)
 	seenDB := map[string]bool{}
 	for _, p := range []storage.Project{a, b} {
-		dbPath := filepath.Join(f.dataDir, "projects", p.ProjectID, "project.db")
+		dbPath := filepath.Join(p.RepoRoot, "wiki", "project.db")
 		if _, err := statFile(dbPath); err != nil {
 			t.Fatalf("项目独立库不存在: %v", err)
 		}

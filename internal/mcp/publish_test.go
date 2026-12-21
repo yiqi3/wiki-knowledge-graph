@@ -6,19 +6,22 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"repo-wiki/internal/storage"
 )
 
 func TestPublishFailurePreservesKnowledge(t *testing.T) {
 	cfg := testConfig(t)
 	cs := connectTestClient(t, Deps{Config: cfg})
-	raw := callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": newGitRepo(t)})
+	repo := newGitRepo(t)
+	raw := callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": repo})
 	var p struct {
 		ID string `json:"project_id"`
 	}
 	if err := json.Unmarshal([]byte(raw), &p); err != nil || p.ID == "" {
 		t.Fatal(raw)
 	}
-	target := filepath.Join(cfg.DataDir, "projects", p.ID, "knowledge", "card", "blocked.md")
+	target := filepath.Join(storage.ProjectKnowledgeDir(repo), "card", "blocked.md")
 	if err := os.MkdirAll(target, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -40,10 +43,11 @@ func TestPublishFailurePreservesKnowledge(t *testing.T) {
 func TestRollbackPublishesVersionAndPreservesOtherTopics(t *testing.T) {
 	cfg := testConfig(t)
 	cs := connectTestClient(t, Deps{Config: cfg})
+	repo := newGitRepo(t)
 	var p struct {
 		ID string `json:"project_id"`
 	}
-	if err := json.Unmarshal([]byte(callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": newGitRepo(t)})), &p); err != nil {
+	if err := json.Unmarshal([]byte(callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": repo})), &p); err != nil {
 		t.Fatal(err)
 	}
 	for _, body := range []string{"旧正文", "新正文"} {
@@ -54,7 +58,7 @@ func TestRollbackPublishesVersionAndPreservesOtherTopics(t *testing.T) {
 	for _, key := range []string{"card:card/design.md", "memory:决策"} {
 		callTool(t, cs, "kb_maintenance", map[string]any{"project_id": p.ID, "action": "rollback", "doc_key": key, "version": 1})
 	}
-	root := filepath.Join(cfg.DataDir, "projects", p.ID)
+	root := storage.ProjectDataDir(repo)
 	data, err := os.ReadFile(filepath.Join(root, "knowledge", "card", "design.md"))
 	if err != nil || string(data) != "旧正文" {
 		t.Fatalf("%s %v", data, err)

@@ -12,14 +12,6 @@ import (
 	"repo-wiki/internal/security"
 )
 
-func knowledgeRoot(cfgDataDir, projectID string) (string, error) {
-	abs, err := filepath.Abs(cfgDataDir)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(abs, "projects", projectID, "knowledge"), nil
-}
-
 func handleKnowledgeWrite(ctx context.Context, deps Deps, in knowledgeWriteInput) (*mcp.CallToolResult, any, error) {
 	status := in.Status
 	if status == "" {
@@ -38,10 +30,7 @@ func handleKnowledgeWrite(ctx context.Context, deps Deps, in knowledgeWriteInput
 	defer done()
 	store = store.WithContext(taskCtx)
 
-	root, err := knowledgeRoot(deps.Config.DataDir, p.ProjectID)
-	if err != nil {
-		return errResult(err.Error()), nil, nil
-	}
+	root := p.KnowledgeDir()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return errResult("创建知识目录失败"), nil, nil
 	}
