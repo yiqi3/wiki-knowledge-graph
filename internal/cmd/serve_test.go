@@ -29,8 +29,11 @@ func TestPrepareHTTPConfigCreatesFile(t *testing.T) {
 	if !created || cfg.AuthToken == "" || cfg.AdminToken == "" {
 		t.Fatalf("首次启动应生成配置与两个令牌: created=%v", created)
 	}
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
-		t.Fatalf("配置文件权限应为 0600: %v %v", err, info)
+	if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("配置文件应存在且为普通文件: %v %v", err, info)
+	}
+	if _, err := config.Load(path); err != nil {
+		t.Fatalf("生成的配置应通过权限校验: %v", err)
 	}
 	again, createdAgain, err := prepareHTTPConfig(path)
 	if err != nil || createdAgain || again.AuthToken != cfg.AuthToken || again.AdminToken != cfg.AdminToken {
@@ -97,10 +100,7 @@ func TestAnnounceFirstStart(t *testing.T) {
 func TestExistingConfigFillsAdminToken(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	body := "auth_token: keep-me\n"
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writePrivateConfig(t, path, "auth_token: keep-me\n")
 	cfg, created, err := prepareHTTPConfig(path)
 	if err != nil {
 		t.Fatal(err)
