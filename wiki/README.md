@@ -1,6 +1,6 @@
 # 项目知识导航
 
-`项目概述` 覆盖 480 个文件，共 53243 行，其中按路径识别的测试文件有 250 个。文件类型分布为 go 410 个、json 34 个、markdown 34 个、yaml 2 个。图谱记录了 1584 个符号定义和 4662 条从本范围发出的静态调用边。
+`项目概述` 覆盖 482 个文件，共 53427 行，其中按路径识别的测试文件有 251 个。文件类型分布为 go 412 个、json 34 个、markdown 34 个、yaml 2 个。图谱记录了 1590 个符号定义和 4676 条从本范围发出的静态调用边。
 
 独立页面至少引用三个不同文件。证据较少的目录只提供卡片。全部内容待验证，原始静态关系见 [graph.json](graph.json)。
 
@@ -22,9 +22,9 @@
 - `internal/cmd · 3`（10 个文件） · [Wiki](zh/content/核心功能模块/m-8e19aefa97fa31c6.md) · [概述](knowledge/zh/m-8e19aefa97fa31c6/概述.md) · [架构设计](knowledge/zh/m-8e19aefa97fa31c6/架构设计.md) · [技术栈](knowledge/zh/m-8e19aefa97fa31c6/技术栈.md) · [编码规范](knowledge/zh/m-8e19aefa97fa31c6/编码规范.md)
 - `internal/config · 1`（6 个文件） · [Wiki](zh/content/核心功能模块/m-7f07b6a300a4f79d.md) · [概述](knowledge/zh/m-7f07b6a300a4f79d/概述.md) · [架构设计](knowledge/zh/m-7f07b6a300a4f79d/架构设计.md) · [技术栈](knowledge/zh/m-7f07b6a300a4f79d/技术栈.md) · [编码规范](knowledge/zh/m-7f07b6a300a4f79d/编码规范.md)
 - `internal/config · 2`（7 个文件） · [Wiki](zh/content/核心功能模块/m-64f48161d0c353a5.md) · [概述](knowledge/zh/m-64f48161d0c353a5/概述.md) · [架构设计](knowledge/zh/m-64f48161d0c353a5/架构设计.md) · [技术栈](knowledge/zh/m-64f48161d0c353a5/技术栈.md) · [编码规范](knowledge/zh/m-64f48161d0c353a5/编码规范.md)
-- `internal/context · 1`（9 个文件） · [Wiki](zh/content/核心功能模块/m-8de939c7d0a7f05a.md) · [概述](knowledge/zh/m-8de939c7d0a7f05a/概述.md) · [架构设计](knowledge/zh/m-8de939c7d0a7f05a/架构设计.md) · [技术栈](knowledge/zh/m-8de939c7d0a7f05a/技术栈.md) · [编码规范](knowledge/zh/m-8de939c7d0a7f05a/编码规范.md)
+- `internal/context · 1`（10 个文件） · [Wiki](zh/content/核心功能模块/m-8de939c7d0a7f05a.md) · [概述](knowledge/zh/m-8de939c7d0a7f05a/概述.md) · [架构设计](knowledge/zh/m-8de939c7d0a7f05a/架构设计.md) · [技术栈](knowledge/zh/m-8de939c7d0a7f05a/技术栈.md) · [编码规范](knowledge/zh/m-8de939c7d0a7f05a/编码规范.md)
 - `internal/context · 2`（10 个文件） · [Wiki](zh/content/核心功能模块/m-daf88f9a1b2ff122.md) · [概述](knowledge/zh/m-daf88f9a1b2ff122/概述.md) · [架构设计](knowledge/zh/m-daf88f9a1b2ff122/架构设计.md) · [技术栈](knowledge/zh/m-daf88f9a1b2ff122/技术栈.md) · [编码规范](knowledge/zh/m-daf88f9a1b2ff122/编码规范.md)
-- `internal/context · 3`（10 个文件） · [Wiki](zh/content/核心功能模块/m-fdf55f748567074a.md) · [概述](knowledge/zh/m-fdf55f748567074a/概述.md) · [架构设计](knowledge/zh/m-fdf55f748567074a/架构设计.md) · [技术栈](knowledge/zh/m-fdf55f748567074a/技术栈.md) · [编码规范](knowledge/zh/m-fdf55f748567074a/编码规范.md)
+- `internal/context · 3`（11 个文件） · [Wiki](zh/content/核心功能模块/m-fdf55f748567074a.md) · [概述](knowledge/zh/m-fdf55f748567074a/概述.md) · [架构设计](knowledge/zh/m-fdf55f748567074a/架构设计.md) · [技术栈](knowledge/zh/m-fdf55f748567074a/技术栈.md) · [编码规范](knowledge/zh/m-fdf55f748567074a/编码规范.md)
 - `internal/gitdiff`（8 个文件） · [Wiki](zh/content/核心功能模块/m-1740a6d6a19d8136.md) · [概述](knowledge/zh/m-1740a6d6a19d8136/概述.md) · [架构设计](knowledge/zh/m-1740a6d6a19d8136/架构设计.md) · [技术栈](knowledge/zh/m-1740a6d6a19d8136/技术栈.md) · [编码规范](knowledge/zh/m-1740a6d6a19d8136/编码规范.md)
 - `internal/graph · 1`（10 个文件） · [Wiki](zh/content/核心功能模块/m-64808c053ca51708.md) · [概述](knowledge/zh/m-64808c053ca51708/概述.md) · [架构设计](knowledge/zh/m-64808c053ca51708/架构设计.md) · [技术栈](knowledge/zh/m-64808c053ca51708/技术栈.md) · [编码规范](knowledge/zh/m-64808c053ca51708/编码规范.md)
 - `internal/graph · 2`（11 个文件） · [Wiki](zh/content/核心功能模块/m-eea48891155b1c12.md) · [概述](knowledge/zh/m-eea48891155b1c12/概述.md) · [架构设计](knowledge/zh/m-eea48891155b1c12/架构设计.md) · [技术栈](knowledge/zh/m-eea48891155b1c12/技术栈.md) · [编码规范](knowledge/zh/m-eea48891155b1c12/编码规范.md)

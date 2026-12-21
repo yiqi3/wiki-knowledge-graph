@@ -128,6 +128,14 @@ func (e *Engine) textCandidates(ctx context.Context, query string, ids, tokens [
 			return nil, err
 		}
 	}
+	// 口语或英文词较多的查询在严格 AND 下常查空，再按逐词覆盖回落一次；
+	// 否定问句和点名找定义的问句不回退，避免把「范围内只有引用」糊成命中。
+	if len(hits) == 0 && !uiNegation.MatchString(query) && !(len(ids) > 0 && declarationIntent.MatchString(query)) {
+		hits, err = e.relaxedQueryHits(ctx, query, ids, limit)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if len(hits) == 0 {
 		if phrase := englishSubject(query); phrase != nil {
 			hits, err = e.store.SearchDocs(phrase, limit)

@@ -2,8 +2,8 @@ schema_version: 1
 module_path: m-fdf55f748567074a
 title: internal/context · 3
 dir_name: m-fdf55f748567074a
-scope: [internal/context/relations_test.go, internal/context/relaxed_ui.go, internal/context/relaxed_ui_test.go, internal/context/retrieval_helpers_test.go, internal/context/sites.go, internal/context/terms.go, internal/context/tokens.go, internal/context/topics.go, internal/context/types.go, internal/context/ui_lexicon.go]
-source_files: [internal/context/relations_test.go, internal/context/relaxed_ui.go, internal/context/relaxed_ui_test.go, internal/context/retrieval_helpers_test.go, internal/context/sites.go, internal/context/terms.go, internal/context/tokens.go, internal/context/topics.go, internal/context/types.go, internal/context/ui_lexicon.go]
+scope: [internal/context/relaxed_query.go, internal/context/relaxed_query_test.go, internal/context/relaxed_ui.go, internal/context/relaxed_ui_test.go, internal/context/retrieval_helpers_test.go, internal/context/sites.go, internal/context/terms.go, internal/context/tokens.go, internal/context/topics.go, internal/context/types.go, internal/context/ui_lexicon.go]
+source_files: [internal/context/relaxed_query.go, internal/context/relaxed_query_test.go, internal/context/relaxed_ui.go, internal/context/relaxed_ui_test.go, internal/context/retrieval_helpers_test.go, internal/context/sites.go, internal/context/terms.go, internal/context/tokens.go, internal/context/topics.go, internal/context/types.go, internal/context/ui_lexicon.go]
 children: []
 depends_on: [m-8de939c7d0a7f05a, m-9ed2f7d6a10adc2d, m-daf88f9a1b2ff122]
 page: zh/content/核心功能模块/m-fdf55f748567074a.md

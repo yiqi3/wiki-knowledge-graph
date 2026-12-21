@@ -46,7 +46,7 @@
       "kind": "impact",
       "query": "如果改动 SearchDocs 的接口签名，哪些文件声明或使用这个名字？",
       "ref": "SearchDocs",
-      "evidence": ["internal/context/candidates.go#SearchDocs", "internal/context/engine.go#SearchDocs", "internal/context/relaxed_ui.go#SearchDocs", "internal/context/terms.go#SearchDocs", "internal/context/types.go#SearchDocs", "internal/storage/docs.go#SearchDocs", "internal/web/knowledge.go#SearchDocs"],
+      "evidence": ["internal/context/candidates.go#SearchDocs", "internal/context/engine.go#SearchDocs", "internal/context/relaxed_query.go#SearchDocs", "internal/context/relaxed_ui.go#SearchDocs", "internal/context/terms.go#SearchDocs", "internal/context/types.go#SearchDocs", "internal/storage/docs.go#SearchDocs", "internal/web/knowledge.go#SearchDocs"],
       "basis": "含接口与空存储实现、候选召回、别名查询及底层全文检索。"
     },
     {

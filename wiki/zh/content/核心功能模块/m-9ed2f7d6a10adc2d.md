@@ -81,7 +81,7 @@ flowchart LR
 
 ## 详细分析
 
-从本组文件可追踪到 1 个其他分组，另有 12 条来自其他分组的调用边。分组是浏览目录，跨组调用可能发生在同一个语言包内。
+从本组文件可追踪到 1 个其他分组，另有 13 条来自其他分组的调用边。分组是浏览目录，跨组调用可能发生在同一个语言包内。
 
 
 
@@ -161,12 +161,12 @@ flowchart TD
 
 ### 来自其他分组的调用
 
-- I1 · `preferProduction` 在 [candidates.go L217](file://internal/context/candidates.go#L217) 调用 `IsTestPath`，目标定义见 [task_weights.go L148](file://internal/retrieval/task_weights.go#L148)。
+- I1 · `preferProduction` 在 [candidates.go L225](file://internal/context/candidates.go#L225) 调用 `IsTestPath`，目标定义见 [task_weights.go L148](file://internal/retrieval/task_weights.go#L148)。
 - I2 · `Build` 在 [engine.go L78](file://internal/context/engine.go#L78) 调用 `NormalizeQuery`，目标定义见 [normalize.go L21](file://internal/retrieval/normalize.go#L21)。
 - I3 · `Build` 在 [engine.go L88](file://internal/context/engine.go#L88) 调用 `Rank`，目标定义见 [rank.go L33](file://internal/retrieval/rank.go#L33)。
 - I4 · `extractKeywords` 在 [identify.go L49](file://internal/context/identify.go#L49) 调用 `NormalizeQuery`，目标定义见 [normalize.go L21](file://internal/retrieval/normalize.go#L21)。
 - I5 · `questionTerms` 在 [questions.go L60](file://internal/context/questions.go#L60) 调用 `NormalizeQuery`，目标定义见 [normalize.go L21](file://internal/retrieval/normalize.go#L21)。
-- I6 · `uiSearchTerms` 在 [relaxed_ui.go L80](file://internal/context/relaxed_ui.go#L80) 调用 `NormalizeQuery`，目标定义见 [normalize.go L21](file://internal/retrieval/normalize.go#L21)。
+- I6 · `relaxedTerms` 在 [relaxed_query.go L86](file://internal/context/relaxed_query.go#L86) 调用 `NormalizeQuery`，目标定义见 [normalize.go L21](file://internal/retrieval/normalize.go#L21)。
 
 
 **章节来源** [rank.go](file://internal/retrieval/rank.go)、[task_weights.go](file://internal/retrieval/task_weights.go)、[normalize_test.go](file://internal/retrieval/normalize_test.go)
