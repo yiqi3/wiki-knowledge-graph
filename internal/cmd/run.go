@@ -32,6 +32,8 @@ func Run(ctx context.Context, name string, args []string, stdout, stderr io.Writ
 		return runCheck(args, stdout, stderr)
 	case "sync":
 		return runSync(ctx, args, stdout, stderr)
+	case "hook":
+		return runHook(args, stdout, stderr)
 	case "serve":
 		return runServe(ctx, args, stdout, stderr)
 	case "web":

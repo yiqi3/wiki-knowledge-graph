@@ -14,7 +14,7 @@
       "kind": "impact",
       "query": "调整 InspectRepoRoot 会影响哪些仓库识别和注册路径？包含定义。",
       "ref": "InspectRepoRoot",
-      "evidence": ["internal/security/git.go#InspectRepoRoot", "internal/security/path.go#InspectRepoRoot", "internal/storage/identity.go#InspectRepoRoot", "internal/storage/register.go#InspectRepoRoot", "internal/storage/workspace.go#InspectRepoRoot"],
+      "evidence": ["internal/cmd/hook.go#InspectRepoRoot", "internal/security/git.go#InspectRepoRoot", "internal/security/path.go#InspectRepoRoot", "internal/storage/identity.go#InspectRepoRoot", "internal/storage/register.go#InspectRepoRoot", "internal/storage/workspace.go#InspectRepoRoot"],
       "basis": "仓库布局检查、标记识别、注册和工作区复核。"
     },
     {

@@ -33,6 +33,8 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 ./bin/repo-wiki index -repo /path/to/repo -config config.yaml
 ./bin/repo-wiki migrate -project <project_id> -source /path/to/legacy-repo -config config.yaml
 ./bin/repo-wiki check -repo /path/to/repo -config config.yaml
+./bin/repo-wiki hook install -repo /path/to/repo -config config.yaml
+./bin/repo-wiki hook status -repo /path/to/repo
 ./bin/repo-wiki serve -addr 127.0.0.1:21873 -config config.yaml
 ```
 
@@ -44,6 +46,8 @@ go build -o bin/repo-wiki ./cmd/repo-wiki
 项目库 v10 将全文和图谱的单文件上限统一为 2 MiB。升级后第一次同步补建超过 512 KiB 且不超过 2 MiB 的文件，不需要手动清库。扫描可通过 `scan.max_file_bytes` 限制为更小的值。
 
 `migrate` 将旧版 `wiki/` 知识库中的卡片、页面、记忆和模块索引导入当前项目，可重复执行。
+
+`hook install|uninstall|status` 管理仓库的 Git `post-commit` 与 `post-merge` 钩子：提交或合并后用 Git 自己的变更列表跑增量 `sync`，数据目录和程序路径以绝对路径写进钩子，换工作目录也不会找错库；同步失败只打印提示、不影响提交；重复安装不会叠加，卸载会保留钩子里原有的其他内容。
 ## 三文件分发与网页管理
 
 最终交付只需三个文件：`repo-wiki.bundle`（一个单文件包，内含 Linux 与 Windows 两个平台的程序）、`run.sh`（Linux）和 `run.bat`（Windows）。把三个文件放在同一目录即可分发：
