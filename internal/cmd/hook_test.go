@@ -121,7 +121,8 @@ func TestHookBlockFailureKeepsCommitAndLogs(t *testing.T) {
 	if err := os.WriteFile(hookPath, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("sh", hookPath)
+	// 由 Git 调用钩子，避免 Windows 上依赖 PATH 中存在 sh。
+	cmd := exec.Command("git", "-C", repo, "hook", "run", "post-commit")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

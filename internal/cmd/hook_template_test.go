@@ -6,24 +6,30 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
 
+// isolateGitHome 同时改写 HOME 与 USERPROFILE，避免 Windows 测试写入真实用户模板目录。
+func isolateGitHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
+	return home
+}
+
 func writeHookConfig(t *testing.T, dir string) string {
 	t.Helper()
 	path := filepath.Join(dir, "config.yaml")
-	body := "data_dir: " + filepath.Join(dir, "data") + "\nlog_level: info\n"
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writePrivateConfig(t, path, "data_dir: "+filepath.Join(dir, "data")+"\nlog_level: info\n")
 	return path
 }
 
 func TestHookTemplateInstallAndStatus(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
+	home := isolateGitHome(t)
 	cfg := writeHookConfig(t, t.TempDir())
 	var out, errOut bytes.Buffer
 	if err := runHook([]string{"install", "-template", "-config", cfg}, &out, &errOut); err != nil {
@@ -51,9 +57,7 @@ func TestHookTemplateInstallAndStatus(t *testing.T) {
 }
 
 func TestHookTemplateNewRepoInherits(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
+	isolateGitHome(t)
 	cfg := writeHookConfig(t, t.TempDir())
 	var out, errOut bytes.Buffer
 	if err := runHook([]string{"install", "-template", "-config", cfg}, &out, &errOut); err != nil {
@@ -71,15 +75,16 @@ func TestHookTemplateNewRepoInherits(t *testing.T) {
 		t.Fatalf("新建仓库应自动带钩子: %v %s", err, hook)
 	}
 	info, err := os.Stat(filepath.Join(repo, ".git", "hooks", "post-commit"))
-	if err != nil || info.Mode().Perm()&0o100 == 0 {
-		t.Fatalf("继承的钩子应可执行: %v %v", err, info)
+	if err != nil {
+		t.Fatalf("继承的钩子应存在: %v", err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0 {
+		t.Fatalf("继承的钩子应可执行: %v", info)
 	}
 }
 
 func TestHookTemplateUninstallKeepsUserContent(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, ".gitconfig"))
+	home := isolateGitHome(t)
 	cfg := writeHookConfig(t, t.TempDir())
 	var out, errOut bytes.Buffer
 	if err := runHook([]string{"install", "-template", "-config", cfg}, &out, &errOut); err != nil {

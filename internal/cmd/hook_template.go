@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// templateDir 返回默认模板目录；测试可通过 HOME 改写。
+// templateDir 返回默认模板目录；测试可通过 HOME（Unix）或 USERPROFILE（Windows）改写。
 func templateDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil || strings.TrimSpace(home) == "" {
