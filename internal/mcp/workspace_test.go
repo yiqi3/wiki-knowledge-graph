@@ -69,7 +69,7 @@ func TestWorktreeSnapshotsAndSharedKnowledge(t *testing.T) {
 			}
 		}
 		for _, mode := range []string{"impact", "deps"} {
-			result := call(item.p, "kb_graph", map[string]any{"action": mode, "node": item.own})
+			result := call(item.p, "kb_graph", map[string]any{"action": mode, "node": item.own, "full": true})
 			if !strings.Contains(result, "hops") || !strings.Contains(result, item.own) || strings.Contains(result, item.other) {
 				t.Fatal(result)
 			}

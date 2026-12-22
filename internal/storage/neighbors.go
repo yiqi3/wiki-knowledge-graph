@@ -15,10 +15,20 @@ func (s *Store) GraphNeighbors(name string, depth int) ([]model.GraphNode, []mod
 }
 
 type CallGraph struct {
-	Nodes []model.GraphNode `json:"nodes"`
-	Edges []model.GraphEdge `json:"edges"`
-	Hops  map[string]int    `json:"hops"`
-	Files []FileImpact      `json:"files,omitempty"`
+	Files   []FileImpact      `json:"files"`
+	Summary GraphSummary      `json:"summary"`
+	Nodes   []model.GraphNode `json:"nodes,omitempty"`
+	Edges   []model.GraphEdge `json:"edges,omitempty"`
+	Hops    map[string]int    `json:"hops,omitempty"`
+}
+
+// GraphSummary 是默认精简输出里的命中计数，完整 nodes/edges/hops 仅在显式 full 时返回。
+type GraphSummary struct {
+	Nodes    int `json:"nodes"`
+	Edges    int `json:"edges"`
+	Files    int `json:"files"`
+	Direct   int `json:"direct"`
+	Indirect int `json:"indirect"`
 }
 
 // FileImpact 按文件汇总调用链命中，区分直接调用方与多跳间接节点，避免整图噪音淹没改动清单。
@@ -29,18 +39,31 @@ type FileImpact struct {
 }
 
 // 同名根保留各自的节点 ID，跳数取距离最近的根，环路不重复入队。
-func (s *Store) Calls(name, mode string, depth int) (CallGraph, error) {
+func (s *Store) Calls(name, mode string, depth int, full bool) (CallGraph, error) {
 	var g CallGraph
 	if mode != "impact" && mode != "deps" || s.filter != nil {
 		return g, errors.New("不支持的调用查询范围或方向")
 	}
-	g.Hops = map[string]int{}
-	var err error
-	g.Nodes, g.Edges, err = s.walkGraph(name, depth, mode, g.Hops)
-	if err == nil {
-		g.Files = summarizeImpacts(g.Nodes, g.Hops)
+	hops := map[string]int{}
+	nodes, edges, err := s.walkGraph(name, depth, mode, hops)
+	if err != nil {
+		return g, err
 	}
-	return g, err
+	g.Files = summarizeImpacts(nodes, hops)
+	g.Summary = summarizeGraph(nodes, edges, g.Files)
+	if full {
+		g.Nodes, g.Edges, g.Hops = nodes, edges, hops
+	}
+	return g, nil
+}
+
+func summarizeGraph(nodes []model.GraphNode, edges []model.GraphEdge, files []FileImpact) GraphSummary {
+	summary := GraphSummary{Nodes: len(nodes), Edges: len(edges), Files: len(files)}
+	for _, f := range files {
+		summary.Direct += f.Direct
+		summary.Indirect += f.Indirect
+	}
+	return summary
 }
 
 // summarizeImpacts 只统计一跳及以上的节点，根节点自身不算受影响位置；按路径排序保证输出稳定。

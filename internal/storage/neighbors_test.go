@@ -27,9 +27,13 @@ func TestIndexedNeighborsRespectDepthAndMissingEndpoints(t *testing.T) {
 	}{
 		{"funca", "deps", 2, 1}, {"b", "impact", 3, 2}, {"b", "deps", 1, 0}, {"c", "impact", 1, 0},
 	} {
-		g, err := s.Calls(tc.root, tc.mode, 3)
-		if err != nil || len(g.Nodes) != tc.nodes || len(g.Edges) != tc.edges || len(g.Hops) != tc.nodes {
+		g, err := s.Calls(tc.root, tc.mode, 3, true)
+		if err != nil || len(g.Nodes) != tc.nodes || len(g.Edges) != tc.edges || len(g.Hops) != tc.nodes || g.Summary.Nodes != tc.nodes || g.Summary.Edges != tc.edges {
 			t.Fatalf("%+v: %+v %v", tc, g, err)
+		}
+		compact, err := s.Calls(tc.root, tc.mode, 3, false)
+		if err != nil || len(compact.Nodes) != 0 || len(compact.Edges) != 0 || len(compact.Hops) != 0 || compact.Summary.Nodes != tc.nodes || compact.Summary.Edges != tc.edges {
+			t.Fatalf("精简输出不对 %+v: %+v %v", tc, compact, err)
 		}
 	}
 	for depth := 1; depth <= 3; depth++ {
@@ -58,7 +62,7 @@ func TestCallsSummarizeDirectAndIndirect(t *testing.T) {
 	if err := s.UpsertGraphEdges(edges); err != nil {
 		t.Fatal(err)
 	}
-	g, err := s.Calls("root", "impact", 2)
+	g, err := s.Calls("root", "impact", 2, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +72,7 @@ func TestCallsSummarizeDirectAndIndirect(t *testing.T) {
 	if g.Files[1].Path != "leaf.go" || g.Files[1].Direct != 0 || g.Files[1].Indirect != 1 {
 		t.Fatalf("间接调用文件汇总不对: %+v", g.Files)
 	}
-	if _, err := s.Calls("root", "bogus", 2); err == nil {
+	if _, err := s.Calls("root", "bogus", 2, true); err == nil {
 		t.Fatal("非法方向应报错")
 	}
 }

@@ -45,7 +45,7 @@ func runWiki(ctx context.Context, args []string, out, diag io.Writer) error {
 		return errors.New("无法打开工作区")
 	}
 	defer s.Close()
-	g, err := s.WithContext(ctx).Calls(*node, *mode, *depth)
+	g, err := s.WithContext(ctx).Calls(*node, *mode, *depth, true)
 	if err != nil {
 		return errors.New("图谱查询失败")
 	}

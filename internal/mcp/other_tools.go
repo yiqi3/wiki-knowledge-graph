@@ -29,7 +29,7 @@ func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolRe
 		if in.Direct {
 			depth = 1
 		}
-		g, err := store.Calls(in.Node, in.Action, depth)
+		g, err := store.Calls(in.Node, in.Action, depth, in.Full)
 		if err != nil {
 			return errResult("调用查询失败，请检查节点名"), nil, nil
 		}

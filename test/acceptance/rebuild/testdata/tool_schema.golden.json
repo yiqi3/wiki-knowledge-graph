@@ -94,6 +94,9 @@
           "direct": {
             "type": "boolean"
           },
+          "full": {
+            "type": "boolean"
+          },
           "node": {
             "type": "string"
           },

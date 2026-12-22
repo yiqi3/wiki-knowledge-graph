@@ -48,7 +48,7 @@ func TestClosureModeSurvivesReconnection(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		g, err := s.Calls("Create", "deps", 1)
+		g, err := s.Calls("Create", "deps", 1, true)
 		if err != nil || len(g.Edges) != 1 || g.Edges[0].CallMode != "closure" {
 			t.Fatal(round, err, g)
 		}

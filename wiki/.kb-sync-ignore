@@ -18,3 +18,4 @@ test/isolation/identity_db_test.go
 test/isolation/lifecycle_test.go
 test/isolation/mcp_isolation_test.go
 test/isolation/store_helpers_test.go
+scripts/check-kb-sync.sh
