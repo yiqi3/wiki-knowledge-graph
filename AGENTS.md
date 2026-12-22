@@ -68,7 +68,7 @@ go test ./...
 ## 7. 已知限制（改之前先看）
 
 - 图谱静态分析只抽取文件/符号节点与 defines、calls 边；动态调用、反射、跨语言不生成边，不编造 confirmed 关系。
-- 增量图谱不会重算未变文件指向被改符号的旧调用边，可能过期（已在代码与结果注明）。
+- 增量图谱只重解析变化文件；未变文件指向被改符号的调用边由调用点缓存（`graph_calls`）重连，不重读也不重解析未变文件（`internal/incremental/consistency_test.go`）。缓存覆盖不到的场景仍以静态分析为准，不编造关系。
 - AST 缓存与多项目并发任务闸门已实现（`internal/graph/ast_cache.go`、`internal/mcp/scheduler.go`），仍有未完成项见设计索引页。
 - 双平台验收记录见 `docs/verification/platforms.md`；Windows 为历史实测，Linux 原生普通测试已在 2026-12-20 复跑 23 包。
 - 语义评测（`test/semantic`）与卡片入库（`repo-wiki ingest`）已建立；语义判定器仍为本地启发式，自动审校与语义准确率仍需人工抽查。

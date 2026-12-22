@@ -25,7 +25,7 @@
 - `rebuild_test.go`：
   - `TestFullRebuildModeAndState`：预置卡片（更新两次形成 v1/v2）、页面、记忆、mark_stale；返回 `mode=full`、`action` 回显；清空计数等于重建前行数；重建后用户知识、`doc_meta`、`doc_versions`、`knowledge_log`、`knowledge_conflicts` 快照逐字节不变；已删文件全文不可检索；files 与图谱文件节点只剩当前源码；符号唯一；重复 `rebuild` 派生数据快照完全一致。
   - `TestFullRebuildDiscardsStaleDerivedRows`：直接向库注入幽灵 `files`、幽灵 `file` 文档、无主 FTS 行、幽灵图谱节点与旧边；full 后全部清除、计数准确，用户知识与其 FTS 行不受影响。
-  - `TestFullRebuildReanalyzesUnchangedFiles`：增量阶段故意保留旧调用边（已知限制），full 后未变文件 a.go 对新增 c.go helper 也建出唯一调用边。
+  - `TestFullRebuildReanalyzesUnchangedFiles`：增量阶段未变文件 a.go 的调用边由调用点缓存重连；full 后重新解析 a.go，对新增 c.go helper 建出唯一调用边。
 - `cleanup_test.go`：
   - `TestCleanupFindsMissingSourceDocs`：检出从未存在来源、删除后失效来源、多来源中部分失效（只列失效项且保序）；有效来源、无来源知识、`file` 文档不入候选；`dry_run=true`；docs/files 行数、用户知识快照、物理知识文件均不变；重复调用结果稳定。
   - `TestCleanupAfterRebuildAndPathEscape`：含 `../outside.go` 的来源判为失效；删除 main.go 并 full 重建后卡片保留且成为候选。
