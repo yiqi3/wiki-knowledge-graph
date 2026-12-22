@@ -183,9 +183,9 @@
     {
       "id": "w25",
       "kind": "lookup",
-      "query": "HTTP 端口和认证令牌在哪里配置？",
+      "query": "认证令牌 auth_token 在哪里配置？",
       "evidence": ["internal/config/config.go#AuthToken"],
-      "basis": "配置类型和默认值共用一个文件。"
+      "basis": "配置类型和默认值共用一个文件。监听端口不在配置文件里，只在启动脚本 run.sh 的 PORT/LISTEN_ADDR 中定义，评测语料不含该脚本。"
     },
     {
       "id": "w26",
