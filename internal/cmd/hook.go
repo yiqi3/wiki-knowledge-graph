@@ -129,16 +129,19 @@ func hookConfigYAML(cfg config.Config, dataDir string) ([]byte, error) {
 	return yaml.Marshal(out)
 }
 
-// hookBlock 生成受管钩子片段：完整输出追加到 logs/hook.log，失败只打印一行。
-func hookBlock(bin, cfg, logFile string) string {
+// hookBlock 生成受管钩子片段：完整输出追加到仓库 .git/repo-wiki/hook.log，失败只打印一行。
+func hookBlock(bin, cfg string) string {
 	lines := []string{
 		hookMarkBegin,
 		"# 提交/合并后按 Git 变更增量同步知识库，失败不影响 git 操作",
 		"REPO_ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0",
+		"GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null) || exit 0",
+		"if [ ! -d \"$GIT_COMMON_DIR\" ]; then GIT_COMMON_DIR=\"$REPO_ROOT/$GIT_COMMON_DIR\"; fi",
+		"LOG_FILE=\"$GIT_COMMON_DIR/repo-wiki/hook.log\"",
 		"if [ -x " + shellQuote(bin) + " ]; then",
-		"  mkdir -p " + shellQuote(filepath.Dir(logFile)) + " 2>/dev/null",
+		"  mkdir -p \"$GIT_COMMON_DIR/repo-wiki\" 2>/dev/null",
 		"  { echo \"=== $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null) repo-wiki sync: $REPO_ROOT\"; " +
-			"" + shellQuote(bin) + " sync -repo \"$REPO_ROOT\" -config " + shellQuote(cfg) + " -debug; } >> " + shellQuote(logFile) + " 2>&1 || echo \"[repo-wiki] 增量同步失败（不影响提交，详情见数据目录 logs/hook.log）\" >&2",
+			"" + shellQuote(bin) + " sync -repo \"$REPO_ROOT\" -config " + shellQuote(cfg) + " -debug; } >> \"$LOG_FILE\" 2>&1 || echo \"[repo-wiki] 增量同步失败（不影响提交，详情见仓库 .git/repo-wiki/hook.log）\" >&2",
 		"fi",
 		"exit 0",
 		hookMarkEnd,
@@ -162,16 +165,11 @@ func stripHookBlock(content string) string {
 	return content[:i] + content[i+j+len(hookMarkEnd):]
 }
 
-// hookLogFile 是钩子日志路径：放在数据目录下，卸载钩子后仍保留现场。
-func hookLogFile(hookCfg string) string {
-	return filepath.Join(filepath.Dir(hookCfg), "logs", "hook.log")
-}
-
 func installHooks(hooksDir, bin, cfg string) ([]string, error) {
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
 		return nil, errors.New("创建钩子目录失败")
 	}
-	block := hookBlock(bin, cfg, hookLogFile(cfg))
+	block := hookBlock(bin, cfg)
 	installed := make([]string, 0, len(managedHooks))
 	for _, name := range managedHooks {
 		path := filepath.Join(hooksDir, name)

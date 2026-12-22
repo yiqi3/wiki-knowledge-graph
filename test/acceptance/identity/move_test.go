@@ -162,6 +162,13 @@ func TestLegacyRegisteredProjectWithoutMarkerKeepsIdentity(t *testing.T) {
 	}
 	legacyID := "11111111-2222-4333-8444-555555555555"
 	conn := rawDB(t, filepath.Join(dataDir, "registry.db"))
+	if _, err := conn.Exec(`CREATE TABLE IF NOT EXISTS projects(
+		project_id TEXT PRIMARY KEY,
+		repo_root TEXT NOT NULL UNIQUE,
+		name TEXT NOT NULL,
+		created_at TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := conn.Exec(`INSERT INTO projects(project_id, repo_root, name, created_at) VALUES(?,?,?,?)`,
 		legacyID, realRoot, filepath.Base(realRoot), "2026-01-01T00:00:00Z"); err != nil {
 		t.Fatal(err)

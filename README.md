@@ -143,7 +143,7 @@ go build -o bin/repo-wiki.exe ./cmd/repo-wiki
 
 另一个项目的 `~/.dsh/skills/code-review/scripts/install-hooks.sh` 装的是 `pre-commit` 检查钩子，且只作用于指定仓库，两者互不覆盖；新建仓库若也要提交前检查，仍需对该仓库单独执行 `install-hooks.sh`。
 
-钩子执行同步时把完整输出（含 `-debug` 调试行）追加到数据目录下的 `logs/hook.log`；同步失败时钩子仍以退出码 0 结束，只在标准错误打印一行提示。
+钩子执行同步时把完整输出（含 `-debug` 调试行）追加到仓库的 `.git/repo-wiki/hook.log`；同步失败时钩子仍以退出码 0 结束，只在标准错误打印一行提示。钩子里的 `sync -repo` 优先按仓库内项目标记直接打开 `wiki/project.db`，不再为同步读写全局注册表。
 
 ## 部署与分发
 

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"repo-wiki/internal/config"
 	"repo-wiki/internal/incremental"
 	"repo-wiki/internal/migrate"
 	"repo-wiki/internal/scanner"
@@ -47,15 +48,6 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 	if err != nil {
 		return err
 	}
-	reg, err := openRegistry(cfg)
-	if err != nil {
-		return err
-	}
-	defer reg.Close()
-	p, err := resolveProject(reg, c.project, c.repo)
-	if err != nil {
-		return err
-	}
 	dataDir, err := filepath.Abs(cfg.DataDir)
 	if err != nil {
 		return err
@@ -64,7 +56,7 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 		ExtraIgnoreDirs: cfg.Scan.ExtraIgnoreDirs,
 		MaxFileBytes:    cfg.Scan.MaxFileBytes,
 	})
-	p, store, err := storage.OpenWorkspace(dataDir, p.ProjectID, p.WorkspaceID)
+	p, store, err := openScanProject(dataDir, cfg, c.project, c.repo)
 	if err != nil {
 		return err
 	}
@@ -92,6 +84,27 @@ func scanAndStore(ctx context.Context, cfgPath, projectID, repo string, stdout, 
 	return printJSON(stdout, map[string]any{
 		"workspace_id": p.WorkspaceID, "project_id": p.ProjectID, "sync": result, "scan": stats,
 	})
+}
+
+// openScanProject 优先按仓库内标记直接打开项目库，未初始化时回退到注册表解析。
+func openScanProject(dataDir string, cfg config.Config, projectID, repo string) (storage.Project, *storage.Store, error) {
+	if repo != "" {
+		if p, store, ok, err := storage.OpenLocalWorkspace(repo); err != nil {
+			return storage.Project{}, nil, err
+		} else if ok {
+			return p, store, nil
+		}
+	}
+	reg, err := openRegistry(cfg)
+	if err != nil {
+		return storage.Project{}, nil, err
+	}
+	defer reg.Close()
+	p, err := resolveProject(reg, projectID, repo)
+	if err != nil {
+		return storage.Project{}, nil, err
+	}
+	return storage.OpenWorkspace(dataDir, p.ProjectID, p.WorkspaceID)
 }
 
 func runScan(ctx context.Context, args []string, stdout, stderr io.Writer) error {

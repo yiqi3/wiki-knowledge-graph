@@ -4,9 +4,7 @@ package storage
 import (
 	"database/sql"
 	"errors"
-	"os"
-	"path/filepath"
-	"strings"
+	"sync"
 
 	"github.com/google/uuid"
 )
@@ -24,47 +22,24 @@ type Project struct {
 // Registry 保存全部项目的注册信息。
 type Registry struct {
 	db      *sql.DB
+	writeDB *sql.DB
 	dataDir string
-}
-
-// OpenRegistry 打开或创建 dataDir/registry.db。
-func OpenRegistry(dataDir string) (*Registry, error) {
-	if strings.TrimSpace(dataDir) == "" {
-		return nil, errors.New("数据目录不能为空")
-	}
-	abs, err := filepath.Abs(dataDir)
-	if err != nil {
-		return nil, errors.New("数据目录不合法")
-	}
-	if err := os.MkdirAll(abs, 0o700); err != nil {
-		return nil, errors.New("创建数据目录失败")
-	}
-	file := filepath.Join(abs, "registry.db")
-	db, err := sql.Open("sqlite", sqliteDSN(file))
-	if err != nil {
-		return nil, errors.New("打开注册表失败")
-	}
-	db.SetMaxOpenConns(1)
-	if err := initializeSQLite(file, func() error {
-		_, err := db.Exec(`CREATE TABLE IF NOT EXISTS projects(
-		project_id TEXT PRIMARY KEY,
-		repo_root TEXT NOT NULL UNIQUE,
-		name TEXT NOT NULL,
-		created_at TEXT NOT NULL)`)
-		return err
-	}); err != nil {
-		db.Close()
-		return nil, errors.New("初始化注册表失败")
-	}
-	return &Registry{db: db, dataDir: abs}, nil
+	mu      sync.Mutex
 }
 
 // Close 关闭注册表数据库。
 func (r *Registry) Close() error {
-	if r == nil || r.db == nil {
+	if r == nil {
 		return nil
 	}
-	return r.db.Close()
+	var errs []error
+	if r.db != nil {
+		errs = append(errs, r.db.Close())
+	}
+	if r.writeDB != nil {
+		errs = append(errs, r.writeDB.Close())
+	}
+	return errors.Join(errs...)
 }
 
 // ResolveProject 按项目标识查找项目，找不到返回明确错误。
@@ -72,8 +47,12 @@ func (r *Registry) ResolveProject(projectID string) (Project, error) {
 	if _, err := uuid.Parse(projectID); err != nil {
 		return Project{}, errors.New("项目标识格式不正确")
 	}
+	db := r.query()
+	if db == nil {
+		return Project{}, errors.New("项目未注册")
+	}
 	var p Project
-	err := r.db.QueryRow(`SELECT project_id, repo_root, name, created_at FROM projects WHERE project_id = ?`, projectID).
+	err := db.QueryRow(`SELECT project_id, repo_root, name, created_at FROM projects WHERE project_id = ?`, projectID).
 		Scan(&p.ProjectID, &p.RepoRoot, &p.Name, &p.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, errors.New("项目未注册")
@@ -87,7 +66,11 @@ func (r *Registry) ResolveProject(projectID string) (Project, error) {
 
 // ListProjects 返回全部已注册项目。
 func (r *Registry) ListProjects() ([]Project, error) {
-	rows, err := r.db.Query(`SELECT project_id, repo_root, name, created_at FROM projects ORDER BY created_at, project_id`)
+	db := r.query()
+	if db == nil {
+		return []Project{}, nil
+	}
+	rows, err := db.Query(`SELECT project_id, repo_root, name, created_at FROM projects ORDER BY created_at, project_id`)
 	if err != nil {
 		return nil, errors.New("查询注册表失败")
 	}
@@ -114,11 +97,15 @@ func (r *Registry) DeleteProject(projectID string) error {
 	if _, err := uuid.Parse(projectID); err != nil {
 		return errors.New("项目标识格式不正确")
 	}
+	db, err := r.writable()
+	if err != nil {
+		return err
+	}
 	existing, err := r.projectByID(projectID)
 	if err != nil && !errors.Is(err, errProjectNotFound) {
 		return err
 	}
-	if _, err := r.db.Exec(`DELETE FROM projects WHERE project_id = ?`, projectID); err != nil {
+	if _, err := db.Exec(`DELETE FROM projects WHERE project_id = ?`, projectID); err != nil {
 		return errors.New("删除注册记录失败")
 	}
 	if err := removeLegacyProjectDir(r.dataDir, projectID); err != nil {

@@ -104,13 +104,13 @@ func TestHookBlockFailureKeepsCommitAndLogs(t *testing.T) {
 	}
 	hooksDir := filepath.Join(repo, ".git", "hooks")
 	cfg := filepath.Join(t.TempDir(), "hook-config.yaml")
-	logFile := hookLogFile(cfg)
+	logFile := filepath.Join(repo, ".git", "repo-wiki", "hook.log")
 	fake := filepath.Join(t.TempDir(), "repo-wiki")
 	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho 同步失败详情 >&2\nexit 1\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	block := hookBlock(fake, cfg, logFile)
-	if !strings.Contains(block, "-debug") || !strings.Contains(block, "logs/hook.log") {
+	block := hookBlock(fake, cfg)
+	if !strings.Contains(block, "-debug") || !strings.Contains(block, ".git/repo-wiki/hook.log") {
 		t.Fatalf("钩子应记录调试日志: %s", block)
 	}
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {

@@ -36,6 +36,9 @@ func TestRegistryPathEscaping(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reg.Close()
+	if _, err := reg.RegisterProject(newGitRepo(t)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(filepath.Join(dir, "registry.db")); err != nil {
 		t.Fatalf("数据库必须保存在指定目录: %v", err)
 	}

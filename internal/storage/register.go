@@ -19,6 +19,9 @@ func (r *Registry) RegisterProject(repoRoot string) (Project, error) {
 	if strings.TrimSpace(repoRoot) == "" {
 		return Project{}, errors.New("仓库路径不能为空")
 	}
+	if _, err := r.writable(); err != nil {
+		return Project{}, err
+	}
 	real, err := filepath.EvalSymlinks(repoRoot)
 	if err != nil {
 		return Project{}, errors.New("仓库路径不可解析")
@@ -79,7 +82,7 @@ func (r *Registry) RegisterProject(repoRoot string) (Project, error) {
 		}
 	}
 	p := Project{ProjectID: uuid.NewString(), RepoRoot: root, MainRoot: root, Name: filepath.Base(root), CreatedAt: time.Now().UTC().Format(time.RFC3339)}
-	_, err = r.db.Exec(`INSERT INTO projects(project_id, repo_root, name, created_at) VALUES(?,?,?,?)`,
+	_, err = r.writeDB.Exec(`INSERT INTO projects(project_id, repo_root, name, created_at) VALUES(?,?,?,?)`,
 		p.ProjectID, p.RepoRoot, p.Name, p.CreatedAt)
 	if err != nil {
 		// 并发注册冲突时取回已落库项目并补写标识。
@@ -94,14 +97,14 @@ func (r *Registry) RegisterProject(repoRoot string) (Project, error) {
 	}
 	claimed, err := claimProjectMarker(layout.CommonDir, p.ProjectID)
 	if err != nil {
-		_, _ = r.db.Exec(`DELETE FROM projects WHERE project_id = ?`, p.ProjectID)
+		_, _ = r.writeDB.Exec(`DELETE FROM projects WHERE project_id = ?`, p.ProjectID)
 		return Project{}, err
 	}
 	if claimed != p.ProjectID {
 		// 并发注册时另一实例先写入标识：复用其项目，撤销本次新建记录。
 		winner, err := r.projectByID(claimed)
 		if err == nil {
-			_, _ = r.db.Exec(`DELETE FROM projects WHERE project_id = ?`, p.ProjectID)
+			_, _ = r.writeDB.Exec(`DELETE FROM projects WHERE project_id = ?`, p.ProjectID)
 			return winner, nil
 		}
 		if !errors.Is(err, errProjectNotFound) {
@@ -109,7 +112,7 @@ func (r *Registry) RegisterProject(repoRoot string) (Project, error) {
 		}
 		// 标识指向已不存在的项目：覆盖为本次新建项目。
 		if err := writeProjectMarker(layout.CommonDir, p.ProjectID); err != nil {
-			_, _ = r.db.Exec(`DELETE FROM projects WHERE project_id = ?`, p.ProjectID)
+			_, _ = r.writeDB.Exec(`DELETE FROM projects WHERE project_id = ?`, p.ProjectID)
 			return Project{}, err
 		}
 	}
@@ -130,7 +133,7 @@ func mainWorktreeRoot(commonDir string) string {
 
 func (r *Registry) projectByID(projectID string) (Project, error) {
 	var p Project
-	err := r.db.QueryRow(`SELECT project_id, repo_root, name, created_at FROM projects WHERE project_id = ?`, projectID).
+	err := r.query().QueryRow(`SELECT project_id, repo_root, name, created_at FROM projects WHERE project_id = ?`, projectID).
 		Scan(&p.ProjectID, &p.RepoRoot, &p.Name, &p.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, errProjectNotFound
@@ -143,7 +146,7 @@ func (r *Registry) projectByID(projectID string) (Project, error) {
 
 func (r *Registry) projectByRoot(repoRoot string) (Project, error) {
 	var p Project
-	err := r.db.QueryRow(`SELECT project_id, repo_root, name, created_at FROM projects WHERE repo_root = ?`, repoRoot).
+	err := r.query().QueryRow(`SELECT project_id, repo_root, name, created_at FROM projects WHERE repo_root = ?`, repoRoot).
 		Scan(&p.ProjectID, &p.RepoRoot, &p.Name, &p.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Project{}, errProjectNotFound
@@ -160,7 +163,7 @@ func (r *Registry) refreshRepoRoot(existing Project, real string, isWorktree boo
 		return existing, nil
 	}
 	name := filepath.Base(real)
-	if _, err := r.db.Exec(`UPDATE projects SET repo_root = ?, name = ? WHERE project_id = ?`,
+	if _, err := r.writeDB.Exec(`UPDATE projects SET repo_root = ?, name = ? WHERE project_id = ?`,
 		real, name, existing.ProjectID); err != nil {
 		return Project{}, errors.New("更新项目路径失败")
 	}

@@ -37,7 +37,7 @@ func TestHookTemplateInstallAndStatus(t *testing.T) {
 	}
 	tpl := filepath.Join(home, ".git-template", "hooks", "post-commit")
 	data, err := os.ReadFile(tpl)
-	if err != nil || !strings.Contains(string(data), hookMarkBegin) || !strings.Contains(string(data), "logs/hook.log") {
+	if err != nil || !strings.Contains(string(data), hookMarkBegin) || !strings.Contains(string(data), ".git/repo-wiki/hook.log") {
 		t.Fatalf("模板钩子内容不完整: %v %s", err, data)
 	}
 	if err := runHook([]string{"install", "-template", "-config", cfg}, &out, &errOut); err != nil {

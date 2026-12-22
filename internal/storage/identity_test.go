@@ -187,7 +187,11 @@ func TestLegacyProjectBackfillsMarkerAndWorktreeMatches(t *testing.T) {
 	defer reg.Close()
 	main := makeMainRepo(t)
 	legacyID := uuid.NewString()
-	if _, err := reg.db.Exec(`INSERT INTO projects(project_id, repo_root, name, created_at) VALUES(?,?,?,?)`,
+	db, err := reg.writable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO projects(project_id, repo_root, name, created_at) VALUES(?,?,?,?)`,
 		legacyID, main, filepath.Base(main), "2026-01-01T00:00:00Z"); err != nil {
 		t.Fatal(err)
 	}

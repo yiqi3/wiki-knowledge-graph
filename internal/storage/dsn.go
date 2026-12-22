@@ -12,6 +12,11 @@ import (
 )
 
 func sqliteDSN(path string) string {
+	return sqliteDSNWith(path, "WAL", false)
+}
+
+// sqliteDSNWith 生成指定日志模式与读写方式的连接串；只读连接不设置写参数。
+func sqliteDSNWith(path, journal string, readOnly bool) string {
 	// SQLite 的本地盘符 URI 必须是 file:///C:/...，否则盘符会被解析成主机名。
 	local := filepath.ToSlash(path)
 	if filepath.VolumeName(path) != "" && local[0] != '/' {
@@ -20,9 +25,13 @@ func sqliteDSN(path string) string {
 	u := url.URL{Scheme: "file", Path: local}
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(5000)")
-	q.Add("_pragma", "journal_mode(WAL)")
-	// 事务只用于写入，在读取旧版本前取得写锁，避免并发升级或更新丢失。
-	q.Set("_txlock", "immediate")
+	if readOnly {
+		q.Set("mode", "ro")
+	} else {
+		q.Add("_pragma", "journal_mode("+journal+")")
+		// 事务只用于写入，在读取旧版本前取得写锁，避免并发升级或更新丢失。
+		q.Set("_txlock", "immediate")
+	}
 	q.Add("_pragma", "foreign_keys(1)")
 	// 临时表与排序放内存，避免受限环境临时目录不可写时无法打开数据库。
 	q.Add("_pragma", "temp_store(MEMORY)")

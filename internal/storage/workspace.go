@@ -105,30 +105,38 @@ func OpenWorkspace(dataDir, projectID, id string) (Project, *Store, error) {
 	if err != nil || parsed.String() != id {
 		return Project{}, nil, errWorkspace
 	}
-	var root string
-	if err := base.db.QueryRow("SELECT path FROM workspaces WHERE workspace_id=?", id).Scan(&root); err != nil {
-		return Project{}, nil, errWorkspace
-	}
-	layout, err := security.InspectRepoRoot(root)
-	if err != nil || !validLinked(p, layout) {
-		return Project{}, nil, errWorkspace
-	}
-	marker, ok, err := readProjectMarker(layout.GitDir)
-	if err != nil || !ok || marker != id {
-		return Project{}, nil, errWorkspace
-	}
-	dir := p.DataDir()
-	file, err := security.ResolveForWrite(dir, "snapshot-"+id+".db")
+	snapshot, root, err := openWorkspaceSnapshot(p, base, id)
 	if err != nil {
-		return Project{}, nil, errWorkspace
-	}
-	snapshot, err := openDatabase(file, projectID)
-	if err != nil {
-		return Project{}, nil, errors.New("打开工作区快照失败")
+		return Project{}, nil, err
 	}
 	snapshot.shared, base = base, nil
 	p.WorkspaceID, p.RepoRoot = id, root
 	return p, snapshot, nil
+}
+
+// openWorkspaceSnapshot 复核工作区回链与标记后打开独立快照，避免目录被替换后继续读取。
+func openWorkspaceSnapshot(p Project, base *Store, id string) (*Store, string, error) {
+	var root string
+	if err := base.db.QueryRow("SELECT path FROM workspaces WHERE workspace_id=?", id).Scan(&root); err != nil {
+		return nil, "", errWorkspace
+	}
+	layout, err := security.InspectRepoRoot(root)
+	if err != nil || !validLinked(p, layout) {
+		return nil, "", errWorkspace
+	}
+	marker, ok, err := readProjectMarker(layout.GitDir)
+	if err != nil || !ok || marker != id {
+		return nil, "", errWorkspace
+	}
+	file, err := security.ResolveForWrite(p.DataDir(), "snapshot-"+id+".db")
+	if err != nil {
+		return nil, "", errWorkspace
+	}
+	snapshot, err := openDatabase(file, p.ProjectID)
+	if err != nil {
+		return nil, "", errors.New("打开工作区快照失败")
+	}
+	return snapshot, root, nil
 }
 
 func (s *Store) Shared() *Store {
