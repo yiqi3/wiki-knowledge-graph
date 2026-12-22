@@ -54,6 +54,14 @@ func connectTestClient(t *testing.T, deps Deps) *gomcp.ClientSession {
 	return cs
 }
 
+func TestServerInstructions(t *testing.T) {
+	cs := connectTestClient(t, Deps{Config: testConfig(t)})
+	res := cs.InitializeResult()
+	if res == nil || !strings.Contains(res.Instructions, "kb_context") {
+		t.Fatalf("initialize 应下发知识库使用说明，实际: %#v", res)
+	}
+}
+
 func TestToolListNames(t *testing.T) {
 	deps := Deps{Config: testConfig(t)}
 	cs := connectTestClient(t, deps)

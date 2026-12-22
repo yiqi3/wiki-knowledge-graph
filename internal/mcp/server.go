@@ -23,9 +23,13 @@ type Deps struct {
 	HTTPMode   bool
 }
 
+// serverInstructions 是随 MCP initialize 下发的使用说明，属于协议层，
+// 任何 MCP 客户端都会收到，不依赖某个 AI 工具的预设或插件。
+const serverInstructions = "仓库知识库工具。回答问题、改代码或排查问题前，先由你判断是否需要查知识库：理解现有实现、定位代码、问「为什么」用 kb_context；问调用链、依赖或改动会影响谁用 kb_graph；不知道项目标识或库是否已建立时先用 kb_project。查不到再读源码或 grep；不要把知识库工具当固定流程逐个调用，只选能回答当前问题的那个。"
+
 // NewServer 注册 9 个公开工具、Resources 与 Prompts。
 func NewServer(deps Deps) (*mcp.Server, error) {
-	s := mcp.NewServer(&mcp.Implementation{Name: "repo-wiki", Version: "2.0.0"}, nil)
+	s := mcp.NewServer(&mcp.Implementation{Name: "repo-wiki", Version: "2.0.0"}, &mcp.ServerOptions{Instructions: serverInstructions})
 	if deps.logger == nil {
 		var level slog.Level
 		if deps.Config.LogLevel != "" {
