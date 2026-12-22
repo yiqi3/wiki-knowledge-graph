@@ -43,6 +43,8 @@
 {"name":"kb_graph","arguments":{"action":"impact","project_id":"PROJECT","workspace_id":"WORKSPACE","node":"ApplyDiscount","depth":2}}
 ```
 
+改符号前先用 `action=impact` 看影响面：只想看直接调用方时加 `"direct": true`（等价 depth 1），输出 `files` 按文件汇总直接（一跳）与间接（多跳）命中数，供快速筛选；逐跳核对仍看 `nodes`、`edges` 与 `hops`。`direct` 只对 `impact`/`deps` 生效。
+
 ```json
 {"name":"kb_graph","arguments":{"action":"deps","project_id":"PROJECT","workspace_id":"WORKSPACE","node":"Checkout","depth":2}}
 ```

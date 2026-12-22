@@ -91,6 +91,9 @@
           "depth": {
             "type": "integer"
           },
+          "direct": {
+            "type": "boolean"
+          },
           "node": {
             "type": "string"
           },

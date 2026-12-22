@@ -58,6 +58,7 @@ type graphInput struct {
 	Action      string `json:"action"`
 	Node        string `json:"node,omitempty"`
 	Depth       int    `json:"depth,omitempty"`
+	Direct      bool   `json:"direct,omitempty"`
 }
 
 type indexInput struct {

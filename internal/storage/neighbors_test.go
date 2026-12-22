@@ -39,3 +39,36 @@ func TestIndexedNeighborsRespectDepthAndMissingEndpoints(t *testing.T) {
 		}
 	}
 }
+
+// TestCallsSummarizeDirectAndIndirect 验证按文件汇总直接调用方与多跳节点，供改动前快速筛选影响面。
+func TestCallsSummarizeDirectAndIndirect(t *testing.T) {
+	s := newProjectStore(t)
+	var nodes []model.GraphNode
+	for _, id := range []string{"root", "mid", "leaf"} {
+		nodes = append(nodes, model.GraphNode{ID: id, Kind: "symbol", Name: id, Path: id + ".go"})
+	}
+	if err := s.UpsertGraphNodes(nodes); err != nil {
+		t.Fatal(err)
+	}
+	edges := []model.GraphEdge{
+		{Src: "mid", Dst: "root", RelType: "calls", SourcePath: "mid.go", EvidenceType: "static_analysis", Confidence: "static"},
+		{Src: "mid", Dst: "root", RelType: "calls", SourcePath: "mid.go", EvidenceType: "static_analysis", Confidence: "static"},
+		{Src: "leaf", Dst: "mid", RelType: "calls", SourcePath: "leaf.go", EvidenceType: "static_analysis", Confidence: "static"},
+	}
+	if err := s.UpsertGraphEdges(edges); err != nil {
+		t.Fatal(err)
+	}
+	g, err := s.Calls("root", "impact", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Files) != 2 || g.Files[0].Path != "mid.go" || g.Files[0].Direct != 1 || g.Files[0].Indirect != 0 {
+		t.Fatalf("直接调用文件汇总不对: %+v", g.Files)
+	}
+	if g.Files[1].Path != "leaf.go" || g.Files[1].Direct != 0 || g.Files[1].Indirect != 1 {
+		t.Fatalf("间接调用文件汇总不对: %+v", g.Files)
+	}
+	if _, err := s.Calls("root", "bogus", 2); err == nil {
+		t.Fatal("非法方向应报错")
+	}
+}

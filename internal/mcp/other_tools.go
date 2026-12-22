@@ -25,7 +25,11 @@ func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolRe
 	store = store.WithContext(ctx)
 	switch in.Action {
 	case "impact", "deps":
-		g, err := store.Calls(in.Node, in.Action, in.Depth)
+		depth := in.Depth
+		if in.Direct {
+			depth = 1
+		}
+		g, err := store.Calls(in.Node, in.Action, depth)
 		if err != nil {
 			return errResult("调用查询失败，请检查节点名"), nil, nil
 		}

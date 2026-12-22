@@ -77,7 +77,7 @@ go build -o bin/repo-wiki.exe ./cmd/repo-wiki
 
 ### 知识图谱与有向调用
 
-静态分析抽取文件、符号节点与 defines、calls 边，支持 Go 模块路径、导入目录与别名匹配。`kb_graph` 的 `action=impact` 向上找调用方，`deps` 向下找被调方，`depth` 为 1–5。未抽取到调用不能证明运行时不存在。
+静态分析抽取文件、符号节点与 defines、calls 边，支持 Go 模块路径、导入目录与别名匹配。`kb_graph` 的 `action=impact` 向上找调用方，`deps` 向下找被调方，`depth` 为 1–5；`direct: true` 只看直接调用方。结果里的 `files` 按文件汇总一跳直接与多跳间接命中的节点数，便于改代码前筛选影响面；逐跳核对仍看 `nodes`、`edges`、`hops`。未抽取到调用不能证明运行时不存在。
 
 ```bash
 ./bin/repo-wiki wiki -repo . -node Sync -mode impact -depth 3

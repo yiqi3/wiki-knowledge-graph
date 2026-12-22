@@ -18,6 +18,14 @@ type CallGraph struct {
 	Nodes []model.GraphNode `json:"nodes"`
 	Edges []model.GraphEdge `json:"edges"`
 	Hops  map[string]int    `json:"hops"`
+	Files []FileImpact      `json:"files,omitempty"`
+}
+
+// FileImpact 按文件汇总调用链命中，区分直接调用方与多跳间接节点，避免整图噪音淹没改动清单。
+type FileImpact struct {
+	Path     string `json:"path"`
+	Direct   int    `json:"direct"`
+	Indirect int    `json:"indirect"`
 }
 
 // 同名根保留各自的节点 ID，跳数取距离最近的根，环路不重复入队。
@@ -29,7 +37,42 @@ func (s *Store) Calls(name, mode string, depth int) (CallGraph, error) {
 	g.Hops = map[string]int{}
 	var err error
 	g.Nodes, g.Edges, err = s.walkGraph(name, depth, mode, g.Hops)
+	if err == nil {
+		g.Files = summarizeImpacts(g.Nodes, g.Hops)
+	}
 	return g, err
+}
+
+// summarizeImpacts 只统计一跳及以上的节点，根节点自身不算受影响位置；按路径排序保证输出稳定。
+func summarizeImpacts(nodes []model.GraphNode, hops map[string]int) []FileImpact {
+	byPath := map[string]*FileImpact{}
+	for _, n := range nodes {
+		hop, ok := hops[n.ID]
+		if !ok || hop == 0 {
+			continue
+		}
+		item := byPath[n.Path]
+		if item == nil {
+			item = &FileImpact{Path: n.Path}
+			byPath[n.Path] = item
+		}
+		if hop == 1 {
+			item.Direct++
+		} else {
+			item.Indirect++
+		}
+	}
+	out := make([]FileImpact, 0, len(byPath))
+	for _, item := range byPath {
+		out = append(out, *item)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Direct != out[j].Direct {
+			return out[i].Direct > out[j].Direct
+		}
+		return out[i].Path < out[j].Path
+	})
+	return out
 }
 
 func (s *Store) walkGraph(name string, depth int, mode string, hops map[string]int) ([]model.GraphNode, []model.GraphEdge, error) {
