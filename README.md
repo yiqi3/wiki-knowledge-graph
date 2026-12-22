@@ -252,7 +252,7 @@ go run ./test/retrieval/cmd/eval encoding  # 第六项目，-check 执行质量�
 go run ./test/semantic/cmd/eval -check     # 语义基准
 ```
 
-双平台实测记录见 [docs/verification/platforms.md](docs/verification/platforms.md)，检索指标与复现方法见 [docs/quality/检索质量评估.md](docs/quality/检索质量评估.md) 与 [docs/quality/真实项目检索.md](docs/quality/真实项目检索.md)。
+双平台实测记录见 [docs/verification/platforms.md](docs/verification/platforms.md)，检索指标与复现方法见 [docs/quality/检索质量评估.md](docs/quality/检索质量评估.md)、[docs/quality/真实项目检索.md](docs/quality/真实项目检索.md) 与[检索基线对比表](docs/quality/检索基线对比表.md)。
 
 ## 文档
 
