@@ -40,6 +40,14 @@ case "$OS:$ARCH" in
     exit 1 ;;
 esac
 
+# 优先运行项目里刚构建好的 bin/repo-wiki（与源码同步）；没有时才从单文件包解包。
+LOCAL_BIN="$APP_DIR/bin/repo-wiki"
+if [ -x "$LOCAL_BIN" ]; then
+  echo "使用本地二进制: $LOCAL_BIN" >&2
+  cd "$APP_DIR"
+  exec "$LOCAL_BIN" serve -addr "$LISTEN_ADDR" -config "$APP_DIR/config.yaml"
+fi
+
 BUNDLE="$APP_DIR/repo-wiki.bundle"
 if [ ! -f "$BUNDLE" ]; then
   echo "错误: 找不到单文件包 $BUNDLE。请确认 repo-wiki.bundle 与 run.sh 放在同一目录。" >&2
