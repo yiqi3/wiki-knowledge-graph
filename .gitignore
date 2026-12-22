@@ -9,3 +9,5 @@ config.yaml
 .bundle-cache/
 .repo-wiki-runtime/
 repo-wiki.bundle
+
+.htaccess
