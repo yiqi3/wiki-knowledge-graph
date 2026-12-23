@@ -259,5 +259,8 @@ func TestResourcesAndPromptsAvailable(t *testing.T) {
 		if !strings.Contains(text.Text, "原路径") && !strings.Contains(text.Text, "原卡") {
 			t.Fatalf("提示词 %s 未要求优先更新已有卡片: %+v", want, res.Messages[0].Content)
 		}
+		if !strings.Contains(text.Text, "内置") {
+			t.Fatalf("提示词 %s 未要求先走内置静态分析，再让 AI 介入: %+v", want, res.Messages[0].Content)
+		}
 	}
 }

@@ -61,7 +61,7 @@
 
 ### 已授权维护时
 
-1. 读 `affected` 和 `gaps`。`gaps` 是没有任何知识来源覆盖的变更文件，`affected` 卡片若内容不完整也视为缺口；处理缺口时先查已有卡片（`kb_context` 的 `scope` 用 `kind:card`，或 `affected` 中的 `doc_path`）。有对应主题就沿用原路径用第 3 步的 `kb_knowledge_write` 更新，覆盖过期内容并保留历史版本；确实没有才新建，格式沿用现有卡片。带 `source_files` 和 `basis`，默认 `pending_verification`，不能只报告缺口。核实有变更后且允许标记过期时，再调用下例。`changed_files` 省略或传空数组会回退到工作区差异，不能用空数组表示没有变更。检查 `affected_docs`、`stale_marked` 和 `suggested_actions`。此操作可能影响同项目其他工作树共享的知识。
+1. 读 `affected` 和 `gaps`。内置静态分析已覆盖的结构性内容不要重复写；只有内置分析覆盖不到或无法修正的部分才由 AI 介入：`gaps` 是没有任何知识来源覆盖的变更文件，`affected` 卡片若内容不完整也视为缺口；处理缺口时先查已有卡片（`kb_context` 的 `scope` 用 `kind:card`，或 `affected` 中的 `doc_path`）。有对应主题就沿用原路径用第 3 步的 `kb_knowledge_write` 更新，覆盖过期内容并保留历史版本；确实没有才新建，格式沿用现有卡片。带 `source_files` 和 `basis`，默认 `pending_verification`，不能只报告缺口。核实有变更后且允许标记过期时，再调用下例。`changed_files` 省略或传空数组会回退到工作区差异，不能用空数组表示没有变更。检查 `affected_docs`、`stale_marked` 和 `suggested_actions`。此操作可能影响同项目其他工作树共享的知识。
 
 ```json
 {"name":"kb_session_close","arguments":{"project_id":"PROJECT","workspace_id":"WORKSPACE","changed_files":["billing/checkout.go"],"query":"核对折扣计算入口"}}
