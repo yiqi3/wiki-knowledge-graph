@@ -31,6 +31,7 @@ type extractor struct {
 	path     string
 	fileID   string
 	language string
+	spec     languageSpec
 	source   []byte
 	nodes    []model.GraphNode
 	edges    []model.GraphEdge
@@ -74,54 +75,22 @@ func (e *extractor) walk(n *sitter.Node) {
 	}
 }
 
-// definedName 识别函数/方法定义；JS/TS 的变量箭头函数按声明名归为符号。
+// definedName 识别函数/方法定义；语言专属规则由 spec.define 提供。
 func (e *extractor) definedName(n *sitter.Node) string {
+	if e.spec.define != nil {
+		return e.spec.define(n, e.language, e.source)
+	}
 	switch n.Kind() {
 	case "function_declaration", "method_declaration", "method_definition", "function_definition", "generator_function_declaration":
 		return nodeText(n.ChildByFieldName("name"), e.source)
-	case "function_expression", "function", "generator_function":
-		if e.language == "javascript" || e.language == "typescript" {
-			return nodeText(n.ChildByFieldName("name"), e.source)
-		}
-	case "variable_declarator":
-		if e.language != "javascript" && e.language != "typescript" {
-			return ""
-		}
-		value := n.ChildByFieldName("value")
-		if value == nil {
-			return ""
-		}
-		switch value.Kind() {
-		case "arrow_function", "function_expression", "function", "generator_function":
-			name := n.ChildByFieldName("name")
-			if name != nil && name.Kind() == "identifier" {
-				return nodeText(name, e.source)
-			}
-		}
 	}
 	return ""
 }
 
 // callName 提取静态可识别的被调名称；动态表达式返回空串，宁可不生成边。
 func (e *extractor) callName(n *sitter.Node) string {
-	switch e.language {
-	case "go":
-		if n.Kind() == "call_expression" {
-			return goCallee(n.ChildByFieldName("function"), e.source)
-		}
-	case "javascript", "typescript":
-		if n.Kind() == "call_expression" {
-			return jsCallee(n.ChildByFieldName("function"), e.source)
-		}
-	case "python":
-		if n.Kind() == "call" {
-			return pyCallee(n.ChildByFieldName("function"), e.source)
-		}
-	case "php":
-		switch n.Kind() {
-		case "function_call_expression", "member_call_expression", "nullsafe_member_call_expression", "scoped_call_expression":
-			return phpCallee(n, e.source)
-		}
+	if e.spec.callee != nil {
+		return e.spec.callee(n, e.source)
 	}
 	return ""
 }

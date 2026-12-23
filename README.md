@@ -77,7 +77,7 @@ go build -o bin/repo-wiki.exe ./cmd/repo-wiki
 
 ### 知识图谱与有向调用
 
-静态分析抽取文件、符号节点与 defines、calls 边，支持 Go 模块路径、导入目录与别名匹配。`kb_graph` 的 `action=impact` 向上找调用方，`deps` 向下找被调方，`depth` 为 1–5；`direct: true` 只看直接调用方。默认只返回 `files` 按文件汇总一跳直接与多跳间接命中的节点数及 `summary` 命中计数，便于改代码前筛选影响面；需要逐跳核对时显式传 `full: true` 获取 `nodes`、`edges`、`hops`。未抽取到调用不能证明运行时不存在。
+静态分析抽取文件、符号节点与 defines、calls 边，支持 Go 模块路径、导入目录与别名匹配。已支持的语言：Go、JavaScript、TypeScript、Python、PHP、Java、C#、Scala、Rust、C、C++、Ruby、Bash、Haskell；YAML、JSON、XML、HTML、CSS、TOML 只生成文件节点，不抽取符号与调用边。`kb_graph` 的 `action=impact` 向上找调用方，`deps` 向下找被调方，`depth` 为 1–5；`direct: true` 只看直接调用方。默认只返回 `files` 按文件汇总一跳直接与多跳间接命中的节点数及 `summary` 命中计数，便于改代码前筛选影响面；需要逐跳核对时显式传 `full: true` 获取 `nodes`、`edges`、`hops`。未抽取到调用不能证明运行时不存在。
 
 ```bash
 ./bin/repo-wiki wiki -repo . -node Sync -mode impact -depth 3

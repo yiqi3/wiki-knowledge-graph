@@ -11,11 +11,6 @@ import (
 	"time"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
-	tree_sitter_go "github.com/tree-sitter/tree-sitter-go/bindings/go"
-	tree_sitter_javascript "github.com/tree-sitter/tree-sitter-javascript/bindings/go"
-	tree_sitter_php "github.com/tree-sitter/tree-sitter-php/bindings/go"
-	tree_sitter_python "github.com/tree-sitter/tree-sitter-python/bindings/go"
-	tree_sitter_typescript "github.com/tree-sitter/tree-sitter-typescript/bindings/go"
 
 	"repo-wiki/internal/model"
 	"repo-wiki/internal/storage"
@@ -87,7 +82,7 @@ func (a *Analyzer) analyze(path string, source []byte, language string) (*fileAn
 		return nil, errors.New("源码存在语法错误")
 	}
 	clean := pathpkg.Clean(filepath.ToSlash(path))
-	ex := &extractor{path: clean, language: lang, source: source, fileID: "file:" + clean}
+	ex := &extractor{path: clean, language: lang, spec: languageSpecs[lang], source: source, fileID: "file:" + clean}
 	if lang == "go" && a.module != "" {
 		ex.imports = goImports(source, a.module)
 	}
@@ -138,63 +133,6 @@ func (a *Analyzer) parse(grammar string, source []byte) (*sitter.Tree, error) {
 			return nil, errors.New("源码解析超时")
 		}
 	}
-}
-
-func grammarLanguage(key string) *sitter.Language {
-	switch key {
-	case "go":
-		return sitter.NewLanguage(tree_sitter_go.Language())
-	case "javascript":
-		return sitter.NewLanguage(tree_sitter_javascript.Language())
-	case "typescript":
-		return sitter.NewLanguage(tree_sitter_typescript.LanguageTypescript())
-	case "tsx":
-		return sitter.NewLanguage(tree_sitter_typescript.LanguageTSX())
-	case "python":
-		return sitter.NewLanguage(tree_sitter_python.Language())
-	case "php":
-		return sitter.NewLanguage(tree_sitter_php.LanguagePHP())
-	}
-	return nil
-}
-
-func normalizeLanguage(path, language string) (string, string) {
-	lang := strings.ToLower(strings.TrimSpace(language))
-	if lang == "" {
-		lang = inferLanguage(path)
-	}
-	switch lang {
-	case "go":
-		return "go", "go"
-	case "javascript":
-		return "javascript", "javascript"
-	case "typescript":
-		if strings.EqualFold(filepath.Ext(path), ".tsx") {
-			return "typescript", "tsx"
-		}
-		return "typescript", "typescript"
-	case "python":
-		return "python", "python"
-	case "php":
-		return "php", "php"
-	}
-	return "", ""
-}
-
-func inferLanguage(path string) string {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".go":
-		return "go"
-	case ".js", ".mjs", ".cjs", ".jsx":
-		return "javascript"
-	case ".ts", ".tsx":
-		return "typescript"
-	case ".py":
-		return "python"
-	case ".php":
-		return "php"
-	}
-	return ""
 }
 
 func lineCount(source []byte) int {

@@ -22,6 +22,8 @@ var sourceExts = map[string]struct{}{
 	"php": {}, "js": {}, "mjs": {}, "cjs": {}, "ts": {}, "jsx": {}, "tsx": {},
 	"java": {}, "py": {}, "go": {}, "md": {}, "markdown": {}, "yaml": {}, "yml": {},
 	"json": {}, "sql": {}, "html": {}, "css": {}, "vue": {}, "xml": {}, "txt": {},
+	"rs": {}, "c": {}, "h": {}, "cc": {}, "cpp": {}, "cxx": {}, "hpp": {}, "hh": {}, "hxx": {},
+	"cs": {}, "rb": {}, "sh": {}, "bash": {}, "hs": {}, "scala": {}, "sc": {}, "toml": {},
 }
 
 // sensitiveFiles 是按 basename 精确忽略的敏感文件名（小写）。
