@@ -76,8 +76,8 @@ func errResult(msg string) *mcp.CallToolResult {
 func registerPrompts(s *mcp.Server) {
 	prompts := []struct{ name, desc, text string }{
 		{"init-knowledge", "初始化知识库的工作流程", "按以下顺序初始化知识库：调用 kb_project 的 scan 与 stats，调用 kb_index 的 incremental，再对核心模块调用 kb_context 汇总缺口，最后用 kb_knowledge_write 写入带来源的卡片。"},
-		{"dev-task", "开发任务工作流程", "先调用 kb_context 获取任务上下文，阅读核心知识与缺口；只有缺口要求时才读源码；完成后调用 kb_changes 与 kb_index 同步。"},
-		{"session-close", "任务结束后的知识维护", "调用 kb_changes 获取本轮差异，检查受影响知识，调用 kb_index 同步，用 kb_knowledge_write 或 kb_memory 写入带来源与状态的内容，并报告未覆盖的缺口。"},
+		{"dev-task", "开发任务工作流程", "先调用 kb_context 获取任务上下文，阅读核心知识与缺口；只有缺口要求时才读源码；完成后调用 kb_changes 与 kb_index 同步。修改文件时发现该文件未被知识库覆盖或卡片只覆盖部分内容、缺少业务规则与约定，不要只报告缺口，调用 kb_knowledge_write 补写带 source_files 与依据的卡片，默认 pending_verification；已有 verified 知识冲突时保留原文。"},
+		{"session-close", "任务结束后的知识维护", "调用 kb_changes 获取本轮差异，检查受影响知识与 gaps；gap 中的文件或受影响卡片覆盖不完整时，用 kb_knowledge_write 补写带来源与状态的卡片，用 kb_memory 写入项目约定，调用 kb_index 同步，并报告仍未补全的缺口。"},
 	}
 	for _, p := range prompts {
 		text := p.text

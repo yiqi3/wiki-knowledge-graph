@@ -14,7 +14,7 @@ func registerTools(s *mcp.Server, deps Deps) {
 		handleProject)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_changes", Description: "本轮 Git 变更涉及哪些知识、影响哪些知识。"},
 		handleChanges)
-	addGuarded(s, deps, &mcp.Tool{Name: "kb_knowledge_write", Description: "写入知识卡片、页面（需带来源文件与状态）。"},
+	addGuarded(s, deps, &mcp.Tool{Name: "kb_knowledge_write", Description: "写入知识卡片、页面（需带来源文件与状态）。修改代码发现文件未被覆盖或知识覆盖不全时用它补写，默认 pending_verification。"},
 		handleKnowledgeWrite)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_memory", Description: "读写项目级长期记忆：跨任务仍需记住的约定与结论。"},
 		handleMemory)
@@ -22,7 +22,7 @@ func registerTools(s *mcp.Server, deps Deps) {
 		handleGraph)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_index", Description: "维护索引：增量、全量、重建与状态。"},
 		handleIndex)
-	addGuarded(s, deps, &mcp.Tool{Name: "kb_session_close", Description: "任务收尾：Git 差异、受影响知识、可能过期标记与更新建议。"},
+	addGuarded(s, deps, &mcp.Tool{Name: "kb_session_close", Description: "任务收尾：Git 差异、受影响知识、可能过期标记与更新建议；gaps 表示有变更文件未被知识覆盖，需补写卡片。"},
 		handleSessionClose)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_maintenance", Description: "知识库维护：一致性检查、冲突查询与解决、标记过期、回滚历史版本。"},
 		handleMaintenance)

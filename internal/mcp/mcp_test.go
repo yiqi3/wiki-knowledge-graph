@@ -247,4 +247,14 @@ func TestResourcesAndPromptsAvailable(t *testing.T) {
 	if err != nil || len(pr.Prompts) < 3 {
 		t.Fatalf("应提供至少 3 个提示词: %v", err)
 	}
+	for _, want := range []string{"dev-task", "session-close"} {
+		res, err := cs.GetPrompt(context.Background(), &gomcp.GetPromptParams{Name: want})
+		if err != nil || len(res.Messages) == 0 {
+			t.Fatalf("读取提示词 %s 失败: %v", want, err)
+		}
+		text, ok := res.Messages[0].Content.(*gomcp.TextContent)
+		if !ok || !strings.Contains(text.Text, "kb_knowledge_write") || !strings.Contains(text.Text, "缺口") {
+			t.Fatalf("提示词 %s 未要求遇到缺口时补写知识: %+v", want, res.Messages[0].Content)
+		}
+	}
 }
