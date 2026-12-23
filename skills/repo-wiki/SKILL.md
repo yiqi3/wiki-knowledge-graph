@@ -29,11 +29,11 @@ description: 使用 Repo Wiki MCP 查询项目知识、定位代码与调用链�
    **改代码时先查图谱再动手**：修改或重命名有名字的符号前，先跑 `kb_graph impact`（可加 `direct: true` 只看直接调用方），用 `files` 汇总与 `grep` 结果对照后再改；改完用 `kb_changes impact` 确认受影响知识。不要只用 `grep` 查字面引用。
 4. 遇到 `call_mode` 为 `closure`、`go` 或 `defer`，分别说明闭包内、异步或延迟执行。没有标记也不保证执行。核对方法接收者、分支、循环、错误出口和构建条件。静态图不能证明动态调用、耗时或实际分配次数。
 5. 证据不足时，在用户允许的范围内核对定位到的源码。标出哪些结论来自 MCP、哪些经源码或测试核验、哪些仍有缺口。返回能复查的相对路径、行号和实际调用方向。
-6. 修改文件时若发现该文件不在知识库来源中，或已有卡片只覆盖部分内容、缺少业务规则、约定和流程，不要只报告缺口：在授权范围内用 `kb_knowledge_write` 补写卡片，注明 `source_files`、`basis` 和依据，默认 `pending_verification`。已有 `verified` 知识与新内容冲突时保留原文并记录冲突，不覆盖。
+6. 修改文件时若发现该文件不在知识库来源中，或已有卡片只覆盖部分内容、缺少业务规则、约定和流程，不要只报告缺口：先在知识库里找对应主题的现有卡片（`kb_context` 加 `scope` 的 `kind:card`，或读 `kb_changes` 的 `affected`）；有就沿用原路径用 `kb_knowledge_write` 更新，把过期内容改掉，不新增重复卡片；确实没有才新建，格式沿用现有卡片（front matter 的 `kind`、`status`、`basis`、`source_files` + 正文）。注明 `source_files`、`basis` 和依据，默认 `pending_verification`。已有 `verified` 知识与新内容冲突时保留原文并记录冲突，不覆盖。
 
 ## 结束任务
 
-代码发生变化后用 `kb_changes` 的 `impact` 查看影响。只读预览到此为止。已授权维护时按 [变更与写入](references/mcp.md) 限定本轮文件，处理过期标记、增量同步与必要的知识更新；`affected` 中的卡片覆盖不完整或 `gaps` 中的变更文件未被任何知识来源覆盖时，用 `kb_knowledge_write` 补写卡片，不能只列缺口。
+代码发生变化后用 `kb_changes` 的 `impact` 查看影响。只读预览到此为止。已授权维护时按 [变更与写入](references/mcp.md) 限定本轮文件，处理过期标记、增量同步与必要的知识更新；`affected` 中的原卡片过期或覆盖不完整时，优先在原路径用 `kb_knowledge_write` 更新（同一 path 即覆盖原卡，会保留历史版本）；`gaps` 中的变更文件未被任何知识来源覆盖时，先确认没有对应卡片再新建，不能只列缺口。
 
 各工具的 action 以实际可见的工具定义和 [MCP 调用](references/mcp.md) 为准：`kb_graph` 支持 `impact/deps/neighbors/nodes/chain`，`kb_maintenance` 支持一致性检查、冲突、标记过期、清理清单、回滚与版本等，写入和记忆属于项目级。`kb_maintenance` 的 `consistency`/`cleanup` 若报 `unable to open database file (14)`，先检查服务进程的 `TMPDIR` 是否可写，不要误判为数据损坏。
 

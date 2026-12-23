@@ -256,5 +256,8 @@ func TestResourcesAndPromptsAvailable(t *testing.T) {
 		if !ok || !strings.Contains(text.Text, "kb_knowledge_write") || !strings.Contains(text.Text, "缺口") {
 			t.Fatalf("提示词 %s 未要求遇到缺口时补写知识: %+v", want, res.Messages[0].Content)
 		}
+		if !strings.Contains(text.Text, "原路径") && !strings.Contains(text.Text, "原卡") {
+			t.Fatalf("提示词 %s 未要求优先更新已有卡片: %+v", want, res.Messages[0].Content)
+		}
 	}
 }

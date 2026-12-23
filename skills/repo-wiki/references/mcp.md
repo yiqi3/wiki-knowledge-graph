@@ -61,7 +61,7 @@
 
 ### 已授权维护时
 
-1. 读 `affected` 和 `gaps`。`gaps` 是没有任何知识来源覆盖的变更文件，`affected` 卡片若内容不完整也视为缺口；在授权范围内用第 3 步的 `kb_knowledge_write` 补写带 `source_files` 和 `basis` 的卡片，默认 `pending_verification`，不能只报告缺口。核实有变更后且允许标记过期时，再调用下例。`changed_files` 省略或传空数组会回退到工作区差异，不能用空数组表示没有变更。检查 `affected_docs`、`stale_marked` 和 `suggested_actions`。此操作可能影响同项目其他工作树共享的知识。
+1. 读 `affected` 和 `gaps`。`gaps` 是没有任何知识来源覆盖的变更文件，`affected` 卡片若内容不完整也视为缺口；处理缺口时先查已有卡片（`kb_context` 的 `scope` 用 `kind:card`，或 `affected` 中的 `doc_path`）。有对应主题就沿用原路径用第 3 步的 `kb_knowledge_write` 更新，覆盖过期内容并保留历史版本；确实没有才新建，格式沿用现有卡片。带 `source_files` 和 `basis`，默认 `pending_verification`，不能只报告缺口。核实有变更后且允许标记过期时，再调用下例。`changed_files` 省略或传空数组会回退到工作区差异，不能用空数组表示没有变更。检查 `affected_docs`、`stale_marked` 和 `suggested_actions`。此操作可能影响同项目其他工作树共享的知识。
 
 ```json
 {"name":"kb_session_close","arguments":{"project_id":"PROJECT","workspace_id":"WORKSPACE","changed_files":["billing/checkout.go"],"query":"核对折扣计算入口"}}
@@ -73,7 +73,7 @@
 {"name":"kb_index","arguments":{"action":"incremental","project_id":"PROJECT","workspace_id":"WORKSPACE"}}
 ```
 
-3. 核实授权范围与旧记录。知识、项目记忆和维护工具只传项目 ID，不传工作区 ID。使用稳定的知识相对路径，服务自动加上 `card/` 或 `page/` 前缀。`source_files` 使用源码相对路径，行号和核对方式写进 `basis`。以下仅为待验证示例，实际写入前替换所有示例事实。
+3. 核实授权范围与旧记录。知识、项目记忆和维护工具只传项目 ID，不传工作区 ID。使用稳定的知识相对路径，服务自动加上 `card/` 或 `page/` 前缀；更新已有卡片时用原来的 `path`，不要另起新路径。`source_files` 使用源码相对路径，行号和核对方式写进 `basis`。以下仅为待验证示例，实际写入前替换所有示例事实。
 
 ```json
 {"name":"kb_knowledge_write","arguments":{"project_id":"PROJECT","kind":"card","path":"billing/checkout.md","title":"结算与折扣","content":"Checkout 调用 ApplyDiscount。实际适用条件仍需核实。","module":"billing","symbols":["Checkout","ApplyDiscount"],"status":"pending_verification","basis":"静态调用图中的调用点，尚未核实分支条件。","source_files":["billing/checkout.go"]}}

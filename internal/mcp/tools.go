@@ -14,7 +14,7 @@ func registerTools(s *mcp.Server, deps Deps) {
 		handleProject)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_changes", Description: "本轮 Git 变更涉及哪些知识、影响哪些知识。"},
 		handleChanges)
-	addGuarded(s, deps, &mcp.Tool{Name: "kb_knowledge_write", Description: "写入知识卡片、页面（需带来源文件与状态）。修改代码发现文件未被覆盖或知识覆盖不全时用它补写，默认 pending_verification。"},
+	addGuarded(s, deps, &mcp.Tool{Name: "kb_knowledge_write", Description: "写入知识卡片、页面（需带来源文件与状态）。发现文件未被覆盖或知识覆盖不全时用它补写；已有对应卡片时用同一 path 更新原卡，不要重复新增。"},
 		handleKnowledgeWrite)
 	addGuarded(s, deps, &mcp.Tool{Name: "kb_memory", Description: "读写项目级长期记忆：跨任务仍需记住的约定与结论。"},
 		handleMemory)
