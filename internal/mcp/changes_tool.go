@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/gitdiff"
+	"repo-wiki/internal/graphusage"
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/model"
 )
@@ -38,6 +39,11 @@ func handleChanges(ctx context.Context, deps Deps, in changesInput) (*mcp.CallTo
 			return errResult("分析受影响知识失败"), nil, nil
 		}
 		result["affected"], result["gaps"] = affected, gaps
+		files := make([]string, 0, len(changes))
+		for _, ch := range changes {
+			files = append(files, ch.Path)
+		}
+		graphusage.Record(p.RepoRoot, p.ProjectID, "kb_changes", "impact", "", true, files)
 	}
 	return mustJSON(result), nil, nil
 }

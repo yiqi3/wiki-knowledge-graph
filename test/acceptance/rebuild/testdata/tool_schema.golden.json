@@ -135,7 +135,7 @@
       }
     },
     "kb_knowledge_write": {
-      "description": "写入知识卡片、页面（需带来源文件与状态）。",
+      "description": "写入知识卡片、页面（需带来源文件与状态）。仅在内置静态分析覆盖不到或无法修正时补写；已有对应卡片时用同一 path 更新原卡，不要重复新增。",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -285,7 +285,7 @@
       }
     },
     "kb_session_close": {
-      "description": "任务收尾：Git 差异、受影响知识、可能过期标记与更新建议。",
+      "description": "任务收尾：Git 差异、受影响知识、可能过期标记与更新建议；gaps 表示有变更文件未被知识覆盖，需补写卡片。",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {

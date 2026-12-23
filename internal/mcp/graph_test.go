@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"repo-wiki/internal/graphusage"
 )
 
 func TestGraphImpactCompactAndFull(t *testing.T) {
@@ -84,5 +86,27 @@ func TestGraphImpactCompactAndFull(t *testing.T) {
 	}
 	if len(direct.Nodes) != 0 || len(direct.Edges) != 0 || len(direct.Hops) != 0 {
 		t.Fatalf("direct=true 默认仍应为精简输出: %+v", direct)
+	}
+}
+
+func TestGraphImpactRecordsUsageEvidence(t *testing.T) {
+	cs := connectTestClient(t, Deps{Config: testConfig(t)})
+	repo := newGitRepo(t)
+	body := "package main\nfunc leaf() {}\nfunc top() { leaf() }\n"
+	if err := os.WriteFile(filepath.Join(repo, "main.go"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	initOut := callTool(t, cs, "kb_project", map[string]any{"action": "init", "repo_root": repo})
+	var proj struct {
+		ProjectID string `json:"project_id"`
+	}
+	if err := json.Unmarshal([]byte(initOut), &proj); err != nil || proj.ProjectID == "" {
+		t.Fatalf("init 返回缺少 project_id: %s", initOut)
+	}
+	callTool(t, cs, "kb_project", map[string]any{"action": "scan", "project_id": proj.ProjectID})
+	callTool(t, cs, "kb_graph", map[string]any{"project_id": proj.ProjectID, "action": "impact", "node": "leaf"})
+	entries := graphusage.Read(repo)
+	if len(entries) != 1 || entries[0].Tool != "kb_graph" || entries[0].Action != "impact" || entries[0].Node != "leaf" {
+		t.Fatalf("kb_graph impact 应记录证据: %+v", entries)
 	}
 }

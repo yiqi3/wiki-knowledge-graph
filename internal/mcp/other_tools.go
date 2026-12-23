@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"repo-wiki/internal/graph"
+	"repo-wiki/internal/graphusage"
 
 	"repo-wiki/internal/lifecycle"
 	"repo-wiki/internal/migrate"
@@ -16,7 +17,7 @@ import (
 )
 
 func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolResult, any, error) {
-	_, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
+	p, store, reg, err := openProject(deps.Config, in.ProjectID, in.WorkspaceID)
 	if err != nil {
 		return errResult(err.Error()), nil, nil
 	}
@@ -31,8 +32,10 @@ func handleGraph(ctx context.Context, deps Deps, in graphInput) (*mcp.CallToolRe
 		}
 		g, err := store.Calls(in.Node, in.Action, depth, in.Full)
 		if err != nil {
+			graphusage.Record(p.RepoRoot, p.ProjectID, "kb_graph", in.Action, in.Node, false, nil)
 			return errResult("调用查询失败，请检查节点名"), nil, nil
 		}
+		graphusage.Record(p.RepoRoot, p.ProjectID, "kb_graph", in.Action, in.Node, len(g.Nodes) > 0, nil)
 		return mustJSON(g), nil, nil
 	case "neighbors", "nodes", "chain":
 		if in.Node == "" {

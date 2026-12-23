@@ -79,6 +79,10 @@ go build -o bin/repo-wiki.exe ./cmd/repo-wiki
 
 静态分析抽取文件、符号节点与 defines、calls 边，支持 Go 模块路径、导入目录与别名匹配。已支持的语言：Go、JavaScript、TypeScript、Python、PHP、Java、C#、Scala、Rust、C、C++、Ruby、Bash、Haskell；YAML、JSON、XML、HTML、CSS、TOML 只生成文件节点，不抽取符号与调用边。`kb_graph` 的 `action=impact` 向上找调用方，`deps` 向下找被调方，`depth` 为 1–5；`direct: true` 只看直接调用方。默认只返回 `files` 按文件汇总一跳直接与多跳间接命中的节点数及 `summary` 命中计数，便于改代码前筛选影响面；需要逐跳核对时显式传 `full: true` 获取 `nodes`、`edges`、`hops`。未抽取到调用不能证明运行时不存在。
 
+改已有函数/方法/类定义前先查 `kb_graph impact`，改完用 `kb_changes impact` 复核；新增文件/新符号、测试、文档配置、纯注释与字符串/空白改动豁免。`kb_graph` 的 `impact`/`deps`（含未命中）与 `kb_changes impact` 会把调用摘要写入 `.git/repo-wiki/graph-usage.jsonl`，`scripts/check-graph-usage.sh` 在提交前按 diff 行号与图谱符号区间求交核验证据，缺证据阻塞；证据文件未生成时跳过。未命名节点先按全名重查一次，仍未命中按源码继续。
+
+触发条件、豁免与机械检查详见 `AGENTS.md` 与 `scripts/README.md`；检查已接入提交前脚本。
+
 ```bash
 ./bin/repo-wiki wiki -repo . -node Sync -mode impact -depth 3
 ./bin/repo-wiki wiki -repo . -node Sync -mode deps -depth 3 -json

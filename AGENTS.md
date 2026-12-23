@@ -39,7 +39,9 @@ go test ./...
 公开工具 9 个：`kb_context`、`kb_project`、`kb_changes`、`kb_knowledge_write`、`kb_memory`、`kb_graph`、`kb_index`、`kb_maintenance`、`kb_session_close`。
 另有只读 Resources 与 3 个 Prompts。工具名与参数以 `internal/mcp/inputs.go` 为准，改工具必须同步测试与文档。
 
-改代码流程必须用上图谱：修改符号前先 `kb_graph impact`（只看直接调用方加 `direct: true`，先看输出 `files` 的 direct/indirect 汇总），再决定改哪些文件；改完用 `kb_changes impact` 复核受影响知识。不能只靠 grep。
+改代码流程必须用上图谱：修改已存在的函数/方法/类定义（含改函数体）前先 `kb_graph impact`（只看直接调用方加 `direct: true`，先看输出 `files` 的 direct/indirect 汇总），再决定改哪些文件；改完用 `kb_changes impact` 复核受影响知识。只改注释、字符串、文档、配置、样式或测试文件，以及新增文件/新增函数（尚无调用方）、纯格式化时豁免。节点名查不到或有歧义先换全名再查一次，仍未命中就写「图谱未命中，按源码处理」继续，不阻塞、不重复查。
+
+证据与机械检查：`kb_graph` 的 `impact`/`deps`（含未命中）与 `kb_changes impact` 会把调用摘要写入 `.git/repo-wiki/graph-usage.jsonl`。提交前 `scripts/check-graph-usage.sh` 用本轮 git diff 与 `wiki/project.db` 的已存在符号行区间求交，命中「改了已有符号」却缺 `kb_graph impact`（按符号名）或改符号文件缺 `kb_changes impact` 证据时阻塞；证据文件尚未生成时跳过。检查已接入 `pre-commit-check.sh`。
 
 ## 4. 知识写入与生命周期规则
 

@@ -26,7 +26,7 @@ description: 使用 Repo Wiki MCP 查询项目知识、定位代码与调用链�
 1. 同一主题先用一次 `kb_context`。保留用户原始标识符、大小写和包名。查询调用时加 `include_relations`，追溯决策时加 `include_history`。不清楚模块边界时先不加 `scope`。
 2. 读 `knowledge`、`files`、`relations`、`history`、`gaps`、`budget` 和 `confidence`。遇到 `partial`、`blocked`、截断或空结果，先检查项目、工作树、索引和缺失符号。只为明确缺口追加有变化的查询。未命中不能证明不存在。
 3. 需要多跳证据时用 `kb_graph`。向上查调用方用 `impact`，向下查被调方用 `deps`。同名时按节点 ID 定位。逐跳核对 `src`、`dst`、`source_path` 和 `start_line`。`hops` 只表示到最近起点的距离。
-   **改代码时先查图谱再动手**：修改或重命名有名字的符号前，先跑 `kb_graph impact`（可加 `direct: true` 只看直接调用方），用 `files` 汇总与 `grep` 结果对照后再改；改完用 `kb_changes impact` 确认受影响知识。不要只用 `grep` 查字面引用。
+   **改代码时先查图谱再动手**：修改或重命名已存在的函数/方法/类定义（含改函数体）前，先跑 `kb_graph impact`（可加 `direct: true` 只看直接调用方），用 `files` 汇总与 `grep` 结果对照后再改；改完用 `kb_changes impact` 确认受影响知识。只改注释、字符串、文档、配置、样式或测试文件，以及新增文件/新增符号、纯格式化时豁免。节点名查不到或有歧义先换全名再查一次，仍未命中说明一句按源码处理，不阻塞、不重复查。不要只用 `grep` 查字面引用。
 4. 遇到 `call_mode` 为 `closure`、`go` 或 `defer`，分别说明闭包内、异步或延迟执行。没有标记也不保证执行。核对方法接收者、分支、循环、错误出口和构建条件。静态图不能证明动态调用、耗时或实际分配次数。
 5. 证据不足时，在用户允许的范围内核对定位到的源码。标出哪些结论来自 MCP、哪些经源码或测试核验、哪些仍有缺口。返回能复查的相对路径、行号和实际调用方向。
 6. 知识补全先后顺序：先用内置静态分析与整库生成/索引（`kb_index`、`kb_changes`），内置分析已覆盖的结构性内容不要重复写；只有内置分析覆盖不到或无法修正、仍缺业务规则、约定和流程时，才由 AI 介入补全：先在知识库里找对应主题的现有卡片（`kb_context` 加 `scope` 的 `kind:card`，或读 `kb_changes` 的 `affected`）；有就沿用原路径用 `kb_knowledge_write` 更新，把过期内容改掉，不新增重复卡片；确实没有才新建，格式沿用现有卡片（front matter 的 `kind`、`status`、`basis`、`source_files` + 正文）。注明 `source_files`、`basis` 和依据，默认 `pending_verification`。已有 `verified` 知识与新内容冲突时保留原文并记录冲突，不覆盖。
