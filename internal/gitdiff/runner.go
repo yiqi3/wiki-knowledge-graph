@@ -62,7 +62,10 @@ func runGitContext(ctx context.Context, dir string, args ...string) ([]byte, err
 		ctx, cancel = context.WithTimeout(ctx, 5*time.Minute)
 		defer cancel()
 	}
-	cmd := exec.CommandContext(ctx, "git", args...)
+	// dir 是仓库根；root 服务访问属主为 www 的仓库时，git 的归属校验会拒绝。
+	// 显式信任当前仓库根，避免依赖服务进程的 HOME 或全局 safe.directory 配置。
+	fullArgs := append([]string{"-c", "safe.directory=" + dir}, args...)
+	cmd := exec.CommandContext(ctx, "git", fullArgs...)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = dir
 	// 从 Git 钩子或 IDE 启动服务时，不能沿用父进程指定的工作树和暂存区。

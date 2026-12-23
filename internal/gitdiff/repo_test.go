@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,6 +37,28 @@ func TestRejectsNonRepoAndSubdir(t *testing.T) {
 	}
 	if _, err := WorkingChanges(""); err == nil {
 		t.Fatal("空仓库根应报错")
+	}
+}
+
+// root 进程访问属主为其他用户的仓库时，git 默认会报 dubious ownership；
+// runGitContext 应显式信任仓库根，使其与进程 HOME/全局配置无关。
+func TestRootCanReadRepoOwnedByOtherUser(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("仅 root 可模拟跨属主仓库")
+	}
+	r := newTestRepo(t)
+	r.write("a.txt", "a\n")
+	r.commit("基线")
+	if err := exec.Command("chown", "-R", "65534:65534", r.dir).Run(); err != nil {
+		t.Skipf("无法修改仓库属主，跳过: %v", err)
+	}
+	r.write("a.txt", "b\n")
+	changes, err := WorkingChanges(r.dir)
+	if err != nil {
+		t.Fatalf("root 读取其他属主仓库失败: %v", err)
+	}
+	if len(changes) != 1 || changes[0].Path != "a.txt" {
+		t.Fatalf("改动不符合预期: %+v", changes)
 	}
 }
 
