@@ -65,6 +65,18 @@ go build -o bin/repo-wiki.exe ./cmd/repo-wiki
 
 常用命令：`init` 注册项目、`scan`/`index`/`sync` 增量同步、`check` 查看工作区变更、`hook` 管理 Git 钩子、`migrate` 导入旧版 `wiki/`、`wiki plan|build|check` 整库导出、`ingest` 审核入库、`serve`/`web` 启动服务。
 
+### 克隆本仓库后重建知识库
+
+`wiki/project.db`（运行数据库，每次 `kb_*` 查询都会被改写）和 `.git/repo-wiki-project-id`（在 `.git/` 内）不随仓库分发；知识卡片 `wiki/knowledge/`、页面 `wiki/zh/`、`wiki/graph.json`、`wiki/manifest.json` 在版本库里。新克隆的仓库按两步重建后才能用 MCP 查图谱：
+
+```bash
+./bin/repo-wiki init  -repo <仓库根> -config config.yaml   # 生成新的 .git/repo-wiki-project-id
+./bin/repo-wiki index -repo <仓库根> -config config.yaml    # 由已提交的卡片/图谱与源码重建 wiki/project.db
+cat <仓库根>/.git/repo-wiki-project-id                      # 以后 kb_* 调用带的 project_id
+```
+
+只想读知识卡片与页面，不需要这两步。
+
 ## 核心功能
 
 ### 检索与任务上下文

@@ -34,6 +34,16 @@ go test ./...
 本仓库的检索工具（`kb_context` 等）只操作 Repo Wiki 自己的数据目录，不对本仓库做旧式 `wiki/` 检索；不要假装查过。
 如需为某项目建知识：先 `kb_project` 的 `init`/`scan`，再用 `kb_index`；旧项目知识用 `repo-wiki migrate` 或 `kb_maintenance` 的 `migrate` 导入。
 
+### 刚克隆本仓库后（AI 必读）
+
+`wiki/project.db` 与 `.git/repo-wiki-project-id` 不进版本库（前者每轮查询都被改写，后者在 `.git/` 内），所以新克隆的仓库**不能直接连 MCP 查图谱**。按顺序做：
+
+1. 构建并注册：`./bin/repo-wiki init -repo <仓库根> -config config.yaml`（没有 `config.yaml` 时先在服务端目录起一次 `serve`，或用 `repo-wiki serve` 默认 STDIO），它会生成新的 `.git/repo-wiki-project-id`，里面的 `project_id` 就是以后每次调用要带的 `project_id`。
+2. 重建索引：`./bin/repo-wiki index -repo <仓库根> -config config.yaml`（或 MCP 里 `kb_index {"action":"incremental","project_id":"<新ID>"}`）。`wiki/knowledge/`、`wiki/graph.json`、`wiki/manifest.json` 已在版本库里，`project.db` 由它们和源码重建。
+3. 之后所有 `kb_*` 调用带这个新的 `project_id`；查「项目在哪」直接 `cat <仓库根>/.git/repo-wiki-project-id`，不要每次先 `kb_project list`。
+
+只读知识卡片/页面（不查图谱）不需要以上步骤，直接看 `wiki/README.md` 与 `wiki/knowledge/` 即可。
+
 ## 3. 对外工具口径（MCP）
 
 公开工具 9 个：`kb_context`、`kb_project`、`kb_changes`、`kb_knowledge_write`、`kb_memory`、`kb_graph`、`kb_index`、`kb_maintenance`、`kb_session_close`。

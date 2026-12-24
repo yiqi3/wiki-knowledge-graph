@@ -11,3 +11,8 @@ config.yaml
 repo-wiki.bundle
 
 .htaccess
+
+# 知识库运行数据库：每轮查询都会改写，不进版本库；克隆后用 repo-wiki init + kb_index 重建
+wiki/project.db
+wiki/project.db-*
+wiki/snapshot-*.db
